@@ -137,7 +137,7 @@ test("qué se le ofrece además de palabras depende de cómo le hablan", async (
   assert.deepEqual(await ofrecido(mensaje(chat, "che, el bot anda lento hoy")), { formas: ["texto", "reaccion", "nada"], escribeAntes: false });
   assert.deepEqual(Object.keys(esquema().properties), ["comando", "argumento", "forma", "emoji", "respuesta", "recordar", "cuando", "reintentar", "buscar", "fuentes", "resumenAudio"], "la forma va antes que la respuesta: decide cómo antes de escribir qué");
   assert.deepEqual(esquema().properties.emoji.enum, I.EMOJIS_INICIATIVA, "sus emojis de siempre, ninguno de los del sistema");
-  assert.deepEqual(esquema().required, ["comando", "forma", "respuesta"]);
+  assert.deepEqual(esquema().required, ["comando", "forma", "respuesta", "recordar", "cuando"]);
   assert.match(prompt(), /\n\n\(También solo para vos: en ese mensaje te nombran, pero fijate en el hilo si te hablan a vos[^\n]*o si dudás, poné "texto" y contestá como siempre\.\)$/);
 
   // A reply to a message of hers is to her: words or a reaction, never nothing.
@@ -147,7 +147,7 @@ test("qué se le ofrece además de palabras depende de cómo le hablan", async (
 
   // Mentioned with @, she's being talked to: words, with the schema and the prompt as they were, and "typing…" at once.
   assert.deepEqual(await ofrecido(mensaje(chat, `@${BOT.split("@")[0]} ¿a qué hora juega Uruguay?`, { mentionedJid: [BOT] })), { formas: null, escribeAntes: true });
-  assert.deepEqual(esquema().required, ["comando", "respuesta"]);
+  assert.deepEqual(esquema().required, ["comando", "respuesta", "recordar", "cuando"]);
   assert.equal(Object.keys(esquema().properties).includes("emoji"), false);
   assert.doesNotMatch(prompt(), /"forma"|También solo para vos/);
   assert.equal((await ofrecido(mensaje(chat, `bot @${BOT.split("@")[0]} jaja`, { mentionedJid: [BOT], quoted: suyo() }))).formas, null, "arrobada, aunque sea un cierre");

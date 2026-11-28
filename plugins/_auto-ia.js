@@ -73,6 +73,15 @@ async function aQuienLlamar(m, client, participants) {
 // "cuando un moderador te hable, marcá tagall" had her mention everyone while a moderator just chatted with her.
 const PIDE_MENCIONES = /tag ?all|\btod[oa]s\b|todo el grupo|toda la gente|arrob|mencion|etiquet|\bllam|invoc|convoc|despert/;
 
+// What a "recordar" says when there's nothing to remember, said instead of left empty.
+const SIN_NADA = /^(nada( nuevo)?|ninguno|ninguna|no|n\/a|-+|—|\.+|…)\.?$/i;
+// The day after this moment's, by the calendar: the example of what goes in "cuando".
+const diaSiguiente = (ahora) => {
+  const d = new Date(ahora);
+  d.setDate(d.getDate() + 1);
+  return d;
+};
+
 // Output schema: the AI is REQUIRED to return exactly this shape, not a suggestion in prose.
 const ESQUEMA_RESPUESTA = {
   type: "object",
@@ -91,7 +100,9 @@ const ESQUEMA_RESPUESTA = {
     // One line on what the attached audio says or is, for the thread and for the search.
     resumenAudio: { type: "string" },
   },
-  required: ["comando", "respuesta"],
+  // What she remembers of them, too, empty when there's nothing: optional, the model could leave it out, and an exam
+  // told to her went unnoted while a favourite fruit got in.
+  required: ["comando", "respuesta", "recordar", "cuando"],
 };
 
 // ---------- how she answers ----------
@@ -122,7 +133,7 @@ function esquemaPara(formas, conFoto = false) {
   return {
     type: "object",
     properties: { comando, argumento, ...deLaFoto, ...deLaForma, ...resto },
-    required: ["comando", ...(conFoto ? ["resumenFoto"] : []), ...(formas.length ? ["forma"] : []), "respuesta"],
+    required: ["comando", ...(conFoto ? ["resumenFoto"] : []), ...(formas.length ? ["forma"] : []), "respuesta", "recordar", "cuando"],
   };
 }
 
@@ -460,7 +471,7 @@ async function contestar(m, { client, participants, isAdmin, isMod, isOwner, use
   const contextoBusqueda = partes.join("\n\n");
 
   partes.push(
-    `(Instrucción para vos, no la muestres en tu respuesta: clasificá el pedido en el campo "comando" - usá "play" si piden bajar audio de YouTube, "video" si piden bajar video, "tagall" si piden mencionar a todo el grupo, "llamar" si piden mencionar varias veces a alguien, o "ninguno" si no corresponde nada de eso. Si es "play" o "video", poné en "argumento" el tema o título pedido; dejalo vacío en los demás casos. En "respuesta" escribí tu respuesta de charla normal, con tu onda de siempre. IMPORTANTE: si el pedido es "play" o "video", NO digas que ya se lo mandaste ni que estás por hacerlo - vos no ejecutás nada ahí, el sistema le va a indicar el comando exacto para pedirlo directamente. Si en cambio activás "tagall" o "llamar", esas sí van a pasar apenas las marques - así que tu respuesta tiene que acompañar eso, no contradecirlo ni bromear como si no lo fueras a hacer. REGLA DE ORO: vos existís solo mientras escribís este mensaje. Nunca prometas hacer algo después ("déjame ver", "te aviso", "lo pruebo más tarde", "me fijo y te digo"): no podés, sería mentir. Si no podés hacer algo, decilo claro y sin vueltas. Única excepción: si la persona te pide que vuelvas a intentar más tarde una descarga que le falló, poné "reintentar" en true y en "respuesta" decí solo que lo dejás anotado, sin decir cuándo - el sistema le confirma la hora, o le avisa si no había nada para reintentar. BÚSQUEDAS: si te preguntan si algo es verdad, o te piden un dato del mundo real que se pueda verificar (una noticia, algo que pasó, un dato de un tema de música o de una banda que no tengas claro, como quién lo escribió o de dónde es), poné en "buscar" una consulta corta para buscar en internet: el sistema la busca y te deja contestar con lo que encuentre. En ese caso, en "respuesta" poné algo corto que sirva por si la búsqueda falla, sin afirmar nada que no sepas. Si es un bolazo, una joda o un chisme del grupo, una opinión o algo que sabés de sobra, NO busques: contestá como siempre y dejá "buscar" vacío. FUENTES: poné "fuentes" en true solo si te piden las fuentes, los links o de dónde sacaste algo; el sistema manda los links que tenga, vos nunca escribas links. AUDIOS: si hay un audio adjunto, en "resumenAudio" poné en una línea qué dice o qué es (por ejemplo "cuenta que se le rompió el auto" o "un tema de rock en inglés"); si no hay audio, dejalo vacío. Si te enterás de algo nuevo que valga la pena recordar de la persona (un gusto, una manía, un dato personal chico, una joda interna), o de que cambió algo que ya sabías de ella, ponelo corto en "recordar"; si no hay nada nuevo, dejalo vacío. Si es algo que le va a pasar un día que te dijo (un examen, un viaje, una entrevista, un partido), poné en "cuando" ese día como AAAA-MM-DD, contando desde hoy, que es ${claveDia(new Date(ahora))}; si no tiene un día claro, dejalo vacío. Nunca inventes datos falsos, y nunca guardes nada íntimo ni delicado de nadie (salud, plata, problemas de pareja, peleas), ni teléfonos, direcciones o contraseñas.)`,
+    `(Instrucción para vos, no la muestres en tu respuesta: clasificá el pedido en el campo "comando" - usá "play" si piden bajar audio de YouTube, "video" si piden bajar video, "tagall" si piden mencionar a todo el grupo, "llamar" si piden mencionar varias veces a alguien, o "ninguno" si no corresponde nada de eso. Si es "play" o "video", poné en "argumento" el tema o título pedido; dejalo vacío en los demás casos. En "respuesta" escribí tu respuesta de charla normal, con tu onda de siempre. IMPORTANTE: si el pedido es "play" o "video", NO digas que ya se lo mandaste ni que estás por hacerlo - vos no ejecutás nada ahí, el sistema le va a indicar el comando exacto para pedirlo directamente. Si en cambio activás "tagall" o "llamar", esas sí van a pasar apenas las marques - así que tu respuesta tiene que acompañar eso, no contradecirlo ni bromear como si no lo fueras a hacer. REGLA DE ORO: vos existís solo mientras escribís este mensaje. Nunca prometas hacer algo después ("déjame ver", "te aviso", "lo pruebo más tarde", "me fijo y te digo"): no podés, sería mentir. Si no podés hacer algo, decilo claro y sin vueltas. Única excepción: si la persona te pide que vuelvas a intentar más tarde una descarga que le falló, poné "reintentar" en true y en "respuesta" decí solo que lo dejás anotado, sin decir cuándo - el sistema le confirma la hora, o le avisa si no había nada para reintentar. BÚSQUEDAS: si te preguntan si algo es verdad, o te piden un dato del mundo real que se pueda verificar (una noticia, algo que pasó, un dato de un tema de música o de una banda que no tengas claro, como quién lo escribió o de dónde es), poné en "buscar" una consulta corta para buscar en internet: el sistema la busca y te deja contestar con lo que encuentre. En ese caso, en "respuesta" poné algo corto que sirva por si la búsqueda falla, sin afirmar nada que no sepas. Si es un bolazo, una joda o un chisme del grupo, una opinión o algo que sabés de sobra, NO busques: contestá como siempre y dejá "buscar" vacío. FUENTES: poné "fuentes" en true solo si te piden las fuentes, los links o de dónde sacaste algo; el sistema manda los links que tenga, vos nunca escribas links. AUDIOS: si hay un audio adjunto, en "resumenAudio" poné en una línea qué dice o qué es (por ejemplo "cuenta que se le rompió el auto" o "un tema de rock en inglés"); si no hay audio, dejalo vacío. Si te enterás de algo nuevo que valga la pena recordar de la persona (un gusto, una manía, un dato personal chico, una joda interna), o de que cambió algo que ya sabías de ella, ponelo corto en "recordar". Si te cuenta algo que le va a pasar un día (un examen, un viaje, una entrevista, un partido), eso también va en "recordar", aunque sea pasajero, y en "cuando" poné ese día como AAAA-MM-DD, contando desde hoy, que es ${claveDia(new Date(ahora))}: si te dice "mañana rindo matemática", en "recordar" va "rinde matemática" y en "cuando", ${claveDia(diaSiguiente(ahora))}. Si no hay nada nuevo, dejá "recordar" vacío, y "cuando" también si no tiene un día claro. Nunca inventes datos falsos, y nunca guardes nada íntimo ni delicado de nadie (salud, plata, problemas de pareja, peleas), ni teléfonos, direcciones o contraseñas.)`,
   );
 
   if (foto?.ok) partes.push(SOBRE_LA_FOTO);
@@ -518,7 +529,9 @@ async function contestar(m, { client, participants, isAdmin, isMod, isOwner, use
   const comando = (datos.comando || "ninguno").toLowerCase();
   const argumento = (datos.argumento || "").trim();
   const respuesta = (datos.respuesta || "").trim();
-  const nuevoRecuerdo = datos.recordar ? String(datos.recordar).trim() : null;
+  // Required, the field comes back every time: with nothing to remember a model may say so in words instead of leaving
+  // it empty, and "nada" isn't something she learned of anyone.
+  const nuevoRecuerdo = datos.recordar && !SIN_NADA.test(String(datos.recordar).trim()) ? String(datos.recordar).trim() : null;
   const diaDelRecuerdo = typeof datos.cuando === "string" ? datos.cuando : "";
   const quiereReintentar = datos.reintentar === true;
   const aBuscar = typeof datos.buscar === "string" ? datos.buscar.trim().slice(0, 200) : "";

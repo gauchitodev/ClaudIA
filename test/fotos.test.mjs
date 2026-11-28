@@ -294,7 +294,7 @@ test("una foto con su nombre en el pie: la mira, contesta y le queda una línea 
   // What to say of it goes after the rest and before how she may answer, and it's the first thing she writes of hers.
   assert.match(prompt(), /\n\n\(También solo para vos: en "resumenFoto" poné en una línea qué muestra la foto adjunta, por ejemplo [^\n]+ No copies ahí datos personales que se lean en ella, como números de documento, direcciones o teléfonos\.\)\n\n\(También solo para vos: en ese mensaje te nombran[^\n]+\)$/);
   assert.deepEqual(Object.keys(esquema().properties), ["comando", "argumento", "resumenFoto", "forma", "emoji", "respuesta", "recordar", "cuando", "reintentar", "buscar", "fuentes", "resumenAudio"]);
-  assert.deepEqual(esquema().required, ["comando", "resumenFoto", "forma", "respuesta"]);
+  assert.deepEqual(esquema().required, ["comando", "resumenFoto", "forma", "respuesta", "recordar", "cuando"]);
   assert.equal(guardado(chat, m.key.id), "📷 (foto: un perro durmiendo en un sillón) claudia mirá mi perro");
 
   // Tagged, she's being talked to: words, as always, with the photo and what it shows.
@@ -303,7 +303,7 @@ test("una foto con su nombre en el pie: la mira, contesta y le queda una línea 
   respuesta = { comando: "ninguno", resumenFoto: "un perro marrón de orejas largas", respuesta: "Parece un salchicha" };
   await llega(client, arrobada);
   assert.deepEqual(Object.keys(esquema().properties), ["comando", "argumento", "resumenFoto", "respuesta", "recordar", "cuando", "reintentar", "buscar", "fuentes", "resumenAudio"]);
-  assert.deepEqual(esquema().required, ["comando", "resumenFoto", "respuesta"]);
+  assert.deepEqual(esquema().required, ["comando", "resumenFoto", "respuesta", "recordar", "cuando"]);
   assert.match(prompt(), /qué muestra la foto adjunta[^\n]+teléfonos\.\)$/);
   assert.equal(guardado(chat, arrobada.key.id), "📷 (foto: un perro marrón de orejas largas) @Claudia ¿de qué raza es?");
   // And what she kept of the first one is in what she's told now, with what it's doing there.
@@ -313,7 +313,7 @@ test("una foto con su nombre en el pie: la mira, contesta y le queda una línea 
   // With no photo, what she's asked and how is what it was.
   await llega(client, paraElla(chat, "¿cómo andás?"));
   assert.deepEqual([adjuntos(), Object.keys(esquema().properties).includes("resumenFoto"), /resumenFoto|Va adjunta/.test(prompt())], [[], false, false]);
-  assert.deepEqual(esquema().required, ["comando", "respuesta"]);
+  assert.deepEqual(esquema().required, ["comando", "respuesta", "recordar", "cuando"]);
 });
 
 test("citan una foto y le hablan: mira esa, y sabe de quién es", async () => {

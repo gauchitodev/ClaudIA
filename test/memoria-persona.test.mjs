@@ -815,7 +815,9 @@ test("charlando: lo que va a pasar queda con su día, y pasado, con palabras tie
   // On Wednesday she's told of Friday's exam, and the AI gives its day, counted from today.
   respuesta = { comando: "ninguno", respuesta: "¡Metele!", recordar: "rinde física el viernes", cuando: "2026-11-20" };
   let pedido = await escribe(chat, "el viernes rindo física, deseame suerte");
-  assert.match(pedido, /Si es algo que le va a pasar un día que te dijo \(un examen, un viaje, una entrevista, un partido\), poné en "cuando" ese día como AAAA-MM-DD, contando desde hoy, que es 2026-11-18; si no tiene un día claro, dejalo vacío\./);
+  // Named among what she notes, though it's passing, with an example dated from today: she was only told what to do
+  // with its day, as if she'd noted it, and an exam told to her went unnoted while a favourite fruit got in.
+  assert.match(pedido, /Si te cuenta algo que le va a pasar un día \(un examen, un viaje, una entrevista, un partido\), eso también va en "recordar", aunque sea pasajero, y en "cuando" poné ese día como AAAA-MM-DD, contando desde hoy, que es 2026-11-18: si te dice "mañana rindo matemática", en "recordar" va "rinde matemática" y en "cuando", 2026-11-19\. Si no hay nada nuevo, dejá "recordar" vacío, y "cuando" también si no tiene un día claro\./);
   assert.deepEqual(MP.recuerdosDe(ANA, chat), [{ dato: "rinde física el viernes", fecha: AHORA, cuando: "2026-11-20" }]);
 
   // On Friday it's today, and there's nothing to ask yet.
@@ -980,4 +982,18 @@ test(".notas yo muestra el día de lo que va a pasar: el que ella entendió, y p
     ultimoEnviado().msg.text,
     `🧠 Lo que sé de vos en este grupo:\n1. le gusta el rock nacional (hoy)\n2. rinde física pasado mañana (hoy, para el ${T.fechaEnPalabras(T.mediodiaDe(clave))})\nPara que me olvide de una: .notas olvidame <número> · de todo: .notas olvidame`,
   );
+});
+
+// "recordar" and "cuando" are required, so they come back every time: with nothing to remember, a model may say so in
+// words, and "nada" isn't something she learned of anyone.
+test("charlando: un «nada» en lo que recuerda no es un recuerdo", async () => {
+  const chat = grupo();
+  for (const dicho of ["nada", "Nada nuevo.", "ninguno", "N/A", "-", "…"]) {
+    respuesta = { comando: "ninguno", respuesta: "Dale.", recordar: dicho, cuando: "" };
+    await escribe(chat, "¿qué hora es?");
+  }
+  assert.deepEqual(sabe(chat), []);
+  respuesta = { comando: "ninguno", respuesta: "¡Metele!", recordar: "rinde matemática", cuando: "2026-11-19" };
+  await escribe(chat, "mañana rindo matemática");
+  assert.deepEqual(MP.recuerdosDe(ANA, chat), [{ dato: "rinde matemática", fecha: AHORA, cuando: "2026-11-19" }]);
 });
