@@ -137,6 +137,13 @@ test("tacto: escribir tiene sus reglas; reaccionar, sus topes", () => {
   assert.equal(no({ nuevos: manoAMano }), "dos están charlando mano a mano");
   assert.equal(T.permisoTexto(situacion({ nuevos: [...manoAMano.slice(0, 7), msj("carla", "yo opino", 1)] })).ok, true, "con una tercera persona ya es charla del grupo");
 
+  // With little new she doesn't butt in, unless one who wrote has something come and gone to be asked how it went
+  // (lib/vistazos.js): that's someone to ask. The rest of the rules hold all the same.
+  const poco = { nuevos: charla().slice(-1), conSeguimiento: true };
+  assert.deepEqual(T.permisoTexto(situacion(poco)), { ok: true });
+  assert.equal(no({ ...poco, propiasHoy: [intervencion("charla", 5)] }), "habló hace muy poco");
+  assert.equal(no({ ...poco, nuevos: poco.nuevos.map((e) => ({ ...e, fecha: e.fecha - HORA })) }), "el grupo está quieto");
+
   const reacciones = Array.from({ length: 7 }, (_, i) => intervencion("reaccion", 100 - i));
   assert.equal(T.permisoReacciones(situacion({ propiasHoy: reacciones })).max, 1);
   assert.equal(T.permisoReacciones(situacion({ propiasHoy: [...reacciones, intervencion("reaccion", 1)] })).max, 0);

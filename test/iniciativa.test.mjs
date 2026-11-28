@@ -12,7 +12,7 @@ const ritmoDeClaudia = estadoDe("ia-ultima-respuesta", () => new Map()); // Clau
 // Claudia's initiative: the glances (lib/vistazos.js), the feedback (lib/iniciativa.js), the hook and the commands.
 // Gemini is swapped for canned decisions; the typing wait, the pause between reactions and the dice are pinned.
 
-let F, I, V, C, E, RITMO, Hook, Iniciativa, OwnerVistazo, geminiEnPausa;
+let F, I, V, C, E, MP, RITMO, Hook, Iniciativa, OwnerVistazo, geminiEnPausa;
 const decisiones = []; // what "Gemini" answers, in order: an object (sent as JSON), a raw string, 429, or a function returning one
 const cuerpos = []; // every request sent to "Gemini"
 let consultas = 0;
@@ -40,6 +40,7 @@ before(async () => {
   V = await import("../lib/vistazos.js");
   C = await import("../lib/contexto-chat.js");
   E = await import("../lib/envios.js");
+  MP = await import("../lib/memoria-persona.js");
   Hook = (await import("../plugins/_iniciativa.js")).default;
   Iniciativa = (await import("../plugins/iniciativa.js")).default;
   OwnerVistazo = (await import("../plugins/owner-vistazo.js")).default;
@@ -612,4 +613,155 @@ test("vistazos: el timer arranca una sola vez", () => {
     globalThis.setInterval = intervaloReal;
   }
   assert.equal(arrancados, 1);
+});
+
+// ---------- how it went ----------
+// What someone had told her was to happen on a day, come and gone (lib/memoria-persona.js): in a glance she may answer
+// one of their messages asking how it went, once; and their writing brings the glance forward. AHORA is Thursday 24.
+
+const DIA = 24 * HORA;
+const NADA = { motivo: "nada", reacciones: [], accion: "nada" };
+const YA_PASO = /\n\nDe quienes escribieron, hay algo que te habían contado que les iba a pasar, que ya pasó, y no sabés cómo les fue: Ana: "rinde física el miércoles" \(fue ayer\)\. Si viene al caso, podés responder un mensaje suyo preguntándole cómo le fue \(no es una pregunta de relleno: te lo había contado\), una sola vez y sin insistir; si en la charla ya se contó cómo le fue, o algo dice que cambió, no\.\n\n/;
+// What Ana had told her on Monday was to happen on Wednesday, in that group.
+function conAlgoQuePaso(chat) {
+  F.initDataDB({ chat, sender: "Ana@lid", senderJid: "", pushName: "Ana" });
+  assert.ok(MP.anotarDe("Ana@lid", chat, "rinde física el miércoles", AHORA - 3 * DIA, "2026-09-23"));
+}
+const preguntado = (chat) => MP.recuerdosDe("Ana@lid", chat)[0].preguntado;
+
+test("vistazo: a quien escribió y le había contado algo que ya pasó, le puede responder preguntándole cómo le fue, y con eso tuvo su vez", async () => {
+  const chat = nuevoGrupo();
+  charlar(chat);
+  conAlgoQuePaso(chat);
+  decisiones.push({ motivo: "le pregunto por el examen", reacciones: [], accion: "responder", mensaje: 4, texto: "¿y? ¿cómo te fue en física?" });
+  const client = cliente(chat);
+  await V.hacerVistazo(client, chat, { ahora: AHORA });
+  assert.match(ultimoPrompt(), YA_PASO);
+  assert.equal(client.salidas.at(-1).quoted.key.id, "A4", "le responde a Ana");
+  assert.equal(preguntado(chat), true);
+});
+
+test("vistazo: si no le responde a esa persona no queda preguntado, y otro vistazo no se lo vuelve a ofrecer ni se adelanta por eso", async () => {
+  const chat = nuevoGrupo();
+  charlar(chat);
+  conAlgoQuePaso(chat);
+  decisiones.push({ motivo: "me prendo", reacciones: [], accion: "responder", mensaje: 5, texto: "yo me prendo el domingo" });
+  await V.hacerVistazo(cliente(chat), chat, { ahora: AHORA });
+  assert.match(ultimoPrompt(), YA_PASO);
+  assert.equal(preguntado(chat), undefined, "le respondió a Beto: lo de Ana queda para cuando ella le hable");
+
+  // She lets it go by; an hour later Ana and the rest write again, and she may write: it isn't offered again.
+  const otro = nuevoGrupo();
+  charlar(otro);
+  conAlgoQuePaso(otro);
+  decisiones.push(NADA);
+  await V.hacerVistazo(cliente(otro), otro, { ahora: AHORA });
+  assert.match(ultimoPrompt(), YA_PASO);
+  const despues = AHORA + HORA;
+  charlar(
+    otro,
+    CHARLA.map(([quien, texto, haceMin, id]) => [quien, texto, haceMin, `${id}b`]),
+    despues,
+  );
+  decisiones.push(NADA);
+  await V.hacerVistazo(cliente(otro), otro, { ahora: despues });
+  assert.deepEqual(ultimoEsquema().properties.accion.enum, ["nada", "responder", "comentar"], "puede escribir");
+  assert.doesNotMatch(ultimoPrompt(), /no sabés cómo les fue/);
+  assert.equal(preguntado(otro), undefined);
+  // Her writing, past the gap after that glance and with the next one hours away, doesn't bring one forward either.
+  F.guardarEstadoIniciativa(otro, { proximoVistazo: despues + 5 * HORA });
+  assert.equal(V.anotarSeguimiento(otro, "Ana@lid", despues + HORA), false);
+  assert.equal(F.estadoIniciativa(otro).proximoVistazo, despues + 5 * HORA);
+});
+
+test("vistazo: con un solo mensaje nuevo no se mete, salvo que sea de alguien a quien preguntarle cómo le fue", async () => {
+  const solo = nuevoGrupo();
+  charlar(solo, [["Ana", "buenas genteee", 3, "B1"]]);
+  decisiones.push(NADA);
+  await V.hacerVistazo(cliente(solo), solo, { ahora: AHORA });
+  assert.deepEqual(ultimoEsquema().properties.accion.enum, ["nada"]);
+
+  const chat = nuevoGrupo();
+  charlar(chat, [["Ana", "buenas genteee", 3, "B2"]]);
+  conAlgoQuePaso(chat);
+  decisiones.push({ motivo: "le pregunto", reacciones: [], accion: "responder", mensaje: 1, texto: "¡Epa! ¿Cómo te fue en física al final?" });
+  const client = cliente(chat);
+  await V.hacerVistazo(client, chat, { ahora: AHORA });
+  assert.deepEqual(ultimoEsquema().properties.accion.enum, ["nada", "responder", "comentar"]);
+  assert.match(ultimoPrompt(), YA_PASO);
+  assert.equal(client.salidas.at(-1).contenido.text, "¡Epa! ¿Cómo te fue en física al final?");
+  assert.equal(preguntado(chat), true);
+});
+
+test("vistazo: si no puede escribir, o el mensaje de esa persona es de hace rato, no se lo ofrece, y queda para un vistazo en que pueda", async () => {
+  // The group went quiet forty minutes ago: she may react, not write.
+  const chat = nuevoGrupo();
+  F.guardarEstadoIniciativa(chat, { ultimoVistazo: AHORA - 2 * HORA });
+  charlar(
+    chat,
+    CHARLA.map(([quien, texto, haceMin, id]) => [quien, texto, haceMin + 40, id]),
+  );
+  conAlgoQuePaso(chat);
+  decisiones.push(NADA);
+  await V.hacerVistazo(cliente(chat), chat, { ahora: AHORA });
+  assert.deepEqual(ultimoEsquema().properties.accion.enum, ["nada"]);
+  assert.doesNotMatch(ultimoPrompt(), /no sabés cómo les fue/, "sin poder escribir, no hay cómo preguntarle");
+  const despues = AHORA + 20 * MIN;
+  charlar(chat, [["Ana", "¿y el domingo a qué hora?", 1, "D1"]], despues);
+  decisiones.push(NADA);
+  await V.hacerVistazo(cliente(chat), chat, { ahora: despues });
+  assert.match(ultimoPrompt(), YA_PASO);
+
+  // Ana's message is from seven hours back: too old to answer, so there's no asking her.
+  const viejo = nuevoGrupo();
+  F.guardarEstadoIniciativa(viejo, { ultimoVistazo: AHORA - 8 * HORA });
+  charlar(viejo, [["Ana", "me voy a dormir", 7 * 60, "V1"], ...CHARLA.filter(([quien]) => quien !== "Ana")]);
+  conAlgoQuePaso(viejo);
+  decisiones.push(NADA);
+  await V.hacerVistazo(cliente(viejo), viejo, { ahora: AHORA });
+  assert.doesNotMatch(ultimoPrompt(), /no sabés cómo les fue/);
+
+  // Ana only sent a voice note: a glance can't quote one, so there's no answering her.
+  const audio = nuevoGrupo();
+  charlar(audio, CHARLA.filter(([quien]) => quien !== "Ana"));
+  C.recordarMensaje(audio, "Ana", "cuenta que llegó bien de viaje", false, { id: "AU1", usuario: "Ana@lid", participant: "Ana@lid", fecha: AHORA - MIN, esAudio: true });
+  conAlgoQuePaso(audio);
+  decisiones.push(NADA);
+  await V.hacerVistazo(cliente(audio), audio, { ahora: AHORA });
+  assert.match(ultimoPrompt(), /cuenta que llegó bien de viaje/, "lo lee");
+  assert.doesNotMatch(ultimoPrompt(), /no sabés cómo les fue/);
+});
+
+test("vistazo de prueba: se lo muestra, pero no lo da por ofrecido ni por preguntado", async () => {
+  const chat = nuevoGrupo();
+  charlar(chat);
+  conAlgoQuePaso(chat);
+  decisiones.push({ motivo: "le pregunto", reacciones: [], accion: "responder", mensaje: 4, texto: "¿cómo te fue en física?" });
+  await V.hacerVistazo(cliente(chat), chat, { ahora: AHORA, prueba: true });
+  assert.match(ultimoPrompt(), YA_PASO);
+  assert.equal(preguntado(chat), undefined);
+  decisiones.push(NADA);
+  await V.hacerVistazo(cliente(chat), chat, { ahora: AHORA });
+  assert.match(ultimoPrompt(), YA_PASO, "el de verdad se lo ofrece");
+});
+
+test("ambiente: quien tenía algo que ya pasó y escribe adelanta el vistazo unos minutos, una vez; si le habla a ella, no", async () => {
+  const chat = nuevoGrupo();
+  F.guardarEstadoIniciativa(chat, { ultimoVistazo: AHORA - HORA, proximoVistazo: AHORA + 2 * HORA });
+  conAlgoQuePaso(chat);
+  const fila = F.getChat(chat);
+  const base = { chat, isGroup: true, message: {}, sender: "Ana@lid", mtype: "conversation", _llegada: AHORA };
+  V._dep.random = () => 0;
+  try {
+    assert.equal(V.anotarSeguimiento(chat, "Beto@lid", AHORA), false, "Beto no tiene nada");
+    await Hook.before({ ...base, text: "claudia, ¿viste el partido?" }, { chat: fila });
+    await Hook.before({ ...base, text: "jaja", quoted: { fromMe: true } }, { chat: fila });
+    assert.equal(F.estadoIniciativa(chat).proximoVistazo, AHORA + 2 * HORA, "a ella le contesta la charla, y le pregunta ahí");
+    await Hook.before({ ...base, text: "buenas genteee" }, { chat: fila });
+    const e = F.estadoIniciativa(chat);
+    assert.deepEqual([e.proximoVistazo, e.motivoProximo], [AHORA + 2 * MIN, "seguimiento"]);
+    assert.equal(V.anotarSeguimiento(chat, "Ana@lid", AHORA + MIN), false, "ya viene uno antes");
+  } finally {
+    V._dep.random = () => 0.5;
+  }
 });
