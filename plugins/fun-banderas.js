@@ -1,5 +1,5 @@
 import { juegoTerminado } from "../lib/urucoins.js";
-import { abrirJuego } from "../lib/juego-rapido.js";
+import { abrirJuego, limpiarRespuesta } from "../lib/juego-rapido.js";
 import { elegirAlAzar } from "../lib/azar.js";
 import { esComando } from "../lib/comandos.js";
 import txt from "../lib/strings.js";
@@ -211,13 +211,6 @@ export const BANDERAS = [
   { emoji: "🇿🇼", pais: "Zimbabue", capital: "Harare" },
 ];
 
-const normalizar = (texto) =>
-  (texto || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .trim();
-
 // chat -> the flag in play, kept where a reload of this file doesn't lose it (lib/estado-de-plugins.js)
 const banderas = estadoDe("fun-banderas", () => ({}));
 
@@ -230,7 +223,7 @@ plugin.run = async (m, { client, chat }) => {
   const abierto = await abrirJuego(banderas, m.chat, {
     nombre: "bandera",
     juego: { pais: bandera.pais.toLowerCase(), bandera },
-    enviar: () => client.sendText(m.chat, `*[🌍] ADIVINA LA BANDERA:*\n* ${bandera.emoji}\n\n*[❗] RESPONDE A ESTE MENSAJE* con el nombre del país.\n*[⏱️]* 30 segundos para responder.`, m),
+    enviar: () => client.sendText(m.chat, `*[🌍] ADIVINA LA BANDERA:*\n* ${bandera.emoji}\n\n*[❗] Escribí el nombre del país*, suelto o respondiendo este mensaje.\n*[⏱️]* 30 segundos para responder.`, m),
     alVencer: () => {
       const resumen = juegoTerminado(m.chat, null, { nombre: "banderas" });
       client.sendText(m.chat, `*[⏳] ¡Tiempo agotado!*\n\nLa respuesta era: *${bandera.pais}*\n${lineaCapital(bandera)}${resumen}`, m).catch(console.error);
@@ -239,22 +232,28 @@ plugin.run = async (m, { client, chat }) => {
   if (!abierto) return client.sendText(m.chat, txt.gameAlready, m);
 };
 
+// The answer, quoting the flag or loose, as the trivia takes it: it used to count only quoting it, and whoever wrote the
+// country loose got nothing. Loose, only the right country counts, and nothing is said to the rest, which is the
+// group's chat; nor does a message another game took first (a move, a letter), or one that quotes some other message.
+// Read as the other quick games read theirs (limpiarRespuesta): "¡Japón!" is Japón.
 plugin.before = async (m, { client }) => {
-  if (!banderas[m.chat]) return;
   const juego = banderas[m.chat];
-
-  if (!m.quoted || m.quoted.id !== juego.mensajeId) return;
-  // A command quoting the question isn't an answer (lib/comandos.js), as in the riddles (plugins/fun-acertijos.js).
+  // Not until the flag is out: the game is stored before the question goes (lib/juego-rapido.js).
+  if (!juego?.mensajeId || !m.text || m.fromMe || m.isBaileys) return;
+  // A command isn't an answer (lib/comandos.js), as in the riddles (plugins/fun-acertijos.js).
   if (esComando(m.text)) return;
+  const cita = m.quoted?.id === juego.mensajeId;
+  if (!cita && (m.respuestaDeJuego || m.quoted?.id)) return;
 
-  const respuestaUsuario = normalizar(m.text);
-  if (respuestaUsuario === normalizar(juego.pais)) {
+  if (limpiarRespuesta(m.text) === limpiarRespuesta(juego.pais)) {
+    // The flag's: no other game takes it, and Claudia's chat doesn't answer it, though it names her.
+    m.respuestaDeJuego = true;
     const resumen = juegoTerminado(m.chat, m.sender, { nombre: "banderas" });
     const { bandera } = juego;
     client.sendText(m.chat, `${txt.gameSuccess}\n\n${bandera.emoji} *${bandera.pais}*\n${lineaCapital(bandera)}${resumen}`, m);
     clearTimeout(banderas[m.chat].timeout);
     delete banderas[m.chat];
-  } else {
+  } else if (cita) {
     m.react("❌");
   }
 };
