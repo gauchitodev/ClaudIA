@@ -20,7 +20,7 @@ plugin.run = async (m, { client, text, usedPrefix, command, participants }) => {
   if (!who) return client.sendText(m.chat, txt.defaultWho(usedPrefix, command), m);
   if (esElBot(who, client)) return client.sendText(m.chat, txt.besarBot, m);
   const parentesco = parentescoDe(m.sender, who);
-  if (parentesco) return client.sendText(m.chat, `🚫 ¡Es ${parentesco}! En la familia los besos van en la mejilla, y esos no cuentan.`, m);
+  if (parentesco) return client.sendText(m.chat, `🤢 ¡Es ${parentesco}! Besos con un familiar no, respete.`, m);
 
   const mia = parejaDe(m.sender);
   if (mia && mia.pareja !== who) {

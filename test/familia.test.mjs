@@ -353,7 +353,7 @@ test("plugins: .adoptar, .si/.no, .besar entre parientes, .apellido, .familia, .
 
   // kisses and dating within the family: no
   await correr(Besar, L(12), "@13", "besar", [L(13)]);
-  assert.equal(ultimoEnviado().msg.text, "🚫 ¡Es tu padre o madre! En la familia los besos van en la mejilla, y esos no cuentan.");
+  assert.equal(ultimoEnviado().msg.text, "🤢 ¡Es tu padre o madre! Besos con un familiar no, respete.");
   const Pareja = (await import("../plugins/pareja-elegir.js")).default;
   await correr(Pareja, L(8), "@1", "pareja", [L(1)]);
   assert.equal(ultimoEnviado().msg.text, "🤢 ¡Es tu abuelo/a! Pareja con un familiar no, respete.");
