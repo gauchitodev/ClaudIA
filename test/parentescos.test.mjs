@@ -214,3 +214,20 @@ test("incesto: bisabuelos, bisnietos y cualquiera más arriba o más abajo en la
     for (const n of [101, 103, 105, 107, 109, 111]) if (P.parejaDe(L(n))) P.terminarPareja(L(n));
   }
 });
+
+// A great-uncle and a grandniece are as close as cousins (the fourth degree), who couldn't pair already, and they
+// weren't worked out at all: they came out as distant relatives. In the tree above, 4 is the brother of 3, 17's
+// grandfather; 9, his wife, isn't blood; 10, the cousin of 17's father, is a degree further, and still distant.
+test("incesto: tíos abuelos y sobrinos nietos, como los primos; los tíos segundos no", async () => {
+  const de = (a, b) => Fa.parentescoDe(L(a), L(b));
+  const es = (a, b) => Fa.parentescoEntre(L(a), L(b));
+  assert.deepEqual([de(17, 4), de(4, 17), es(17, 4), es(4, 17)], ["tu tío abuelo o tía abuela", "tu sobrino nieto o sobrina nieta", "tío abuelo o tía abuela", "sobrino nieto o sobrina nieta"]);
+  assert.deepEqual([de(17, 9), de(17, 10), es(17, 10)], [null, null, "pariente lejano/a"]);
+  const { concordar } = await import("../lib/genero.js");
+  assert.deepEqual(
+    ["tu tío abuelo o tía abuela", "tu sobrino nieto o sobrina nieta"].flatMap((t) => [concordar(t, "hombre"), concordar(t, "mujer")]),
+    ["tu tío abuelo", "tu tía abuela", "tu sobrino nieto", "tu sobrina nieta"],
+  );
+  assert.deepEqual(P.pedirPareja(L(4), L(17), G, T0), { ok: false, motivo: "parientes", parentesco: "tu sobrino nieto o sobrina nieta" });
+  assert.deepEqual(P.pedirPareja(L(17), L(4), G, T0), { ok: false, motivo: "parientes", parentesco: "tu tío abuelo o tía abuela" });
+});
