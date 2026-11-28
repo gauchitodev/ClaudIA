@@ -146,3 +146,71 @@ test(".ex: nombra a los ex y a la pareja actual sin arrobarlos; solo arroba a qu
     P.terminarPareja(L(40));
   }
 });
+
+// A great-grandparent and a great-grandchild are blood, and so is anyone further up or down the same line: they were
+// with the in-laws, and a great-grandfather could pair with his great-granddaughter, kiss her and marry her. A line of
+// its own, in a group of its own, that no other test lists:
+//   101 💍 102 → 103 💍 104 → 105 💍 106 → 107 💍 108 → 109 💍 110 → 111
+test("incesto: bisabuelos, bisnietos y cualquiera más arriba o más abajo en la misma línea son sangre", async () => {
+  const LINEA = "linea@g.us";
+  for (let n = 101; n <= 111; n++) F.initDataDB({ chat: LINEA, sender: L(n), senderJid: "", pushName: `Persona ${n}` });
+  for (const [a, b, h] of [
+    [101, 102, 103],
+    [103, 104, 105],
+    [105, 106, 107],
+    [107, 108, 109],
+    [109, 110, 111],
+  ]) {
+    casar(a, b);
+    hijo(h, a, b);
+  }
+  // Its couples end with it: .listaparejas in private, for the owner, counts every couple the bot knows.
+  try {
+    const de = (a, b) => Fa.parentescoDe(L(a), L(b)); // what b is to a, to block incest
+    const es = (a, b) => Fa.parentescoEntre(L(a), L(b)); // and for .parentesco
+    assert.deepEqual(
+      [de(111, 107), de(111, 105), de(105, 111), de(111, 103), de(103, 111), de(111, 101), de(101, 111), de(111, 104)],
+      ["tu abuelo/a", "tu bisabuelo/a", "tu bisnieto/a", "tu tatarabuelo/a", "tu tataranieto/a", "tu antepasado/a", "tu descendiente", "tu tatarabuelo/a"],
+    );
+    // A great-great-grandparent with no parents of their own came out as no relative at all.
+    assert.deepEqual([es(111, 103), es(103, 111), es(111, 101), es(101, 111)], ["tatarabuelo/a", "tataranieto/a", "antepasado/a", "descendiente"]);
+    const { concordar } = await import("../lib/genero.js");
+    assert.deepEqual(
+      ["tu tatarabuelo/a", "tu tataranieto/a", "tu antepasado/a", "tu descendiente"].map((t) => concordar(t, "mujer")),
+      ["tu tatarabuela", "tu tataranieta", "tu antepasada", "tu descendiente"],
+    );
+    // In-laws still aren't blood, nor is someone of another family.
+    assert.equal(de(104, 102), null, "su suegro/a");
+    assert.equal(de(111, 8), null, "otra familia");
+
+    // Asking and accepting.
+    assert.deepEqual(P.pedirPareja(L(105), L(111), LINEA, T0), { ok: false, motivo: "parientes", parentesco: "tu bisnieto/a" });
+    assert.deepEqual(P.pedirPareja(L(111), L(101), LINEA, T0), { ok: false, motivo: "parientes", parentesco: "tu antepasado/a" });
+    F.guardarSolicitudPareja(L(103), L(111), LINEA, T0);
+    assert.deepEqual(P.aceptarPareja(L(111), L(103), T0), { ok: false, motivo: "parientes", parentesco: "tu tatarabuelo/a" }, "un pedido de antes no se acepta");
+
+    // A couple of relatives formed before (the owner's .setpareja does it outright) can't marry: .casarse says why, and
+    // a yes to a proposal made before isn't one, and the proposal goes. A no is a no.
+    const Casarse = (await import("../plugins/pareja-casamiento-elegir.js")).default;
+    const Si = (await import("../plugins/pareja-casamiento-aceptar.js")).default;
+    const client = conexion.client;
+    P.fijarPareja(L(111), L(103), T0 - 30 * DIA);
+    assert.deepEqual(P.proponerCasamiento(L(111), T0), { ok: false, motivo: "parientes", parentesco: "tu tatarabuelo/a" });
+    // What each command says, and only that: both say the same.
+    const dice = async (plugin, extra) => {
+      const antes = globalThis.enviados.length;
+      await plugin.run({ chat: LINEA, sender: L(111), isGroup: true }, { client, ...extra });
+      return globalThis.enviados.slice(antes).map((e) => e.msg.text);
+    };
+    const NO_CON_FAMILIAR = "🤢 ¡Es tu tatarabuelo/a! Casamiento con un familiar no, respete.";
+    assert.deepEqual(await dice(Casarse, { usedPrefix: "." }), [NO_CON_FAMILIAR]);
+    const propuesta = () => F.actualizarPareja(P.parejaDe(L(111)).id, { propuso_casamiento: L(103) });
+    propuesta();
+    assert.deepEqual(await dice(Si, { participants: [] }), [NO_CON_FAMILIAR]);
+    assert.deepEqual([P.parejaDe(L(111)).casadosDesde, P.parejaDe(L(111)).propusoCasamiento], [0, ""]);
+    propuesta();
+    assert.equal(P.responderCasamiento(L(111), false, T0).ok, true);
+  } finally {
+    for (const n of [101, 103, 105, 107, 109, 111]) if (P.parejaDe(L(n))) P.terminarPareja(L(n));
+  }
+});

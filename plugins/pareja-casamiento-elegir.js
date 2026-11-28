@@ -14,6 +14,7 @@ plugin.run = async (m, { client, usedPrefix }) => {
     if (r.motivo === "sinPareja") return client.sendText(m.chat, txt.parejaCasamientoNull, m);
     if (r.motivo === "yaCasados") return client.sendText(m.chat, txt.parejaCasamientoAlready, m);
     if (r.motivo === "pocoTiempo") return client.sendText(m.chat, txt.parejaCasamientoNoTime, m);
+    if (r.motivo === "parientes") return client.sendText(m.chat, `🤢 ¡Es ${r.parentesco}! Casamiento con un familiar no, respete.`, m);
     if (r.motivo === "yaTePropuso") return client.sendText(m.chat, `Tu pareja ya te propuso casamiento! Responde su propuesta con:\n\n${usedPrefix}si\n${usedPrefix}no`, m);
     return;
   }
