@@ -602,3 +602,17 @@ test("envíos: a un grupo con el bot apagado no sale nada, salvo con el permiso 
   F.updateChat(APAGADO, { apagadoDesde: 0 });
   assert.ok(await client.sendMessage(APAGADO, { text: "prendido de nuevo, sale" }));
 });
+
+test("envíos: la respuesta a alguien con insignia arranca con su símbolo; lo demás sale igual", async () => {
+  const T = await import("../lib/tienda.js");
+  const chat = "insignia-envios@g.us";
+  const ANA = "300000000000081@lid";
+  F.initDataDB({ chat, sender: ANA, senderJid: "", pushName: "Ana" });
+  F.ganarCoins(chat, ANA, 100, "prueba");
+  assert.equal(T.comprar(chat, ANA, "insignia", "✦").ok, true);
+  const { client, salidas } = clienteEnvuelto();
+  await client.sendMessage(chat, { text: "Cobraste 44" }, { quoted: { sender: ANA, key: { id: "A1" } } });
+  await client.sendMessage(chat, { text: "Para todos" });
+  await client.sendMessage(chat, { text: "A otra persona" }, { quoted: { sender: "300000000000082@lid", key: { id: "A2" } } });
+  assert.deepEqual(salidas.map((s) => s.contenido.text), ["✦ Cobraste 44", "Para todos", "A otra persona"]);
+});
