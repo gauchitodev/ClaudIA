@@ -14,9 +14,10 @@
 // his company is worth neither early nor kept once the worth is gone.
 // Escenarios: "normal" (the default), "boom" (everyone earns three times as much: the rate has to climb) and
 // "recesion" (they earn a third and gamble more: it has to come down). The test (test/banco-simulacion.test.mjs) runs
-// the three, shorter, and checks the same limits; and the three again with the heir, apart, so the runs the bank was
-// tuned with stay as they were (his money moves the town, and with it everyone's dice). From the command line, a third
-// word "heredero" runs them with him: node scripts/simular-banco.mjs 10 normal heredero
+// the three, shorter, and checks the same limits; and test/banco-simulacion-heredero.test.mjs the three again with the
+// heir, apart, so the runs the bank was tuned with stay as they were (his money moves the town, and with it everyone's
+// dice). From the command line, a third word "heredero" runs them with him:
+// node scripts/simular-banco.mjs 10 normal heredero
 import fs from "fs";
 import os from "os";
 import path from "path";
