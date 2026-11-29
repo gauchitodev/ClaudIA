@@ -5,16 +5,18 @@ import { prepararBase } from "./helpers.mjs";
 // The towns of test/banco-simulacion.test.mjs with an heir who founds a company with a fortune (lib/empresas.js: the
 // category is the higher of what was billed and what the company is worth). The economy still holds; what he deposited
 // counted only once its days were up, and taking it out took the category down, unless the billing had earned it by
-// then (a boom bills fast). A file of their own: on Node 22 the CI's 30 s are a whole file's, and the six runs together
-// went past them on a slow runner.
-let simular, E;
-before(async () => {
-  await prepararBase("banco-simulacion-heredero");
-  ({ simular } = await import("../scripts/simular-banco.mjs"));
-  E = await import("../lib/empresas.js");
-});
+// then (a boom bills fast). Each economy is a file of its own, test/banco-simulacion-heredero-<escenario>.test.mjs,
+// that calls this: on Node 22 the CI's 30 s are a whole file's, and the three together took 22 s on a slow runner,
+// after the six in one file had gone past 30 there. Each run is a group and a die of its own: alone, each gives what it
+// gave after the others.
+export function probarConHeredero(escenario) {
+  let simular, E;
+  before(async () => {
+    await prepararBase(`banco-simulacion-heredero-${escenario}`);
+    ({ simular } = await import("../scripts/simular-banco.mjs"));
+    E = await import("../lib/empresas.js");
+  });
 
-for (const escenario of ["normal", "boom", "recesion"]) {
   test(`simulación ${escenario} con un heredero: la economía aguanta y la categoría por valor no se compra de pasada`, async () => {
     const r = await simular({ semanas: 10, escenario, heredero: true });
     assert.deepEqual(r.problemas, []);
