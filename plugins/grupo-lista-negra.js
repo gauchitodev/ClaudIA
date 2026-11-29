@@ -1,8 +1,8 @@
 import { addToBlacklist, removeFromBlacklist, getBlacklist, isBlacklisted, getUser, cambiarMotivoEnListaNegra } from "../database-functions.js";
 import { impedimentoParaModerar } from "../lib/roles.js";
-import { identidadesDe, buscarEnGrupo, expulsar, lidSegunWhatsApp, esElBot, esOwnerDe, lidEnElGrupo, numeroTipeado } from "../lib/identidad.js";
+import { identidadesDe, buscarEnGrupo, expulsar, lidSegunWhatsApp, esElBot, esOwnerDe, lidEnElGrupo, numeroTipeado, numeroDeLaLid, lidDe } from "../lib/identidad.js";
 import { guardarVarios } from "../lib/cache-grupos.js";
-import { nombreDe, conNombres } from "../lib/menciones.js";
+import { nombreDe, conNombres, modoDeNombre, nombrandoPor } from "../lib/menciones.js";
 import txt from "../lib/strings.js";
 import { estadoDe } from "../lib/estado-de-plugins.js";
 
@@ -30,12 +30,13 @@ plugin.run = async (m, { client, text, usedPrefix, command, participants, isBotA
     if (entries.length === 0) return client.sendText(m.chat, "No hay usuarios en lista negra.", m);
 
     // In a group the whole group reads the list: each one by name, without tagging them, and without their number or
-    // the number of the admin who listed them (an admin takes one off with .ln2 and its number in the list). In the
-    // owner's private chat, the numbers.
+    // the number of the admin who listed them (an admin takes one off with .ln2 and its number in the list), unless the
+    // admin asks for theirs with "numero" (enLaLista). In the owner's private chat, the numbers.
+    const { modo } = modoDeNombre(text);
     const msg = entries
       .map((entry, i) => {
         // Someone who never wrote has no known number and was recorded by LID: no misleading "+" is shown there.
-        const num = m.isGroup ? nombreDe(entry.lid || entry.jid) : entry.jid.endsWith("@lid") ? `@${entry.jid.split("@")[0]}` : `+${entry.jid.split("@")[0]}`;
+        const num = m.isGroup ? enLaLista(entry, modo, participants) : entry.jid.endsWith("@lid") ? `@${entry.jid.split("@")[0]}` : `+${entry.jid.split("@")[0]}`;
 
         // format the date
         let fechaTexto = "Desconocida";
@@ -54,7 +55,7 @@ plugin.run = async (m, { client, text, usedPrefix, command, participants, isBotA
         }
 
         const razon = (m.isGroup ? razonParaElGrupo(entry) : entry.reason) || "Sin razón";
-        const añadidoPor = !entry.addedBy ? "Desconocido" : m.isGroup ? nombreDe(entry.addedBy) : `+${entry.addedBy.split("@")[0]}`;
+        const añadidoPor = !entry.addedBy ? "Desconocido" : m.isGroup ? nombrandoPor(sinNumeros(modo), () => nombreDe(entry.addedBy)) : `+${entry.addedBy.split("@")[0]}`;
 
         const alcance = entry.chat === "*" ? " 🌐 todos los grupos" : m.isGroup ? "" : ` · ${client.chats[entry.chat]?.subject || entry.chat}`;
         return `${i === 2 && entries.length > 2 ? readMore : ""}${entries.length - i}. ${num}${alcance}\n📝 Razón: ${razon}\n👤 Añadido por: ${añadidoPor}\n📆 Fecha: ${fechaTexto}\n`;
@@ -284,6 +285,32 @@ function enLaListaMostrada(chat, numero) {
   const vista = mostrada.porNumero.get(numero);
   const entrada = vista && getBlacklist(chat).find((e) => e.chat === vista.chat && (vista.lid ? e.lid === vista.lid : e.jid === vista.jid));
   return { vista, entrada };
+}
+
+// Whoever is on the list, as .vln names them in a group: as the other lists name people, by nickname or, with
+// "nombres", by WhatsApp name (lib/menciones.js), and with "numero" by their number too, "+59899123456 (Tito)", or
+// "Tito (sin número)" when there's none to show. The numbers are only theirs: whoever listed each one, an admin of the
+// group or the owner, keeps going by name.
+function enLaLista(entrada, modo, participants) {
+  const nombre = nombrandoPor(sinNumeros(modo), () => nombreDe(entrada.lid || entrada.jid));
+  if (modo !== "numeros") return nombre;
+  const numero = numeroDeLaEntrada(entrada, participants);
+  return numero ? `+${numero.split("@")[0]} (${nombre})` : `${nombre} (sin número)`;
+}
+const sinNumeros = (modo) => (modo === "numeros" ? null : modo);
+
+// The number of whoever is on the list: the one their LID goes by now (numeroDeLaLid, lib/identidad.js), failing that
+// the one they were listed with, unless it's someone else's by now, whom the group or the database has with it (lidDe).
+// The list follows the person (seguirALaPersona, database-functions.js): the number they were listed with may be one
+// they left, and shown next to their name, whoever has it now would pass for them. An entry with no LID is the
+// number's, whoever has it.
+function numeroDeLaEntrada(entrada, participants) {
+  const actual = numeroDeLaLid(entrada.lid, participants);
+  if (actual) return actual;
+  const anotado = entrada.jid?.endsWith("@s.whatsapp.net") ? entrada.jid : null;
+  if (!anotado || !entrada.lid) return anotado;
+  const quienLoTiene = lidDe(anotado, participants, { oElMismo: false });
+  return quienLoTiene?.endsWith("@lid") && quienLoTiene !== entrada.lid ? null : anotado;
 }
 
 const noEstaEnLaLista = (numero, vista, usedPrefix) => `No hay ningún ${numero} en la lista negra de este grupo${vista ? ": ya lo sacaron" : ""}. Mirala con ${usedPrefix}vln.`;

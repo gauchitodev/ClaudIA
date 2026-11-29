@@ -324,7 +324,7 @@ _Para moderadores y admins. Se abre con `.menu admins`, `.menu admin`, `.menu mo
 | `.resolver 7 Nacional` 📊 | Solo admins: carga el resultado de un mercado en el que no apostaste; con "anulado", devuelve todo. |
 | `.ln @mención <motivo>` 🚫 | Lista negra del grupo: no puede entrar acá (a admins no). .ln 3 &lt;motivo&gt; le cambia el motivo al 3 de .vln. |
 | `.ln2 @mención` ☑️ | Sacar de la lista negra del grupo (o .ln2 y su número en .vln). |
-| `.vln` 📋 | Ver la lista negra del grupo. |
+| `.vln` 📋 | Ver la lista negra del grupo. Con nombres o numeros al final, por nombre de WhatsApp o por número. |
 | `.admins <mensaje>` 🪧 | Llama a los admins con un mensaje. |
 | `.say <texto>` 🗣️ | El bot lo repite como propio. |
 | `.fr @mención <texto>` 💬 | Manda un mensaje citando uno inventado de esa persona; parece real, por eso es de moderadores. |

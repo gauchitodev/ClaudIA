@@ -266,6 +266,72 @@ test(".vln en un grupo nombra sin números ni menciones, y .ln2 saca por el núm
 });
 const PRIVADO_VLN = "59899100100@s.whatsapp.net";
 
+// ".vln numero" names each one on the list with their number too, as the other lists do with "numero": the one they go
+// by now, the group's or their row's, failing that the one they were listed with, and never one that's someone else's
+// by now, which shown next to their name would pass for them. Whoever listed them keeps going by name, and the reasons
+// hide the numbers typed in them, as always.
+test(".vln numero muestra el número de cada uno, el de ahora, y nunca uno que ya es de otro", async () => {
+  F.initDataDB({ chat: G, sender: "811@lid", senderJid: "59899811811@s.whatsapp.net", pushName: "Beto" });
+  F.initDataDB({ chat: G, sender: "812@lid", senderJid: "59899812812@s.whatsapp.net", pushName: "Ana" });
+  F.initDataDB({ chat: G, sender: "813@lid", senderJid: "59899813999@s.whatsapp.net", pushName: "Lola" }); // listed with the one she had before
+  F.initDataDB({ chat: G, sender: "814@lid", senderJid: "", pushName: "Tito" }); // no number known
+  F.initDataDB({ chat: G, sender: "815@lid", senderJid: "59899815815@s.whatsapp.net", pushName: "Mora" }); // has the one Dani was listed with
+  F.initDataDB({ chat: G, sender: "816@lid", senderJid: "", pushName: "Dani" });
+  F.initDataDB({ chat: G, sender: "818@lid", senderJid: "59899818818@s.whatsapp.net", pushName: "Nico" }); // the group lists him with another one
+  F.initDataDB({ chat: G, sender: "820@lid", senderJid: "59899820820@s.whatsapp.net", pushName: "Sol" }); // listed by number before she wrote
+  F.initDataDB({ chat: G, sender: "59899821821@s.whatsapp.net", senderJid: "59899821821@s.whatsapp.net", pushName: "Pía" }); // a row from before LIDs
+  F.initDataDB({ chat: G, sender: "822@lid", senderJid: "", pushName: "Pía" });
+  F.initDataDB({ chat: G, sender: "824@lid", senderJid: "", pushName: "Rafa" }); // listed with the one the group shows on someone else
+  F.updateUser("812@lid", { apodo: "Anita" });
+  F.updateUser("813@lid", { apodo: "Loli" });
+  const ana = "59899812812@s.whatsapp.net";
+  F.addToBlacklist("59899811811@s.whatsapp.net", "estafa", ana, G, "811@lid");
+  F.addToBlacklist("59899813813@s.whatsapp.net", "spam", ana, G, "813@lid");
+  F.addToBlacklist("814@lid", "molesta", ana, G, "814@lid");
+  F.addToBlacklist("59899815815@s.whatsapp.net", "spam", ana, G, "816@lid");
+  F.addToBlacklist("59899817817@s.whatsapp.net", "le robó a +598 99 123 456", ana, G); // by number, nobody known
+  F.addToBlacklist("59899818818@s.whatsapp.net", "insulta", ana, G, "818@lid");
+  F.addToBlacklist("59899819819@s.whatsapp.net", "de todos", "owner", "*");
+  F.addToBlacklist("59899820820@s.whatsapp.net", "spam", ana, G);
+  F.addToBlacklist("59899821821@s.whatsapp.net", "spam", ana, G, "822@lid");
+  F.addToBlacklist("59899823823@s.whatsapp.net", "spam", ana, G, "824@lid");
+  // The bot isn't admin there: Nico is still in, and the group shows the number he has now. The one Rafa was listed with
+  // is someone else's there.
+  const conNico = {
+    participants: [...participants, { id: "818@lid", admin: null, phoneNumber: "59899818999@s.whatsapp.net" }, { id: "823@lid", admin: null, phoneNumber: "59899823823@s.whatsapp.net" }],
+  };
+
+  await correr("vln", "numero", {}, conNico);
+  const lista = ultimoEnviado().msg;
+  assert.equal(lista.mentions, undefined, "no arroba a nadie");
+  assert.match(lista.text, /\d\. \+59899811811 \(Beto\)\n📝 Razón: estafa\n👤 Añadido por: Anita\n/, "el suyo, y quien lo anotó por su nombre");
+  assert.match(lista.text, /\d\. \+59899813999 \(Loli\)\n/, "el que tiene ahora");
+  assert.match(lista.text, /\d\. Tito \(sin número\)\n/);
+  assert.match(lista.text, /\d\. Dani \(sin número\)\n/, "el que tenía es de Mora ahora");
+  assert.match(lista.text, /\d\. \+59899817817 \(alguien\)\n📝 Razón: le robó a \(número oculto\)\n/);
+  assert.match(lista.text, /\d\. \+59899818999 \(Nico\)\n/, "el que el grupo le muestra");
+  assert.match(lista.text, /\d\. \+59899819819 \(alguien\) 🌐 todos los grupos\n/);
+  assert.match(lista.text, /\d\. \+59899820820 \(Sol\)\n/, "anotada por número, es de quien lo tiene");
+  assert.match(lista.text, /\d\. \+59899821821 \(Pía\)\n/, "una fila de antes de las LID no es de otra persona");
+  assert.match(lista.text, /\d\. Rafa \(sin número\)\n/, "el grupo lo muestra con otro");
+  assert.doesNotMatch(lista.text, /59899813813|59899815815|59899818818|59899823823/, "ni uno que dejó ni uno que es de otro");
+  assert.doesNotMatch(lista.text, /59899812812/, "ni el de quien los anotó");
+
+  // The numbers of the list are the same, for .ln2.
+  const deBeto = lista.text.match(/(\d+)\. \+59899811811 /)[1];
+  await correr("ln2", deBeto, {}, conNico);
+  assert.equal(ultimo(), "☑️ Saqué de la lista negra a Beto.");
+  assert.equal(F.isBlacklisted("811@lid", G), null);
+
+  // "nombres" goes by the WhatsApp name, whoever listed them too, and with neither word the list has no numbers.
+  await correr("vln", "nombres", {}, conNico);
+  assert.match(ultimo(), /\d\. Lola \(Loli\)\n📝 Razón: spam\n👤 Añadido por: Ana \(Anita\)\n/);
+  assert.doesNotMatch(ultimo(), /5989\d/);
+  await correr("vln", "", {}, conNico);
+  assert.match(ultimo(), /\d\. Loli\n📝 Razón: spam\n👤 Añadido por: Anita\n/);
+  assert.doesNotMatch(ultimo(), /5989\d/);
+});
+
 // Without a recent .vln, ".ln2 2" took the second one of the list as it was then: if someone had come off it since,
 // that was someone else than the one on the admin's screen.
 test(".ln2 con un número, sin una .vln de la última media hora, pide mirar la lista de nuevo", async () => {
