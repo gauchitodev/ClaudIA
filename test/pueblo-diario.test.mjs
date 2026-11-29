@@ -202,3 +202,22 @@ test("eco: cada tipo de hecho que es noticia tiene su titular", () => {
   }
   for (const clave of Object.keys(P.EVENTOS)) assert.ok(D.TITULARES.evento({ clave }, (u) => u, P.estadoDe("titulares@g.us")).titulo, clave);
 });
+
+test("eco: el que asumió y se fue en la misma semana es un solo titular, que dice cuánto duró", () => {
+  const chat = "acefalo@g.us";
+  grupo(chat);
+  const ahora = Date.now();
+  P.registrarHecho(chat, "intendente", { usuario: BETO, antes: "" }, ahora - 3 * DIA);
+  P.registrarHecho(chat, "intendente_se_fue", { usuario: BETO }, ahora - DIA);
+  const titulos = D.armarDiario(chat, ahora).titulares.map((t) => t.titulo);
+  assert.ok(titulos.includes("Beto duró 2 días de intendente y se fue del pueblo"), titulos.join(" | "));
+  assert.ok(!titulos.some((t) => /asume/.test(t)), titulos.join(" | "));
+  // Someone else's taking of the seat stays a headline of its own.
+  const otro = "otro@g.us";
+  grupo(otro);
+  P.registrarHecho(otro, "intendente_se_fue", { usuario: BETO }, ahora - 3 * DIA);
+  P.registrarHecho(otro, "intendente", { usuario: CARLA, antes: "" }, ahora - DIA);
+  const otros = D.armarDiario(otro, ahora).titulares.map((t) => t.titulo);
+  assert.ok(otros.includes("Beto se fue del pueblo y deja la intendencia acéfala"), otros.join(" | "));
+  assert.ok(otros.includes("Carla asume la intendencia"), otros.join(" | "));
+});

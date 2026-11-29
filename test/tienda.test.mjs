@@ -395,3 +395,44 @@ test("plugins/_tienda.js: reacciona con la firma y recibe con la entrada; a un c
   assert.match(globalThis.enviados[0].msg.text, /Llegó @300000000000071: «llegó la jefa»/);
   assert.deepEqual(reacciones, ["🎩"]);
 });
+
+test("insignia: un símbolo que abre las respuestas de Claudia, 7 días o para siempre, y cambiarlo no cuesta", () => {
+  const chat = "insignia@g.us";
+  F.initDataDB({ chat, sender: ANA, senderJid: "", pushName: "Ana" });
+  fijarSaldo(F, chat, ANA, 1000);
+  assert.equal(T.buscarItem("premium"), "insignia");
+  assert.equal(T.insigniaDe(chat, ANA), null);
+  assert.match(T.comprar(chat, ANA, "insignia", "🦄", QUINCE).error, /Ese no lo tengo/);
+  // With none named, the star.
+  assert.equal(T.comprar(chat, ANA, "insignia", "", QUINCE).ok, true);
+  assert.equal(saldo(chat, ANA), 950);
+  assert.equal(T.insigniaDe(chat, ANA, QUINCE), "★");
+  assert.equal(T.comprar(chat, ANA, "insignia", "♛", QUINCE).ok, true);
+  assert.equal(saldo(chat, ANA), 950);
+  assert.equal(T.insigniaDe(chat, ANA, QUINCE), "♛");
+  assert.match(T.textoInventario(chat, ANA), /♛ Insignia/);
+  // It goes when its days are over; for ever it stays.
+  assert.equal(T.insigniaDe(chat, ANA, QUINCE + 8 * DIA), null);
+  assert.equal(T.comprar(chat, ANA, "insignia", "☘ siempre", QUINCE + 8 * DIA).ok, true);
+  assert.equal(saldo(chat, ANA), 650);
+  assert.equal(T.insigniaDe(chat, ANA, QUINCE + 400 * DIA), "☘");
+  // Someone else in the chat, or the same person in another, has none.
+  assert.equal(T.insigniaDe(chat, BETO), null);
+  assert.equal(T.insigniaDe("otro@g.us", ANA), null);
+});
+
+test("pase rápido: 24 horas con la mitad de espera entre descargas, sin acumular", () => {
+  const chat = "pase@g.us";
+  F.initDataDB({ chat, sender: ANA, senderJid: "", pushName: "Ana" });
+  fijarSaldo(F, chat, ANA, 100);
+  assert.equal(T.buscarItem("menos espera"), "pase");
+  assert.equal(T.factorEspera(chat, ANA, QUINCE), 1);
+  const r = T.comprar(chat, ANA, "pase", "", QUINCE);
+  assert.equal(r.ok, true);
+  assert.match(r.mensaje, /hasta mañana a las 15:00/);
+  assert.equal(saldo(chat, ANA), 75);
+  assert.equal(T.factorEspera(chat, ANA, QUINCE + 1000), 0.5);
+  assert.match(T.comprar(chat, ANA, "pase", "", QUINCE + 1000).error, /Ya tenés el pase rápido/);
+  assert.equal(saldo(chat, ANA), 75);
+  assert.equal(T.factorEspera(chat, ANA, QUINCE + DIA + 1000), 1);
+});

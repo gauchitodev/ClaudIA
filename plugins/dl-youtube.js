@@ -10,6 +10,7 @@ import { updateUser } from "../database-functions.js";
 import { encolarDescarga } from "../lib/cola-descargas.js";
 import { gastarCoins, getSaldoCoins, ganarCoins, movimientosHoy } from "../database-functions.js";
 import { COINS, monedasActivas } from "../lib/urucoins.js";
+import { factorEspera } from "../lib/tienda.js";
 import { registrarFalloDescarga } from "../lib/pendientes.js";
 import { RUTA_YT_DLP } from "../load-functions.js";
 import { recordarAudioEnviado } from "../lib/audios.js";
@@ -35,7 +36,8 @@ plugin.run = async (m, { client, args, text, isOwner, command, user }) => {
   // With no title there is nothing to download: checked before charging UruCoins or counting the attempt as spam.
   if (!text) return client.sendText(m.chat, txt.ingresarTitulo, m);
 
-  const waitTime = m.isGroup ? 60000 : 210000;
+  // Half of it with a fast pass bought in the group (lib/tienda.js).
+  const waitTime = (m.isGroup ? 60000 : 210000) * (m.isGroup ? factorEspera(m.chat, m.sender) : 1);
   const time = user.lastmining + waitTime;
   const remainingTime = Math.ceil((time - new Date()) / 1000);
   const minutes = Math.floor(remainingTime / 60);

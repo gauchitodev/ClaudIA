@@ -1,4 +1,4 @@
-import { textoElecciones, anotarCandidato, bajarCandidato, votar, boleta, prometer, denunciarCoima, firmarJuicio, eleccionEnCurso, faseDe, cuando } from "../lib/elecciones.js";
+import { textoElecciones, forzarElecciones, anotarCandidato, bajarCandidato, votar, boleta, prometer, denunciarCoima, firmarJuicio, eleccionEnCurso, faseDe, cuando } from "../lib/elecciones.js";
 import { puebloActivo } from "../lib/pueblo.js";
 import { chatsConOpcion, getChat } from "../database-functions.js";
 import { idsDe, buscarEnGrupo, identidadDelGrupo, lidMencionadoActual } from "../lib/identidad.js";
@@ -9,7 +9,8 @@ import { leerEntero } from "../lib/comandos.js";
 // The town's elections (lib/elecciones.js). .elecciones: the board · .candidato [slogan] / .candidato baja: a político
 // runs, or stands down · .votar: in private, the secret vote (in the group it only shows the ballot, and a vote said
 // there isn't counted) · .prometer @persona 50: a candidate buys a vote · .denunciarcoima [@candidato]: the one who
-// was promised reports it · .juiciopolitico: opens or signs one against the intendente.
+// was promised reports it · .juiciopolitico: opens or signs one against the intendente · .elecciones forzar: the bot's
+// owner moves the election on one step now (opens the campaign, closes the lists, or counts).
 // In the group they go in the game hours (plugin.conHorario); in private, .votar checks that group's hours itself.
 // Claudia never writes first in private: .votar there only answers.
 const plugin = {};
@@ -63,11 +64,18 @@ async function votarEnPrivado(m, client, args) {
   return client.sendText(m.chat, r.ok ? `${r.mensaje}${urnas.length > 1 ? ` (en *${urna.nombre}*)` : ""}` : `❌ ${r.error}`, m);
 }
 
-plugin.run = async (m, { client, command, args = [], text, participants, isBotAdmin, botSettings }) => {
+plugin.run = async (m, { client, command, args = [], text, participants, isBotAdmin, isOwner, botSettings }) => {
   try {
     const cmd = command.toLowerCase();
     if (cmd === "votar" && !m.isGroup) return votarEnPrivado(m, client, args);
     if (!m.isGroup) return client.sendText(m.chat, "🗳️ Eso va en el grupo. Por privado solo se vota: .votar", m);
+
+    if (cmd === "elecciones" && args[0]?.toLowerCase() === "forzar") {
+      if (!isOwner) return client.sendText(m.chat, "🗳️ Las elecciones las apura solo el dueño del bot. Mirá cómo vienen con .elecciones", m);
+      const r = await forzarElecciones(client, m.chat);
+      if (!r.ok) return client.sendText(m.chat, `❌ ${r.error}`, m);
+      return;
+    }
 
     if (cmd === "elecciones") {
       const r = textoElecciones(m.chat, m.sender);
