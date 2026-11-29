@@ -700,7 +700,7 @@ test("categoría por valor: la plata depositada cuenta a los días, las deudas s
   assert.equal(E.valorDeEmpresa(E.empresaDe(G, "ana@lid")).total, 14100 + 1800 - 15000, "la caja y dos camiones, menos lo depositado entero");
   assert.match(E.comprarBien(G, "ana@lid", "semi").error, /le falta facturar 2000 o valer 5000 \(hoy vale 900\)/);
   const propio = E.textoEmpresa(E.empresaDe(G, "ana@lid"), { propio: true });
-  assert.match(propio, /🏷️ Changarín · facturó 0 · vale 900 \(para PyME: facturar 2000 o valer 5000\)\n⏳ 15000 que pusiste en la caja cuentan para el valor desde el \w+ \d+ a las \d\d:\d\d/);
+  assert.match(propio, /🏷️ Changarín · facturó 0 · vale 900 \(para PyME: facturar 2000 o valer 5000\)\n⏳ 15000 que pusiste en la caja cuentan para el valor desde el \S+ \d+ a las \d\d:\d\d/);
   assert.doesNotMatch(E.textoEmpresa(E.empresaDe(G, "ana@lid")), /⏳/, "eso lo ve su patrón nomás");
 
   // Three days later it counts: an Empresa by what it's worth, said once, and news for the paper once.

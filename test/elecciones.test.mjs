@@ -63,11 +63,11 @@ async function pueblo(chat, { gente = GENTE } = {}) {
   for (const quien of gente) F.fijarSaldoCoins?.(chat, quien, 0);
   return fila(chat);
 }
-async function enGrupo(chat, quien, texto, { mencion = null, isBotAdmin = false, botSettings = {} } = {}) {
+async function enGrupo(chat, quien, texto, { mencion = null, isBotAdmin = false, isOwner = false, botSettings = {} } = {}) {
   const [command, ...args] = texto.split(/\s+/);
   const borrado = { veces: 0 };
   const m = { chat, sender: quien, senderJid: "", text: `.${texto}`, isGroup: true, message: {}, key: { id: "X" }, mentionedJid: mencion ? [mencion] : [], delete: async () => borrado.veces++ };
-  await Plugin.run(m, { client, command, args, text: args.join(" "), participants: participantes(), isBotAdmin, botSettings });
+  await Plugin.run(m, { client, command, args, text: args.join(" "), participants: participantes(), isBotAdmin, isOwner, botSettings });
   return { texto: textoDe(ultimo()), mentions: ultimo()?.msg?.mentions || [], borrado: borrado.veces };
 }
 async function privado(quien, texto) {
@@ -539,4 +539,40 @@ test("elecciones: el que se fue del grupo no gana: su lista queda afuera, y el i
   assert.ok(P.hechosDesde(chat, 0).some((h) => h.tipo === "intendente_se_fue"));
   // With no list of participants at hand, nobody is taken out.
   assert.deepEqual(E.sacarAusentes(eleccion(chat), null), []);
+});
+
+test("elecciones: el dueño las fuerza un paso por vez, cualquier día, y la forzada vale por el mes en que termina", async () => {
+  const chat = "forzada@g.us";
+  await pueblo(chat);
+  for (const quien of [ANA, DANI, EMI]) oficio(chat, quien, "mozo");
+  oficio(chat, BETO, "politico", 10);
+  // The 29th of November, past the 10th: the calendar opens nothing...
+  irA(new Date(2026, 10, 29, 15, 0).getTime());
+  assert.equal(await ronda(chat), false);
+  // ...and only the owner forces it.
+  assert.match((await enGrupo(chat, ANA, "elecciones forzar")).texto, /solo el dueño/);
+  assert.equal(eleccion(chat), undefined);
+  await enGrupo(chat, ANA, "elecciones forzar", { isOwner: true });
+  assert.match(textoDe(ultimo()), /ELECCIONES EN/);
+  assert.equal(eleccion(chat).estado, "campana");
+  assert.equal(eleccion(chat).mes, "2026-12");
+  assert.equal(E.anotarCandidato(chat, BETO, "").ok, true);
+  // Forced again, the lists close at once and the voting opens.
+  await enGrupo(chat, ANA, "elecciones forzar", { isOwner: true });
+  assert.match(textoDe(ultimo()), /SE VOTA EN/);
+  assert.equal(E.faseDe(eleccion(chat)), "votacion");
+  assert.equal(E.votar(chat, ANA, 1).ok, true);
+  // And once more, the count.
+  await enGrupo(chat, ANA, "elecciones forzar", { isOwner: true });
+  assert.match(textoDe(ultimo()), /ESCRUTINIO EN[\s\S]*es el nuevo intendente/);
+  assert.equal(fila(chat).intendente, BETO);
+  // The 1st of December doesn't open another: the forced one was December's.
+  irA(T0);
+  assert.equal(await ronda(chat), false);
+  // Forced in a month already held, it's an extra one.
+  await enGrupo(chat, ANA, "elecciones forzar", { isOwner: true });
+  assert.equal(eleccion(chat).estado, "campana");
+  assert.match(eleccion(chat).mes, /^2026-12-forzada-/);
+  // With the town off, nothing.
+  assert.match((await enGrupo("sinpueblo@g.us", ANA, "elecciones forzar", { isOwner: true })).texto, /Sin pueblo/);
 });
