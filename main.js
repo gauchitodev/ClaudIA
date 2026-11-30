@@ -24,6 +24,9 @@ import qrcode from "qrcode-terminal";
 import txt from "./lib/strings.js";
 import { conexion } from "./lib/conexion.js";
 import { ponerParcheAlArrancar } from "./lib/parche-baileys.js";
+import { esperaReconexion, seRinde, hayRed, horaCorta, callarRuidoSignal, RECONEXION } from "./lib/reconexion.js";
+
+callarRuidoSignal();
 
 // Baileys's fix for the sessions, for an update that reinstalled nothing: if it has to put it on, this process stops
 // here and the next one loads it (lib/parche-baileys.js). Ahead of everything else.
@@ -34,9 +37,9 @@ const handler = await import("./handle-message.js");
 serialize();
 
 let intentosReconexion = 0;
-const MAX_REINTENTOS = 5;
 let reconectando = false;
 let yaConectoAlgunaVez = false;
+let versionWA = null;
 // Once per process, however many times a reconnect runs startBot again: the owner's startup notice, and the plugins'
 // watcher. They were globals: main.js runs once per process (start-process.js forks it), so its own variables last
 // as long.
@@ -49,8 +52,13 @@ async function startBot() {
   // Baileys makes to it goes there (saveCreds below, and keys on its own).
   const { state, saveCreds } = abrirSesion();
 
-  const { version, isLatest } = await fetchLatestBaileysVersion();
-  console.log(`🔢 Usando versión de WhatsApp Web: ${version.join(".")}${isLatest ? " (Última versión)" : ""}`);
+  // Asked once per process: on every reconnect it was one more request to the network that had just failed.
+  if (!versionWA) {
+    const { version, isLatest } = await fetchLatestBaileysVersion();
+    versionWA = version;
+    console.log(`🔢 Usando versión de WhatsApp Web: ${version.join(".")}${isLatest ? " (Última versión)" : ""}`);
+  }
+  const version = versionWA;
 
   const connectionOptions = {
     logger: pino({ level: "silent" }),
@@ -113,20 +121,23 @@ async function startBot() {
       if (reconectando) return;
       reconectando = true;
       intentosReconexion++;
-      if (intentosReconexion > MAX_REINTENTOS) {
-        console.log("❌ Reconexión falló varias veces. Frenando. Reiniciá con npm start.");
+      if (seRinde(intentosReconexion)) {
+        console.log(`❌ ${horaCorta()} No pude reconectar en ${RECONEXION.MAX_INTENTOS} intentos. Reinicio el proceso.`);
         setTimeout(() => process.exit(1), 2000);
         return;
       }
       const codigo = lastDisconnect?.error?.output?.statusCode || "desconocido";
-      const espera = intentosReconexion * 5000;
-      const duro = horaConexion ? Math.round((Date.now() - horaConexion) / 1000) : "?";
-      console.log(`⚠️ Conexión cerrada (código ${codigo}). Aguantó ${duro}s conectado. Reconectando en ${espera / 1000}s (intento ${intentosReconexion}/${MAX_REINTENTOS})...`);
+      const espera = esperaReconexion(intentosReconexion);
+      const duro = intentosReconexion === 1 && horaConexion ? `Aguantó ${Math.round((Date.now() - horaConexion) / 1000)}s conectado. ` : "";
+      const intento = intentosReconexion;
+      hayRed().then((red) => {
+        console.log(`⚠️ ${horaCorta()} Conexión cerrada (código ${codigo}, red: ${red}). ${duro}Reconectando en ${espera / 1000}s (intento ${intento}/${RECONEXION.MAX_INTENTOS})...`);
+      });
       setTimeout(() => { reconectando = false; startBot(); }, espera);
     } else if (connection === "open") {
       horaConexion = Date.now();
       conexion.botConectado = true;
-      console.log("🟢 Conexión exitosa a WhatsApp");
+      console.log(`🟢 ${horaCorta()} Conexión exitosa a WhatsApp`);
       intentosReconexion = 0;
       reconectando = false;
       resolverCanal();
