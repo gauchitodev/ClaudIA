@@ -1,4 +1,5 @@
 import { guardarSticker, mandarStickerAlAzar, mandarSticker, elegirRespuesta, describirPendientes, shaDe, STICKERS, _dep } from "../lib/stickers-grupo.js";
+import { cuotaLlena } from "../lib/cuota.js";
 import { esMensajeDeJuego } from "../lib/mensajes-de-juego.js";
 import { pausa } from "../lib/pausas.js";
 import { estadoDe } from "../lib/estado-de-plugins.js";
@@ -18,12 +19,16 @@ const ultimaRespuesta = estadoDe("_stickers-grupo", () => new Map());
 
 // Whether a sticker answering her gets one back: her chat on, nothing closing the door (the same ones as
 // plugins/_auto-ia.js), not too soon, and not always.
+// Swappable by the tests.
+export const _cuota = { llena: (chat) => cuotaLlena(chat) };
+
 export function contestaConSticker(m, { user, chat, isMod, isOwner }, ahora = Date.now()) {
   if (!m.quoted?.fromMe || esMensajeDeJuego(m.quoted.id)) return false;
   if (chat?.charla === 0 || chat?.stickersAuto === 0) return false;
   if (!isOwner && (chat?.isBanned || user?.banned || (chat?.adminMode && !isMod))) return false;
   if (ahora - (ultimaRespuesta.get(m.chat) || 0) < STICKERS.RESPUESTA_PAUSA_MS) return false;
   if (ahora - (ritmoDeClaudia.get(m.chat) || 0) < 20 * 1000) return false; // she just said something
+  if (_cuota.llena(m.chat)) return false; // her share of the group's day is full (lib/cuota.js)
   return _dep.random() < STICKERS.RESPUESTA_PROBABILIDAD;
 }
 

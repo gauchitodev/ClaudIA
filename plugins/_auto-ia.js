@@ -36,6 +36,7 @@ import { esPreguntaDelDia } from "../lib/pregunta-dia.js";
 import { puedeRecuperarCitado } from "../lib/vista-unica.js";
 // The words that make the bot consider itself addressed (lowercase), shared with the initiative's feedback.
 import { NOMBRA_A_CLAUDIA, EMOJIS_INICIATIVA, emojiPropio, normalizar } from "../lib/iniciativa.js";
+import { tieneAgravio, FORMA_AGRAVIO } from "../lib/agravios.js";
 import { estadoDe } from "../lib/estado-de-plugins.js";
 import { anotar, tomarTanda, soltarTurno, cuandoContesta, sigueLaLlamada, esLlamadaSola, anotarSilencio, insiste, olvidarSilencio, TURNOS } from "../lib/turnos-de-claudia.js";
 import { configuracion } from "../lib/configuracion.js";
@@ -116,7 +117,10 @@ const ESQUEMA_RESPUESTA = {
 //   - a reply to a message of hers: words or a reaction;
 //   - mentioned with @, called by name alone or right after it, a voice note, an audio to hear, or someone she let go
 //     by a moment ago and who's back (insiste, lib/turnos-de-claudia.js): words.
+//   - an insult or a lewd remark thrown at her (lib/agravios.js), however she was called: words or nothing, never a
+//     reaction, which would be taking it well.
 function formasPara(m, { leHablan, laMencionan, esRespuestaAlBot, solo, notaDeVoz, insistio }) {
+  if (leHablan && !notaDeVoz && tieneAgravio(m.text)) return ["nada"];
   if (!m.isGroup || !leHablan || laMencionan || solo || notaDeVoz || insistio || esAudio(m.quoted)) return [];
   return esRespuestaAlBot ? ["reaccion"] : ["reaccion", "nada"];
 }
@@ -478,7 +482,7 @@ async function contestar(m, { client, participants, isAdmin, isMod, isOwner, use
   );
 
   if (foto?.ok) partes.push(SOBRE_LA_FOTO);
-  if (formas.length) partes.push(formas.includes("nada") ? FORMA_AL_PASAR : FORMA_DE_CIERRE);
+  if (formas.length) partes.push(!formas.includes("reaccion") ? FORMA_AGRAVIO : formas.includes("nada") ? FORMA_AL_PASAR : FORMA_DE_CIERRE);
 
   const consulta = partes.join("\n\n");
 

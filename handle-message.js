@@ -20,21 +20,13 @@ import { piezaDe } from "./lib/antiflood.js";
 import { comandosParecidos, bloqueadosEn, MENU } from "./lib/menu.js";
 import { fueraDelGrupo } from "./lib/apagado.js";
 import { conPermisoDeEnvio } from "./lib/envios.js";
+import { tocaSaludar, RESPUESTAS_SALUDO } from "./lib/saludos.js";
 
-// Keeps the last time each group was greeted
-const cooldownSaludos = new Map();
-// Cooldown: 30 minutes (in milliseconds)
-const TIEMPO_COOLDOWN = 30 * 60 * 1000;
-const SALUDO = /^(hola+|buenas+|buen día|buenos días|holis|q onda)/i;
-const RESPUESTAS_SALUDO = ["¡Buenas! ¿Todo en orden por acá?", "Holaaa, ¿cómo andamos?", "¡Buenas buenas! ¿Qué se cuenta?", "¡Hola grupo!"];
-
-// A greeting back to a message that starts with one, at most every 30 minutes per group. Turned off per group with
+// The greeting back to a hello that breaks a silence, with its rules in lib/saludos.js. Turned off per group with
 // .saludos (or .modo compraventa).
 function saludar(client, m, text, chat) {
-  if (!m.isGroup || !text || chat.saludos === 0 || !SALUDO.test(text.trim())) return;
-  const ahora = Date.now();
-  if (ahora - (cooldownSaludos.get(m.chat) || 0) <= TIEMPO_COOLDOWN) return;
-  cooldownSaludos.set(m.chat, ahora);
+  if (!m.isGroup || chat.saludos === 0) return;
+  if (!tocaSaludar(m.chat, text)) return;
   // Quoting whoever said hello. Not awaited: it waits its turn (lib/envios.js), and the hooks after it shouldn't wait
   // for a greeting.
   client.sendMessage(m.chat, { text: elegirAlAzar(RESPUESTAS_SALUDO) }, { quoted: m }).catch(console.error);

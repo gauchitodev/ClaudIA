@@ -685,7 +685,7 @@ test("anti-flood: una tanda atrasada se mide por la hora de cada mensaje, y lo d
 test("el saludo sale antes que la respuesta de Claudia al mismo mensaje", async () => {
   const client = cliente();
   cargados.plugins = Object.fromEntries(Object.entries(carpeta).filter(([, p]) => typeof p?.before === "function" && (p.trasModeracion || p.alFinal)));
-  const grupo = "120363000000000016@g.us"; // a group of its own: the greeting goes at most every 30 minutes per group
+  const grupo = "120363000000000916@g.us"; // a group of its own, never heard before: the greeting only answers a hello that breaks a silence
   F.initDataDB({ chat: grupo, sender: ANA, senderJid: "", pushName: "Ana" });
   globalThis.enviados = [];
   await handleMessage.call(client, { key: { remoteJid: grupo, fromMe: false, id: "ABCDEF999016", participant: ANA }, message: { conversation: "hola claudia, ¿cómo andás?" }, messageTimestamp: Math.floor(Date.now() / 1000), pushName: "Ana", _upsertType: "notify", _llegada: Date.now() });
