@@ -10,6 +10,7 @@ import { iniciarEmojimix } from "./lib/emojimix.js";
 import { contarReaccion } from "./lib/reacciones.js";
 import { iniciarPendientes } from "./lib/pendientes.js";
 import { iniciarTareasProgramadas } from "./lib/tareas-programadas.js";
+import { iniciarColmena } from "./lib/colmena.js";
 import { avisarOwner } from "./lib/avisos.js";
 import { limpiarTmp } from "./lib/limpieza-tmp.js";
 import { instalarDevolucionAlCerrar } from "./lib/cierre.js";
@@ -267,6 +268,9 @@ instalarDevolucionAlCerrar();
 // Pending items (download retries): checks every minute whether there's anything to run.
 iniciarPendientes();
 iniciarTareasProgramadas();
+// The hive, for an install its owner connected to one (lib/colmena.js): its state every few minutes, on a clock of its
+// own, since the scheduled tasks stop while WhatsApp is disconnected and that's when it matters most.
+iniciarColmena();
 
 // Emoji Kitchen's index (.emojimix): downloaded in the background if there's none on disk, or it's old. Not awaited:
 // it must not hold up the connection, and it never rejects.

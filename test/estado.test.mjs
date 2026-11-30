@@ -134,3 +134,82 @@ test(".estado dice cuántos reenvíos no pudo hacer, hoy y en 7 días, por qué 
   db.prepare(`INSERT INTO reenvios_perdidos (fecha, mensajes, tarde) VALUES (?, 2, 2)`).run(dia(2));
   assert.match(await estado(), new RegExp(`\\n📨 Reenvíos que no pude hacer: hoy 9 · 7 días: 15 · 5 de antes de arrancar, 2 de más de 5 min, 4 recientes, 4 sin clasificar\\n   └ Me los pidieron: ${conElBot}, 6 de antes de contar quién\\n`));
 });
+
+// What .estado writes out is lib/estado-del-bot.js's reading, which the hive's heartbeat takes too (lib/colmena.js),
+// every few minutes: that one asks nobody.
+test("el estado liviano no le pregunta los grupos a WhatsApp ni insiste con Termux:API, y da los de la última carga", async () => {
+  const { leerEstadoDelBot } = await import("../lib/estado-del-bot.js");
+  const CG = await import("../lib/cache-grupos.js");
+  const B = await import("../lib/bateria.js");
+  const client = conexion.client;
+  let consultas = 0;
+  client.groupFetchAllParticipating = async () => {
+    consultas++;
+    return { "g1@g.us": { id: "g1@g.us", subject: "Uno", participants: [] }, "g2@g.us": { id: "g2@g.us", subject: "Dos", participants: [] } };
+  };
+  // Asked for by a person: it asks, and what it got is what the light one gives from then on.
+  const entero = await leerEstadoDelBot(client);
+  assert.equal(consultas, 1);
+  assert.equal(entero.grupos, 2);
+  const liviano = await leerEstadoDelBot(client, { liviano: true });
+  assert.equal(consultas, 1, "no volvió a preguntar");
+  assert.equal(liviano.grupos, 2);
+  assert.equal(liviano.grupos, CG.gruposConocidos());
+  // A query that fails is "?" for .estado: no number, where the light one keeps the last one it knew.
+  client.groupFetchAllParticipating = async () => {
+    throw new Error("sin conexión");
+  };
+  assert.equal((await leerEstadoDelBot(client)).grupos, null);
+  await P.run({ chat: "x@g.us", sender: "a@lid" }, { client });
+  assert.match(ultimoEnviado().msg.text, /\n👥 Grupos: \? · usuarios: \d+ · plugins: \d+\n/);
+  assert.equal((await leerEstadoDelBot(client, { liviano: true })).grupos, 2);
+
+  // The battery: Termux:API went quiet once, so it's on pause; the light reading leaves it alone, and .estado's asks.
+  const antes = { ...B._dep };
+  const pedidos = [];
+  B._dep.ejecutar = async (...a) => {
+    pedidos.push(a[0]);
+    throw Object.assign(new Error("timeout"), { code: "ETIMEDOUT" });
+  };
+  B._dep.leer = async (ruta) => (ruta.endsWith("capacity") ? "64\n" : "Discharging\n");
+  try {
+    client.groupFetchAllParticipating = async () => ({});
+    assert.deepEqual((await leerEstadoDelBot(client)).bateria, { porcentaje: 64, estado: "Discharging" });
+    assert.deepEqual(pedidos, ["termux-battery-status"]);
+    assert.deepEqual((await leerEstadoDelBot(client, { liviano: true })).bateria, { porcentaje: 64, estado: "Discharging" });
+    assert.deepEqual(pedidos, ["termux-battery-status"], "en pausa, el liviano no lo llama");
+    await leerEstadoDelBot(client);
+    assert.deepEqual(pedidos, ["termux-battery-status", "termux-battery-status"], "y el de .estado sí");
+  } finally {
+    Object.assign(B._dep, antes);
+  }
+});
+
+test("el estado dice si WhatsApp está conectado ahora, y desde cuándo lo estuvo por última vez", async () => {
+  const { leerEstadoDelBot } = await import("../lib/estado-del-bot.js");
+  const client = conexion.client;
+  client.groupFetchAllParticipating = async () => ({});
+  const antes = { conectado: conexion.botConectado, hora: conexion.horaConexion };
+  try {
+    conexion.botConectado = true;
+    conexion.horaConexion = Date.now() - 90_000;
+    let e = await leerEstadoDelBot(client, { liviano: true });
+    assert.equal(e.conectado, true);
+    assert.ok(e.conectadaMs >= 90_000 && e.conectadaMs < 95_000);
+    assert.equal(e.ahora - e.conectadaMs, conexion.horaConexion);
+    // Down: main.js leaves the hour it last connected at, which is what .estado goes on showing.
+    conexion.botConectado = false;
+    e = await leerEstadoDelBot(client, { liviano: true });
+    assert.equal(e.conectado, false);
+    assert.ok(e.conectadaMs >= 90_000);
+    // Never connected since it started.
+    conexion.horaConexion = 0;
+    e = await leerEstadoDelBot(client, { liviano: true });
+    assert.equal(e.conectadaMs, null);
+    await P.run({ chat: "x@g.us", sender: "a@lid" }, { client });
+    assert.match(ultimoEnviado().msg.text.split("\n")[2], /^⏱️ Encendida: .+ · conectada: \?$/);
+  } finally {
+    conexion.botConectado = antes.conectado;
+    conexion.horaConexion = antes.hora;
+  }
+});

@@ -32,6 +32,7 @@ const SIN_NADA = {
   textoFaggi: "",
   vozConfig: {},
   pueblo: {},
+  colmena: { servidor: "" },
   owners: [""],
   canalConfig: { enlace: "", nombre: "" },
   tarjetaGrupo: { titulo: "ClaudIA :)", cuerpo: "Unite al grupo", enlace: "" },
@@ -83,6 +84,17 @@ test("una clave que falta queda sin poner, y las otras se leen igual", () => {
   process.chdir(carpeta({ "config.toml": 'owners = ["59899000001"]\n\n[voz]\nvoz = "es-AR-TomasNeural"\n', "package.json": '{"version":"1.2.3"}' }));
   cargarConfiguracion();
   assert.deepEqual(configuracion, { ...SIN_NADA, owners: ["59899000001"], vozConfig: { voz: "es-AR-TomasNeural" }, botVersion: "v1.2.3" });
+});
+
+// The hive's address ([colmena] servidor), as config.toml has it: lib/colmena.js is the one that reads it as an address.
+// Only that key of the section: what else someone writes there is nothing the bot goes by.
+test("[colmena] servidor se lee como está, y sin la sección la colmena queda sin dirección", () => {
+  process.chdir(carpeta({ "config.toml": '[colmena]\nservidor = " https://colmena.example.org/ "\nhabilitada = true\n', "package.json": '{"version":"1.2.3"}' }));
+  cargarConfiguracion();
+  assert.deepEqual(configuracion.colmena, { servidor: " https://colmena.example.org/ " });
+  process.chdir(carpeta({ "config.toml": "[colmena]\n", "package.json": '{"version":"1.2.3"}' }));
+  cargarConfiguracion();
+  assert.deepEqual(configuracion.colmena, { servidor: "" });
 });
 
 // As the bot starts: main.js imports arranque.js first. In a process of its own, from a folder with a config.toml.

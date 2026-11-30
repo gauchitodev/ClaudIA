@@ -249,6 +249,45 @@ test("cache de grupos: guardarVarios llena todo de una y nombreDeGrupo no pregun
   assert.equal(await C.nombreDeGrupo(client, "alguien@s.whatsapp.net"), "alguien@s.whatsapp.net", "un privado no tiene nombre de grupo");
 });
 
+// For whoever wants the number without asking WhatsApp (lib/estado-del-bot.js, for the hive's heartbeat): not
+// estadisticas().grupos, which is the copies at hand.
+test("cache de grupos: gruposConocidos es cuántos trajo la última carga entera, y una que falló lo deja como estaba", () => {
+  const client = cliente();
+  const grupo = (id) => ({ id, subject: id, participants: [] });
+  C.guardarVarios(client, { [G]: grupo(G), "otro@g.us": grupo("otro@g.us"), "tercero@g.us": grupo("tercero@g.us") }, T0);
+  assert.equal(C.gruposConocidos(), 3);
+  // A group whose settings changed is out of the copies until someone asks, and still one the bot is in.
+  C.invalidar(client, G);
+  assert.equal(C.estadisticas().grupos, 2);
+  assert.equal(C.gruposConocidos(), 3);
+  // A query that failed says nothing about how many there are (lib/wa-socket.js hands it over as null).
+  assert.equal(C.guardarVarios(client, null, T0 + 1), 0);
+  assert.equal(C.guardarVarios(client, undefined, T0 + 2), 0);
+  assert.equal(C.gruposConocidos(), 3);
+  // Reconnecting empties the copies, and asks again.
+  C.vaciar();
+  assert.equal(C.estadisticas().grupos, 0);
+  assert.equal(C.gruposConocidos(), 3);
+  C.guardarVarios(client, { [G]: grupo(G) }, T0 + 3);
+  assert.equal(C.gruposConocidos(), 1);
+  // A bot that's in no group is told so by WhatsApp with an empty answer.
+  C.guardarVarios(client, {}, T0 + 4);
+  assert.equal(C.gruposConocidos(), 0);
+});
+
+test("cache de grupos: insertAllGroup le pasa a guardarVarios lo que contestó WhatsApp, y null si no contestó", async () => {
+  const fuente = fs.readFileSync(path.join(RAIZ, "lib", "wa-socket.js"), "utf8");
+  const [carga] = await nodosQue('Property[key.name="insertAllGroup"] VariableDeclarator[id.name="groups"]', fuente);
+  assert.ok(carga, "lib/wa-socket.js ya no guarda en groups lo que pide insertAllGroup");
+  // await client.groupFetchAllParticipating().catch(() => null), with no "|| {}" after it: that one is "no groups".
+  assert.equal(carga.init.type, "AwaitExpression");
+  assert.equal(carga.init.argument.callee.property.name, "catch");
+  assert.equal(carga.init.argument.callee.object.callee.property.name, "groupFetchAllParticipating");
+  const llamadas = await nodosQue('Property[key.name="insertAllGroup"] CallExpression[callee.name="guardarVarios"]', fuente);
+  assert.equal(llamadas.length, 1);
+  assert.equal(llamadas[0].arguments[1].name, "groups");
+});
+
 test("cache de grupos: groups.update con la metadata entera la guarda, y un cambio de configuración solo invalida", () => {
   const client = cliente();
   // groupFetchAllParticipating() emits this event with the whole metadata of every group: it's already paid for.

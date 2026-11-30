@@ -198,6 +198,25 @@ Mientras tanto el bot lo arregla en el paquete instalado, cambiando una línea (
 
 El arreglo frena el problema, pero no repara las sesiones que ya quedaron rotas. Si después de actualizar el bot sigue sin leer a alguna gente, hay que volver a vincular: cerrar la sesión desde el teléfono (Dispositivos vinculados) y arrancar de nuevo. Los datos del bot no se pierden.
 
+## Colmena (opcional)
+
+Una colmena es un servidor que lleva la lista de instalaciones de Claudia y cómo anda cada una, para quien ayuda a mantener varias. Cada Claudia sigue andando sola: conectarla es decisión de su owner, y viene apagada.
+
+Para conectarla:
+
+1. Poné en `config.toml` la dirección que te pase quien lleva la colmena, y reiniciá el bot:
+
+   ```toml
+   [colmena]
+   servidor = "https://colmena.example.org"
+   ```
+
+2. Mandale al bot, por privado, el código que te dieron: `.colmena conectar ABCD-EFGH-JKMN`. Sirve una sola vez.
+
+Conectada, cada cinco minutos le manda a ese servidor lo que muestra `.estado` (versión, Baileys, cuánto hace que está encendida y conectada, cuántos grupos, usuarios y plugins, batería, reenvíos que no pudo hacer, memoria) y en qué commit está el código. No manda nada de los grupos ni de la gente: ni nombres, ni números, ni mensajes. El servidor solo contesta, y lo único que le dice al bot es cada cuánto avisar.
+
+`.colmena` muestra a cuál está conectada y cómo le fue al último aviso, y `.colmena salir` la saca y borra sus credenciales, que están en `database/colmena.json`, fuera de la base y de sus backups.
+
 ## Tests y lint
 
 `npm test` corre la suite con el test runner de Node contra una base SQLite temporal, y `npm run lint` corre ESLint. Las dos cosas corren solas en GitHub Actions, en Node 22, 24 y 26, en cada push a `main` y en cada pull request.

@@ -60,3 +60,9 @@ nombre = ""
 voz = "es-AR-ElenaNeural"
 velocidad = "+0%"
 tono = "+0Hz"
+
+# La colmena (opcional): un servidor que lleva la lista de instalaciones de Claudia y cómo anda cada una. Acá va su
+# dirección, que te pasa quien lo lleva. Vacío = apagada. Con la dirección puesta todavía no se manda nada: hace falta
+# que un owner la conecte por privado con ".colmena conectar CÓDIGO". Qué se manda está en el README, en "Colmena".
+[colmena]
+servidor = ""
