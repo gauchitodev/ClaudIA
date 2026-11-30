@@ -1,4 +1,5 @@
 import { conectar, salir, latir, estadoDeLaColmena, nombreDelServidor } from "../lib/colmena.js";
+import { appsDeLaColmena, aprobar, revocar } from "../lib/colmena-apps.js";
 import { limpiarPalabra } from "../lib/comandos.js";
 import { duracion } from "../lib/tiempo.js";
 
@@ -6,6 +7,9 @@ import { duracion } from "../lib/tiempo.js";
 // doing. Only an owner: connecting sends the bot's state to a server someone else keeps, and that's the owner's call.
 // .colmena conectar CÓDIGO connects it, in private alone (a code said in a group is a code the group has), .colmena
 // shows how it's going, and .colmena salir takes it out and forgets its credentials.
+// And the hive's apps (lib/colmena-apps.js), which are the owner's to let in: .colmena apps shows the ones the hive
+// offers, .colmena aprobar <app> lets one run here, and .colmena revocar <app> takes that back. Where one runs in a
+// group is its admins' call (.apps, plugins/colmena-apps.js).
 const plugin = {};
 plugin.cmd = ["colmena"];
 plugin.onlyOwner = true;
@@ -28,7 +32,7 @@ function textoEstado() {
   const e = estadoDeLaColmena();
   const colmena = e.servidor ? `la colmena de *${nombreDelServidor(e.servidor)}*` : "";
   if (e.vigente) {
-    return `🐝 Conectada a ${colmena} como «${e.alta.nombre}», desde el ${fechaCorta(e.alta.desde)}.\n${lineaDelUltimo(e)}\nLe mando ${QUE_MANDA}.\nPara salir: .colmena salir${sinCifrar(e.servidor)}`;
+    return `🐝 Conectada a ${colmena} como «${e.alta.nombre}», desde el ${fechaCorta(e.alta.desde)}.\n${lineaDelUltimo(e)}\nLe mando ${QUE_MANDA}.\nSus apps: .colmena apps\nPara salir: .colmena salir${sinCifrar(e.servidor)}`;
   }
   // Connected to one, and config.toml names another now, or none: nothing goes to either.
   if (e.alta) {
@@ -70,11 +74,73 @@ async function salirDeAca(m, client) {
   return client.sendText(m.chat, `🐝 Listo: salí de la colmena de *${nombreDelServidor(r.servidor)}* y borré mis credenciales. No le mando nada más.${aviso}`, m);
 }
 
+// ---------- the hive's apps ----------
+
+const comandosDe = (app) => app.comandos.map((c) => `.${c.nombre}`).join(", ");
+const enCuantos = (n) => `${n} ${n === 1 ? "grupo" : "grupos"}`;
+// "x", "x y z", "x, y y z".
+const enLista = (cosas) => (cosas.length < 2 ? cosas.join("") : `${cosas.slice(0, -1).join(", ")} y ${cosas.at(-1)}`);
+
+// Why the hive couldn't be asked about its apps.
+function sinApps(r) {
+  if (r.motivo === "sin_colmena") return textoEstado();
+  if (r.motivo === "red") return `🐝 No pude hablar con la colmena: ${r.detalle}. Probá de nuevo en un rato.`;
+  if (r.motivo === "desconocida") return "🐝 La colmena ya no reconoce a esta Claudia. Con otro código la volvés a conectar: .colmena conectar CÓDIGO";
+  return `🐝 La colmena contestó algo que no entiendo (${r.detalle}).`;
+}
+
+// An app, as .colmena apps shows it: what it is, its commands, and how it stands here.
+function bloqueDeApp(app) {
+  const lineas = [`*${app.nombre}* (${app.id})`];
+  if (app.descripcion) lineas.push(app.descripcion);
+  lineas.push(`Comandos: ${comandosDe(app)}`);
+  if (!app.enLaColmena) lineas.push(`🚫 Ya no está en la colmena. Sacala con .colmena revocar ${app.id}`);
+  else if (!app.aprobada) lineas.push(`⏳ Sin aprobar: .colmena aprobar ${app.id}`);
+  else lineas.push(`✅ Aprobada · ${app.grupos ? `prendida en ${enCuantos(app.grupos)}` : "todavía en ningún grupo"}`);
+  if (app.nuevos.length) lineas.push(`🆕 Sumó ${enLista(app.nuevos.map((n) => `.${n}`))}: para que ande, aprobala de nuevo con .colmena aprobar ${app.id}`);
+  if (app.pisados.length) lineas.push(`⚠️ ${enLista(app.pisados.map((n) => `.${n}`))} ya ${app.pisados.length === 1 ? "es un comando mío: el de la app no corre" : "son comandos míos: los de la app no corren"}.`);
+  return lineas.join("\n");
+}
+
+async function appsDeAca(m, client) {
+  const r = await appsDeLaColmena();
+  if (!r.ok) return client.sendText(m.chat, sinApps(r), m);
+  const colmena = `la colmena de *${nombreDelServidor(r.servidor)}*`;
+  if (!r.apps.length) return client.sendText(m.chat, `🐝 Todavía no hay apps en ${colmena}.`, m);
+  return client.sendText(m.chat, `🐝 Apps de ${colmena}:\n\n${r.apps.map(bloqueDeApp).join("\n\n")}\n\nUna aprobada anda por privado, y en cada grupo cuando un admin la prende ahí con .apps <app> on`, m);
+}
+
+async function aprobarAca(m, client, palabra) {
+  const id = limpiarPalabra(palabra);
+  if (!id) return client.sendText(m.chat, "🐝 ¿Cuál? Las que hay se ven con .colmena apps, y una se aprueba con .colmena aprobar <app>", m);
+  const r = await aprobar(id);
+  if (r.ok) return client.sendText(m.chat, `🐝 Aprobada *${r.app.nombre}*: ${comandosDe(r.app)}. Por privado ya anda; en un grupo, cuando un admin la prenda ahí con .apps ${r.app.id} on`, m);
+  if (r.motivo === "no_existe") return client.sendText(m.chat, `🐝 En la colmena no hay ninguna app «${id}».${r.apps.length ? ` Las que hay: ${r.apps.join(", ")}.` : " Todavía no tiene ninguna."}`, m);
+  if (r.motivo === "choca") {
+    // A name of the bot's own first: that one the hive's keeper has to change. Then one of another app approved here.
+    if (r.propios.length) return client.sendText(m.chat, `🐝 No la puedo aprobar: ${enLista(r.propios.map((n) => `.${n}`))} ya ${r.propios.length === 1 ? "es un comando mío" : "son comandos míos"}. Quien lleva la colmena le tiene que cambiar el nombre.`, m);
+    const [{ comando, app }] = r.ajenos;
+    return client.sendText(m.chat, `🐝 No la puedo aprobar: .${comando} ya es de *${app}*, que tenés aprobada. Con .colmena revocar sacás una de las dos.`, m);
+  }
+  return client.sendText(m.chat, sinApps(r), m);
+}
+
+async function revocarAca(m, client, palabra) {
+  const id = limpiarPalabra(palabra);
+  if (!id) return client.sendText(m.chat, "🐝 ¿Cuál? Las que tenés aprobadas se ven con .colmena apps", m);
+  const r = revocar(id);
+  if (!r.ok) return client.sendText(m.chat, `🐝 No tengo aprobada ninguna app «${id}».`, m);
+  return client.sendText(m.chat, `🐝 Listo: *${r.app.nombre}* ya no anda en esta Claudia.${r.grupos ? ` Estaba prendida en ${enCuantos(r.grupos)}.` : ""}`, m);
+}
+
 plugin.run = async (m, { client, args = [] }) => {
   try {
     const orden = limpiarPalabra(args[0]);
     if (orden === "conectar") return await conectarAca(m, client, args.slice(1));
     if (orden === "salir") return await salirDeAca(m, client);
+    if (orden === "apps") return await appsDeAca(m, client);
+    if (orden === "aprobar") return await aprobarAca(m, client, args[1]);
+    if (orden === "revocar") return await revocarAca(m, client, args[1]);
     return await client.sendText(m.chat, textoEstado(), m);
   } catch (e) {
     console.error("[colmena] ERROR:", e);

@@ -217,6 +217,13 @@ Conectada, cada cinco minutos le manda a ese servidor lo que muestra `.estado` (
 
 `.colmena` muestra a cuál está conectada y cómo le fue al último aviso, y `.colmena salir` la saca y borra sus credenciales, que están en `database/colmena.json`, fuera de la base y de sus backups.
 
+Una colmena puede ofrecer apps: comandos que corren en su servidor en vez de en el bot, así que una nueva llega sin actualizar nada. Tampoco entran solas:
+
+1. El owner mira las que hay con `.colmena apps` y aprueba la que quiera con `.colmena aprobar <app>`. Aprobada, ya anda por privado. `.colmena revocar <app>` la saca.
+2. En cada grupo, un admin la prende con `.apps <app> on` y la apaga con `off`. `.apps` muestra las que hay y cómo se usan.
+
+Cuando alguien usa un comando de una app, al servidor le llega el comando y lo que escribió después, sin las menciones, y nada más: ni quién fue ni en qué chat. La respuesta sale como texto, sin mencionar a nadie. Un comando propio de Claudia siempre gana: una app que use un nombre que ya existe no se puede aprobar.
+
 ## Tests y lint
 
 `npm test` corre la suite con el test runner de Node contra una base SQLite temporal, y `npm run lint` corre ESLint. Las dos cosas corren solas en GitHub Actions, en Node 22, 24 y 26, en cada push a `main` y en cada pull request.

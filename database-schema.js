@@ -1265,6 +1265,29 @@ export function ponerAlDia(db) {
   // The owner's notices (lib/avisos.js): when each kind last went out, for its throttle. In memory, an update forgot
   // it, and a notice held back for six hours could come again right after one.
   db.exec(`CREATE TABLE IF NOT EXISTS avisos_owner (clave TEXT PRIMARY KEY, ultimo INTEGER NOT NULL)`);
+  // The hive's apps (lib/colmena-apps.js): commands the bot runs on the hive's server instead of in its own code.
+  // colmena_apps: the ones this install's owner approved, each with the server that offered it (an approval is for
+  // that hive's app, and says nothing of another hive's with the same name) and its commands as they were when it was
+  // approved, as JSON: a command the app got later doesn't run until the owner approves again.
+  // colmena_apps_grupos: the groups where an admin switched one on. Off wherever nobody did.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS colmena_apps (
+      app TEXT PRIMARY KEY,
+      servidor TEXT NOT NULL,
+      nombre TEXT NOT NULL,
+      descripcion TEXT NOT NULL DEFAULT '',
+      comandos TEXT NOT NULL,
+      aprobada INTEGER NOT NULL
+    )
+  `);
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS colmena_apps_grupos (
+      chat TEXT NOT NULL,
+      app TEXT NOT NULL,
+      desde INTEGER NOT NULL,
+      PRIMARY KEY (chat, app)
+    )
+  `);
   // The resends the bot couldn't make (lib/reenvios.js), by day: someone couldn't read one of its messages and asked
   // for it again when Baileys no longer had it to send. Only how many, neither which message nor who asked: all of them
   // (mensajes), by why it was missing, one column each (causaDe in lib/reenvios.js), and by what asked for it, two each

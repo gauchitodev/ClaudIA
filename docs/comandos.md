@@ -235,6 +235,7 @@ _Para todos. Se abre con `.menu extras`, `.menu varios`, `.menu herramientas`._
 | Comando | Qué hace |
 |---|---|
 | `.ping` 🏓 | ¿Está Claudia? Contesta Pong, lo que tarda WhatsApp en responderle y desde cuándo está prendida. |
+| `.apps` 🐝 | Las apps de la colmena que tiene esta Claudia, si está en una: comandos que corren en el servidor de la colmena. En un grupo, un admin prende o apaga cada una con .apps &lt;app&gt; on\|off. |
 | `.clima [ciudad]` 🌦️ | Clima de ahora y de mañana; sin ciudad, Montevideo. |
 | `.satinf` 🛰️ | Video del satélite GOES-19 con las últimas 8 horas de la región, en infrarrojo; .satvis en luz visible (de día). Como sticker, .ssatinf y .ssatvis. |
 | `.recordame <cuándo> <texto>` ⏰ | Ej: .recordame en 2h sacar la pizza · .recordatorios · .olvidar &lt;n&gt; |
@@ -394,7 +395,7 @@ _Solo para el owner del bot. Se abre con `.menu owner`, `.menu dueno`._
 | `.setppbot` 📷 | Establece foto de perfil al bot. |
 | `.setbotname` ✏️ | Establece nombre al bot [no funciona con WhatsApp Business] |
 | `.backup` 🗄️ | Copia de la base y te la manda por privado. |
-| `.colmena` 🐝 | Conecta esta Claudia a una colmena, un servidor que lleva la lista de instalaciones y cómo anda cada una: .colmena conectar CÓDIGO (por privado), .colmena muestra cómo va y .colmena salir la saca. Le manda lo que muestra .estado, nada de los grupos. |
+| `.colmena` 🐝 | Conecta esta Claudia a una colmena, un servidor que lleva la lista de instalaciones y cómo anda cada una: .colmena conectar CÓDIGO (por privado), .colmena muestra cómo va y .colmena salir la saca. Le manda lo que muestra .estado, nada de los grupos. Sus apps se ven con .colmena apps, y una se suma con .colmena aprobar &lt;app&gt; o se saca con .colmena revocar &lt;app&gt;. |
 | `.enviados todo` 🤖 | Cuánto mandé entre todos los grupos, por día, hora y tipo, y en cuáles más; por privado alcanza con .enviados. |
 | `.podar` 🗑️ | Borra el detalle de más de 90 días (actividad por hora, envíos del bot y usos de comandos). |
 | `.ajustar @mención 50` 🪙 | Corrección de UruCoins a mano (negativo para sacar). |

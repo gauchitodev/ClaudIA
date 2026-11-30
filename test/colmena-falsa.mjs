@@ -1,0 +1,84 @@
+// A hive, for the tests of the bot's side (lib/colmena.js, lib/colmena-apps.js): a fetch that speaks the protocol of the
+// real server (the colmena repo, whose README has it): a code that works once, a token for each install, 401 for one it
+// doesn't know, and the apps it offers. It keeps every request it got.
+export const CODIGO = "BUEN-C0D1-G0S1";
+
+// An app as the hive describes one, with what it answers: run(command, text) gives the text of the reply.
+export const appFalsa = (id, { nombre = `App ${id}`, comandos = [id], run = (comando, texto) => `${comando}: ${texto}` } = {}) => ({
+  id,
+  name: nombre,
+  description: `La app ${id}.`,
+  commands: comandos.map((c) => ({ name: c, description: `Lo que hace ${c}.`, usage: `${c} algo` })),
+  run,
+});
+
+export function servidorFalso() {
+  const s = {
+    pedidos: [],
+    codigos: new Map([[CODIGO, "Tablet de Gabriel"]]),
+    nodos: new Map(),
+    latidoSegundos: 300,
+    // The apps it offers (appFalsa), and, when set, what GET /v1/apps answers instead of them, as it is.
+    apps: [],
+    lista: null,
+    falla: null,
+    responde: null,
+    espera: null,
+  };
+  let altas = 0;
+  const respuesta = (status, datos) => ({
+    status,
+    ok: status >= 200 && status < 300,
+    json: async () => {
+      if (datos === undefined) throw new SyntaxError("Unexpected end of JSON input");
+      return datos;
+    },
+  });
+  s.fetch = async (url, opciones = {}) => {
+    const { pathname } = new URL(url);
+    const cuerpo = opciones.body === undefined ? undefined : JSON.parse(opciones.body);
+    const token = /^Bearer (.+)$/.exec(opciones.headers?.authorization || "")?.[1] ?? null;
+    s.pedidos.push({ url, metodo: opciones.method, token, cuerpo, tipo: opciones.headers?.["content-type"], redirect: opciones.redirect, conTope: opciones.signal instanceof AbortSignal });
+    // falla: what fetch throws, or a function that says it for each path.
+    const falla = typeof s.falla === "function" ? s.falla(pathname) : s.falla;
+    if (falla) throw falla;
+    // espera: for a request that's held at the server until the test lets it go.
+    await s.espera?.(pathname, token);
+    if (s.responde) return respuesta(...s.responde);
+    if (pathname.endsWith("/v1/nodes/enroll")) {
+      const limpio = String(cuerpo.code).toUpperCase().replace(/[^0-9A-Z]/g, "");
+      const codigo = [...s.codigos.keys()].find((c) => c.replaceAll("-", "") === limpio);
+      if (!codigo) return respuesta(403, { detail: "invalid_code" });
+      const nombre = s.codigos.get(codigo);
+      s.codigos.delete(codigo);
+      const nuevo = `token-${++altas}-de-cuarenta-y-tres-caracteres-o-mas`;
+      s.nodos.set(nuevo, { id: `nodo-${altas}`, nombre, estado: null });
+      return respuesta(200, { node_id: `nodo-${altas}`, token: nuevo, name: nombre, heartbeat_seconds: s.latidoSegundos });
+    }
+    const nodo = s.nodos.get(token);
+    if (!nodo) return respuesta(401, { detail: "unknown_node" });
+    if (pathname.endsWith("/v1/nodes/heartbeat")) {
+      nodo.estado = cuerpo;
+      return respuesta(200, { ok: true, heartbeat_seconds: s.latidoSegundos });
+    }
+    if (pathname.endsWith("/v1/nodes/me") && opciones.method === "DELETE") {
+      s.nodos.delete(token);
+      return respuesta(204);
+    }
+    if (pathname.endsWith("/v1/apps") && opciones.method === "GET") {
+      return respuesta(200, s.lista ?? { apps: s.apps.map(({ run, ...manifiesto }) => manifiesto) });
+    }
+    const invocada = /\/v1\/apps\/([^/]+)\/invoke$/.exec(pathname);
+    if (invocada && opciones.method === "POST") {
+      const app = s.apps.find((a) => a.id === decodeURIComponent(invocada[1]));
+      if (!app) return respuesta(404, { detail: "unknown_app" });
+      if (!app.commands.some((c) => c.name === cuerpo.command)) return respuesta(404, { detail: "unknown_command" });
+      return respuesta(200, { text: app.run(cuerpo.command, cuerpo.text) });
+    }
+    return respuesta(404, { detail: "Not Found" });
+  };
+  return s;
+}
+
+// What fetch throws when nothing answers: "fetch failed", with the reason in its cause.
+export const sinRespuesta = (code, message = code) => Object.assign(new TypeError("fetch failed"), { cause: Object.assign(new Error(message), { code }) });

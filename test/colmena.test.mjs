@@ -4,15 +4,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { prepararBase, clienteFalso, nodosQue } from "./helpers.mjs";
+import { servidorFalso, sinRespuesta, CODIGO } from "./colmena-falsa.mjs";
 import { configuracion } from "../lib/configuracion.js";
 import { conexion } from "../lib/conexion.js";
 
 // The hive (lib/colmena.js, plugins/colmena.js): an install its owner connected tells a server how it's doing every few
-// minutes. The server here is a fake that speaks the protocol of the real one (the colmena repo): a code that works
-// once, a token for each install, and 401 for one it doesn't know.
+// minutes. The server here is a fake that speaks the protocol of the real one (test/colmena-falsa.mjs).
 const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SERVIDOR = "https://colmena.example.org";
-const CODIGO = "BUEN-C0D1-G0S1";
 const COMMIT = "a4fac2e0c1b2d3e4f5a6b7c8d9e0f1a2b3c4d5e6";
 const AHORA = new Date(2026, 10, 30, 12, 0, 0).getTime();
 const MIN = 60 * 1000;
@@ -22,57 +21,6 @@ let C, P, B;
 let servidor, reloj, logs;
 const consola = { log: console.log, warn: console.warn, error: console.error };
 const depReal = {};
-
-// A hive: its codes, its installs by token, and every request it got.
-function servidorFalso() {
-  const s = { pedidos: [], codigos: new Map([[CODIGO, "Tablet de Gabriel"]]), nodos: new Map(), latidoSegundos: 300, falla: null, responde: null, espera: null };
-  let altas = 0;
-  const respuesta = (status, datos) => ({
-    status,
-    ok: status >= 200 && status < 300,
-    json: async () => {
-      if (datos === undefined) throw new SyntaxError("Unexpected end of JSON input");
-      return datos;
-    },
-  });
-  s.fetch = async (url, opciones = {}) => {
-    const { pathname } = new URL(url);
-    const cuerpo = opciones.body === undefined ? undefined : JSON.parse(opciones.body);
-    const token = /^Bearer (.+)$/.exec(opciones.headers?.authorization || "")?.[1] ?? null;
-    s.pedidos.push({ url, metodo: opciones.method, token, cuerpo, tipo: opciones.headers?.["content-type"], redirect: opciones.redirect, conTope: opciones.signal instanceof AbortSignal });
-    // falla: what fetch throws, or a function that says it for each path.
-    const falla = typeof s.falla === "function" ? s.falla(pathname) : s.falla;
-    if (falla) throw falla;
-    // espera: for a request that's held at the server until the test lets it go.
-    await s.espera?.(pathname, token);
-    if (s.responde) return respuesta(...s.responde);
-    if (pathname.endsWith("/v1/nodes/enroll")) {
-      const limpio = String(cuerpo.code).toUpperCase().replace(/[^0-9A-Z]/g, "");
-      const codigo = [...s.codigos.keys()].find((c) => c.replaceAll("-", "") === limpio);
-      if (!codigo) return respuesta(403, { detail: "invalid_code" });
-      const nombre = s.codigos.get(codigo);
-      s.codigos.delete(codigo);
-      const nuevo = `token-${++altas}-de-cuarenta-y-tres-caracteres-o-mas`;
-      s.nodos.set(nuevo, { id: `nodo-${altas}`, nombre, estado: null });
-      return respuesta(200, { node_id: `nodo-${altas}`, token: nuevo, name: nombre, heartbeat_seconds: s.latidoSegundos });
-    }
-    const nodo = s.nodos.get(token);
-    if (!nodo) return respuesta(401, { detail: "unknown_node" });
-    if (pathname.endsWith("/v1/nodes/heartbeat")) {
-      nodo.estado = cuerpo;
-      return respuesta(200, { ok: true, heartbeat_seconds: s.latidoSegundos });
-    }
-    if (pathname.endsWith("/v1/nodes/me") && opciones.method === "DELETE") {
-      s.nodos.delete(token);
-      return respuesta(204);
-    }
-    return respuesta(404, { detail: "Not Found" });
-  };
-  return s;
-}
-
-// What fetch throws when nothing answers: "fetch failed", with the reason in its cause.
-const sinRespuesta = (code, message = code) => Object.assign(new TypeError("fetch failed"), { cause: Object.assign(new Error(message), { code }) });
 
 // .colmena, as the owner types it: in private unless told otherwise. Returns what the bot answered.
 async function colmena(texto = "", { grupo = false } = {}) {
@@ -433,6 +381,8 @@ const EN_EL_CABLE = {
   plugins: 240,
   groups_cache: { groups: 6, hits: 412, requests: 9 },
   failed_resends: { today: 2, week: 15, since: null, before_start: 5, late: 2, recent: 4, unclassified: 4, from_phones: 3, from_linked: 1, from_own: 5, phones: 2, linked: 1, own: 3, unknown_requester: 6 },
+  // No app of the hive approved here: test/colmena-apps.test.mjs has the ones that are.
+  apps: {},
   memory: { chats: 51, groups: 6, messages: 734, rss_bytes: 164_521_984 },
   load: 1.37,
   battery: { percent: 87, status: "CHARGING", temperature: 30.1 },
@@ -491,7 +441,7 @@ test("colmena: con el estado de verdad, el aviso trae cada clave del protocolo y
 
   assert.equal((await C.latir(client)).ok, true);
   const cable = servidor.pedidos[0].cuerpo;
-  const claves = (objeto, base = "") => Object.entries(objeto).flatMap(([k, v]) => (v && typeof v === "object" && !Array.isArray(v) && k !== "pending" ? claves(v, `${base}${k}.`) : [`${base}${k}`]));
+  const claves = (objeto, base = "") => Object.entries(objeto).flatMap(([k, v]) => (v && typeof v === "object" && !Array.isArray(v) && k !== "pending" && k !== "apps" ? claves(v, `${base}${k}.`) : [`${base}${k}`]));
   // "battery" is null on a machine without one, and "backup" before the first: the fixture has them whole.
   const esperadas = claves(EN_EL_CABLE).filter((k) => !k.startsWith("battery.") && !k.startsWith("backup."));
   assert.deepEqual(claves(cable).filter((k) => !k.startsWith("battery") && !k.startsWith("backup")).sort(), esperadas.sort());
@@ -559,7 +509,7 @@ test("colmena: un aviso que no llega se anota con su motivo, y el bot sigue al m
     assert.deepEqual(await C.latir(), { en: reloj.ahora, ok: false, motivo, esperaMs: 2 * MIN });
   }
   reloj.ahora += 3 * MIN;
-  assert.equal(await colmena(), `🐝 Conectada a la colmena de *colmena.example.org* como «Tablet de Gabriel», desde el 30/11.\n⚠️ Último aviso: hace 3 min, no llegó (el servidor respondió 200). Vuelvo a probar cada 2 min.\nLe mando ${QUE_MANDA}.\nPara salir: .colmena salir`);
+  assert.equal(await colmena(), `🐝 Conectada a la colmena de *colmena.example.org* como «Tablet de Gabriel», desde el 30/11.\n⚠️ Último aviso: hace 3 min, no llegó (el servidor respondió 200). Vuelvo a probar cada 2 min.\nLe mando ${QUE_MANDA}.\nSus apps: .colmena apps\nPara salir: .colmena salir`);
   assert.ok(credenciales(), "sigue conectada");
 });
 
@@ -584,7 +534,7 @@ test("colmena: si el servidor ya no la reconoce, sigue probando una vez por hora
   reloj.ahora += 7 * MIN;
   assert.equal(
     await colmena(),
-    `🐝 Conectada a la colmena de *colmena.example.org* como «Tablet de Gabriel», desde el 30/11.\n⚠️ Último aviso: hace 7 min, y el servidor ya no me reconoce: me dieron de baja ahí, o lo armaron de nuevo. Sigo probando cada 1 h 0 min. Con otro código me volvés a conectar (.colmena conectar CÓDIGO), y con .colmena salir dejo de probar.\nLe mando ${QUE_MANDA}.\nPara salir: .colmena salir`,
+    `🐝 Conectada a la colmena de *colmena.example.org* como «Tablet de Gabriel», desde el 30/11.\n⚠️ Último aviso: hace 7 min, y el servidor ya no me reconoce: me dieron de baja ahí, o lo armaron de nuevo. Sigo probando cada 1 h 0 min. Con otro código me volvés a conectar (.colmena conectar CÓDIGO), y con .colmena salir dejo de probar.\nLe mando ${QUE_MANDA}.\nSus apps: .colmena apps\nPara salir: .colmena salir`,
   );
   servidor.nodos.set(token, nodo);
   assert.deepEqual(await C.latir(), { en: reloj.ahora, ok: true, esperaMs: 5 * MIN });
@@ -594,11 +544,11 @@ test("colmena: .colmena muestra a qué está conectada y cómo le fue al último
   await colmena(`conectar ${CODIGO}`);
   reloj.ahora += 4 * MIN;
   const conectada = "🐝 Conectada a la colmena de *colmena.example.org* como «Tablet de Gabriel», desde el 30/11.";
-  assert.equal(await colmena(), `${conectada}\nÚltimo aviso: hace 4 min, llegó bien. Mando uno cada 5 min.\nLe mando ${QUE_MANDA}.\nPara salir: .colmena salir`);
+  assert.equal(await colmena(), `${conectada}\nÚltimo aviso: hace 4 min, llegó bien. Mando uno cada 5 min.\nLe mando ${QUE_MANDA}.\nSus apps: .colmena apps\nPara salir: .colmena salir`);
   assert.equal(await colmena("", { grupo: true }), await colmena(), "en un grupo también");
   // After a restart, until the first one goes out.
   C._olvidar();
-  assert.equal(await colmena(), `${conectada}\nTodavía no le mandé ningún aviso desde que arranqué: el primero sale al minuto.\nLe mando ${QUE_MANDA}.\nPara salir: .colmena salir`);
+  assert.equal(await colmena(), `${conectada}\nTodavía no le mandé ningún aviso desde que arranqué: el primero sale al minuto.\nLe mando ${QUE_MANDA}.\nSus apps: .colmena apps\nPara salir: .colmena salir`);
 });
 
 test("colmena: lo que pasa con los avisos va al log cuando cambia, no cada cinco minutos", async () => {

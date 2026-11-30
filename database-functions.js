@@ -1482,6 +1482,60 @@ export function leerReenviosPerdidos(hoy, desdeElDia) {
   return db.prepare(`SELECT ${columnas.join(", ")} FROM reenvios_perdidos`).get({ hoy, desde: desdeElDia });
 }
 
+// ---------- the hive's apps (lib/colmena-apps.js) ----------
+
+// A row of colmena_apps as the bot uses it: its commands as a list, [] when what's stored can't be read.
+function appColmena(fila) {
+  let comandos = [];
+  try {
+    comandos = JSON.parse(fila.comandos);
+  } catch {}
+  return { app: fila.app, servidor: fila.servidor, nombre: fila.nombre, descripcion: fila.descripcion, comandos: Array.isArray(comandos) ? comandos : [], aprobada: fila.aprobada };
+}
+
+// The apps approved for a hive's server, by id.
+export function appsColmena(servidor) {
+  return db.prepare(`SELECT * FROM colmena_apps WHERE servidor = ? ORDER BY app`).all(servidor).map(appColmena);
+}
+
+// Approves an app, or approves it again as it is now. One of the same id approved for another server gives way: its
+// groups go with it, since that approval was of another hive's app.
+export function guardarAppColmena({ app, servidor, nombre, descripcion, comandos }, ahora = Date.now()) {
+  db.transaction(() => {
+    const antes = db.prepare(`SELECT servidor FROM colmena_apps WHERE app = ?`).get(app);
+    if (antes && antes.servidor !== servidor) db.prepare(`DELETE FROM colmena_apps_grupos WHERE app = ?`).run(app);
+    db.prepare(
+      `INSERT INTO colmena_apps (app, servidor, nombre, descripcion, comandos, aprobada) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(app) DO UPDATE SET servidor = excluded.servidor, nombre = excluded.nombre, descripcion = excluded.descripcion, comandos = excluded.comandos, aprobada = excluded.aprobada`,
+    ).run(app, servidor, nombre, descripcion, JSON.stringify(comandos), ahora);
+  })();
+}
+
+// Takes an app's approval back, and switches it off wherever it was on. Returns in how many groups it was, or null
+// when it wasn't approved.
+export function borrarAppColmena(app) {
+  return db.transaction(() => {
+    if (!db.prepare(`DELETE FROM colmena_apps WHERE app = ?`).run(app).changes) return null;
+    return db.prepare(`DELETE FROM colmena_apps_grupos WHERE app = ?`).run(app).changes;
+  })();
+}
+
+export function appColmenaPrendida(chat, app) {
+  return Boolean(db.prepare(`SELECT 1 FROM colmena_apps_grupos WHERE chat = ? AND app = ?`).get(chat, app));
+}
+
+// Switches an app on or off in a group. Returns whether that changed anything.
+export function prenderAppColmena(chat, app, prender, ahora = Date.now()) {
+  if (prender) return db.prepare(`INSERT OR IGNORE INTO colmena_apps_grupos (chat, app, desde) VALUES (?, ?, ?)`).run(chat, app, ahora).changes > 0;
+  return db.prepare(`DELETE FROM colmena_apps_grupos WHERE chat = ? AND app = ?`).run(chat, app).changes > 0;
+}
+
+// In how many groups each app approved for a server is on: { app: groups }, 0 for one that's on nowhere.
+export function gruposPorAppColmena(servidor) {
+  const filas = db.prepare(`SELECT a.app AS app, COUNT(g.chat) AS grupos FROM colmena_apps a LEFT JOIN colmena_apps_grupos g ON g.app = a.app WHERE a.servidor = ? GROUP BY a.app ORDER BY a.app`).all(servidor);
+  return Object.fromEntries(filas.map((f) => [f.app, f.grupos]));
+}
+
 // ---------- the commands people use (lib/usos.js) ----------
 export function sumarUsoComando(chat, fecha, comando) {
   db.prepare(`INSERT INTO usos_comandos (chat, fecha, comando, usos) VALUES (?, ?, ?, 1) ON CONFLICT(chat, fecha, comando) DO UPDATE SET usos = usos + 1`).run(chat, fecha, comando);

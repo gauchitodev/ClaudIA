@@ -22,6 +22,7 @@ import { fueraDelGrupo } from "./lib/apagado.js";
 import { conPermisoDeEnvio } from "./lib/envios.js";
 import { tocaSaludar, RESPUESTAS_SALUDO } from "./lib/saludos.js";
 import { puedeJugar, textoTope } from "./lib/tope-juegos.js";
+import { pluginDeLaColmena, correEn } from "./lib/colmena-apps.js";
 
 // The greeting back to a hello that breaks a silence, with its rules in lib/saludos.js. Turned off per group with
 // .saludos (or .modo compraventa).
@@ -211,7 +212,15 @@ export async function handleMessage(nMsg) {
     text = pedido.texto;
     // The text after the command as it was typed, line breaks included, for the ones that send or keep free text.
     const { textoCompleto } = pedido;
-    const matchPlugins = Object.values(cargados.plugins).filter((plugin) => plugin.cmd && plugin.cmd.includes(command));
+    let matchPlugins = Object.values(cargados.plugins).filter((plugin) => plugin.cmd && plugin.cmd.includes(command));
+    // A name no plugin declares may be a command of an app of the hive that this install's owner approved
+    // (lib/colmena-apps.js): it runs on the hive's server, and goes through the checks below as a plugin's would. The
+    // bot's own commands go first, so this is asked only when there's none. Not after "@": that's a mention unless a
+    // plugin declares the word.
+    if (matchPlugins.length === 0 && usedPrefix !== "@") {
+      const deLaColmena = pluginDeLaColmena(command);
+      if (deLaColmena) matchPlugins = [deLaColmena];
+    }
     if (matchPlugins.length === 0 && (usedPrefix === "@" || !pareceComando(command))) return;
 
     // Admin mode: the bot is for the owner, the admins and the mods, but for the commands that stay outside it
@@ -348,6 +357,13 @@ export async function handleMessage(nMsg) {
       // command ends up running through another plugin, the 10-minute notice isn't spent.
       if ((plugin.casino || plugin.conHorario) && (!plugin.aCualquierHora || chat.mercadosEnHorario) && m.isGroup && !juegosAbiertos(chat)) {
         rechazar(() => (correspondeAvisar(m.chat) ? this.sendText(m.chat, mensajeJuegosCerrados(chat), m) : m.react("🕒")));
+        continue;
+      }
+
+      // An app of the hive (plugin.colmena): in a group it runs where an admin switched it on (.apps). In private, they
+      // all do.
+      if (plugin.colmena && !correEn(m.chat, plugin.colmena)) {
+        rechazar(() => this.sendText(m.chat, plugin.apagadaAca, m));
         continue;
       }
 
