@@ -29,6 +29,7 @@ test("racha diaria", () => {
   for (const t of ["a b", "c d", "e f"]) rv = A.registrarActividad(G, "v", t);
   assert.deepEqual(rv, { dias: 5, premio: 7 });
   F.setRacha(G, "w", 9, A.claveDia(new Date(Date.now() - 3 * DIA)));
+  F.sumarMensajeHora(G, A.claveDia(new Date(Date.now() - 2 * DIA)), 12); // the group talked in between: cut
   let rw;
   for (const t of ["a b", "c d", "e f"]) rw = A.registrarActividad(G, "w", t);
   assert.deepEqual(rw, { dias: 1, premio: 3 });
@@ -37,6 +38,54 @@ test("racha diaria", () => {
   let rx;
   for (const t of ["a b", "c d", "e f"]) rx = A.registrarActividad(G, "x", t);
   assert.equal(rx.premio, 10);
+});
+
+// The bot down a whole day (30/11: people lost their streaks for days it wasn't listening): a day without a single
+// message noted in the group (actividad_horaria) is skipped, neither cut nor counted. The day is pinned, so the clock
+// can't get in the way.
+test("rachaSigue: de ayer sigue; con el grupo charlando en el medio se corta; sin nada anotado en el medio, sigue", () => {
+  const C = "racha-sigue@g.us";
+  const ahora = new Date(2026, 10, 30, 15); // 30/11/2026
+  assert.equal(A.rachaSigue(C, "2026-11-29", ahora), true, "de ayer, como siempre");
+  assert.equal(A.rachaSigue(C, "2026-11-27", ahora), true, "el 28 y el 29 no anotó nada del grupo: se saltean");
+  F.sumarMensajeHora(C, "2026-11-28", 9);
+  assert.equal(A.rachaSigue(C, "2026-11-27", ahora), false, "el 28 el grupo charló y no completó: cortada");
+  assert.equal(A.rachaSigue(C, "2026-11-28", ahora), true, "del 28, con el 29 vacío");
+  F.sumarMensajeHora("racha-otro@g.us", "2026-11-29", 9);
+  assert.equal(A.rachaSigue(C, "2026-11-28", ahora), true, "lo que se charló en otro grupo no cuenta");
+  F.sumarMensajeHora(C, "2026-11-30", 10);
+  assert.equal(A.rachaSigue(C, "2026-11-28", ahora), true, "ni lo de hoy, que es el día que se juega");
+  // Further back than the hourly detail is kept (.podar), a day without it may be one already pruned: cut, as before.
+  const V = "racha-vacia@g.us";
+  const atras = (n) => A.claveDia(new Date(ahora.getTime() - n * DIA));
+  assert.equal(A.rachaSigue(V, atras(A.ACTIVIDAD.HORARIA_DIAS), ahora), true, "hasta el borde del detalle guardado");
+  assert.equal(A.rachaSigue(V, atras(A.ACTIVIDAD.HORARIA_DIAS + 1), ahora), false, "más atrás, cortada");
+  assert.equal(A.rachaSigue(V, null, ahora), false);
+});
+
+test("racha diaria: los días en que el bot no anotó nada del grupo no la cortan ni suman, y .racha la muestra viva", () => {
+  const C = "racha-caida@g.us";
+  const hace = (n) => A.claveDia(new Date(Date.now() - n * DIA));
+  F.initDataDB({ sender: "p@lid", senderJid: "", pushName: "P", chat: C });
+  // Three days ago the group talked, then two days with nothing noted (the bot down), and today again.
+  F.sumarMensajeHora(C, hace(3), 20);
+  F.sumarMensajeHora(C, hace(0), 9);
+  // In another group the bot was there those days: it doesn't matter here.
+  for (const n of [1, 2]) F.sumarMensajeHora("racha-otro@g.us", hace(n), 12);
+
+  F.setRacha(C, "p", 4, hace(3));
+  assert.match(A.textoRacha(C, "p"), /Racha diaria: 4 días \(hoy todavía no completaste\) · mejor: 4/, "no sale cortada");
+  let rp;
+  for (const t of ["buen día gente", "volvió el bot", "qué bueno che"]) rp = A.registrarActividad(C, "p", t);
+  assert.deepEqual(rp, { dias: 5, premio: 7 }, "sigue, y los días salteados no suman");
+  assert.match(A.textoRacha(C, "p"), /Racha diaria: 5 días · mejor: 5/);
+
+  // q's last day was four days ago, and three days ago the group talked without q: that one cuts it.
+  F.setRacha(C, "q", 6, hace(4));
+  assert.match(A.textoRacha(C, "q"), /cortada \(tu mejor: 6 días\)/);
+  let rq;
+  for (const t of ["a b", "c d", "e f"]) rq = A.registrarActividad(C, "q", t);
+  assert.deepEqual(rq, { dias: 1, premio: 3 });
 });
 
 test("pregunta del día: una por día, premio una vez por persona", async () => {

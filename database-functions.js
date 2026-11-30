@@ -1294,6 +1294,12 @@ export function mensajesDespuesDe(chat, fecha, hora) {
   return db.prepare(`SELECT COALESCE(SUM(mensajes), 0) AS total FROM actividad_horaria WHERE chat = ? AND (fecha > ? OR (fecha = ? AND hora > ?))`).get(chat, fecha, fecha, hora).total;
 }
 
+// Whether the bot counted any message in this group on a day after "desde" and before "hasta" ("YYYY-MM-DD", both
+// left out): the daily streak goes on over the days it didn't (lib/actividad.js).
+export function huboActividadEntre(chat, desde, hasta) {
+  return Boolean(db.prepare(`SELECT 1 FROM actividad_horaria WHERE chat = ? AND fecha > ? AND fecha < ? LIMIT 1`).get(chat, desde, hasta));
+}
+
 // The first day the bot counted a message in this group, or null if it never did.
 export function primerDiaActividadHoraria(chat) {
   return db.prepare(`SELECT MIN(fecha) AS fecha FROM actividad_horaria WHERE chat = ?`).get(chat)?.fecha || null;
