@@ -1286,6 +1286,12 @@ export function ponerAlDia(db) {
   // The owner's notices (lib/avisos.js): when each kind last went out, for its throttle. In memory, an update forgot
   // it, and a notice held back for six hours could come again right after one.
   db.exec(`CREATE TABLE IF NOT EXISTS avisos_owner (clave TEXT PRIMARY KEY, ultimo INTEGER NOT NULL)`);
+  // The quick rounds' cap (lib/tope-juegos.js): when each person started each of their rounds in a group, the ones
+  // still inside its window, and until when they were told they're resting. In memory, every restart forgave
+  // everyone: on a day the bot restarted twice, the flags trivia went on as if there were no cap.
+  db.exec(`CREATE TABLE IF NOT EXISTS tope_rondas (chat TEXT NOT NULL, persona TEXT NOT NULL, momento INTEGER NOT NULL)`);
+  db.exec(`CREATE INDEX IF NOT EXISTS idx_tope_rondas ON tope_rondas (chat, persona, momento)`);
+  db.exec(`CREATE TABLE IF NOT EXISTS tope_avisos (chat TEXT NOT NULL, persona TEXT NOT NULL, hasta INTEGER NOT NULL, PRIMARY KEY (chat, persona))`);
   // The hive's apps (lib/colmena-apps.js): commands the bot runs on the hive's server instead of in its own code.
   // colmena_apps: the ones this install's owner approved, each with the server that offered it (an approval is for
   // that hive's app, and says nothing of another hive's with the same name) and its commands as they were when it was

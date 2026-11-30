@@ -1683,6 +1683,39 @@ export function anotarAvisoOwner(clave, momento) {
   db.prepare(`INSERT INTO avisos_owner (clave, ultimo) VALUES (?, ?) ON CONFLICT(clave) DO UPDATE SET ultimo = excluded.ultimo`).run(clave, momento);
 }
 
+// ===================== The quick rounds' cap (lib/tope-juegos.js) =====================
+// When each person started each round in a group, and until when they were told they're resting: in the database, so
+// a restart doesn't forgive anyone.
+
+// When they started the rounds after "desde" (ms), oldest first.
+export function rondasDesde(chat, persona, desde) {
+  return db.prepare(`SELECT momento FROM tope_rondas WHERE chat = ? AND persona = ? AND momento > ? ORDER BY momento`).all(chat, persona, desde).map((r) => r.momento);
+}
+
+export function anotarRonda(chat, persona, momento) {
+  db.prepare(`INSERT INTO tope_rondas (chat, persona, momento) VALUES (?, ?, ?)`).run(chat, persona, momento);
+}
+
+// Until when they were told they're resting (ms), or 0 if they never were.
+export function avisoTopeHasta(chat, persona) {
+  return db.prepare(`SELECT hasta FROM tope_avisos WHERE chat = ? AND persona = ?`).get(chat, persona)?.hasta || 0;
+}
+
+export function anotarAvisoTope(chat, persona, hasta) {
+  db.prepare(`INSERT INTO tope_avisos (chat, persona, hasta) VALUES (?, ?, ?) ON CONFLICT(chat, persona) DO UPDATE SET hasta = excluded.hasta`).run(chat, persona, hasta);
+}
+
+// The rounds started up to "rondasHasta" and the notices that ran out by "avisosHasta" go. Returns how many rows went.
+export function podarTopeRondas(rondasHasta, avisosHasta) {
+  return db.transaction(() => db.prepare(`DELETE FROM tope_rondas WHERE momento <= ?`).run(rondasHasta).changes + db.prepare(`DELETE FROM tope_avisos WHERE hasta <= ?`).run(avisosHasta).changes)();
+}
+
+// For the tests, which start with nobody having played.
+export function olvidarTopeRondas() {
+  db.prepare(`DELETE FROM tope_rondas`).run();
+  db.prepare(`DELETE FROM tope_avisos`).run();
+}
+
 // The chats the bot is in, in SQL: not switched off by their admins (.claudia off) nor banned by an owner (.banchat), as
 // lib/apagado.js tells them. Every scheduled task that goes over the groups asks for them through this.
 const CON_EL_BOT = "COALESCE(apagadoDesde, 0) = 0 AND COALESCE(isBanned, 0) = 0";
