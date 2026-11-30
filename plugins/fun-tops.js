@@ -3,6 +3,7 @@ import { elegirAlAzar, mezclar } from "../lib/azar.js";
 const plugin = {};
 plugin.cmd = ["topgays", "topsucios", "topotakus", "toppajer@s", "toplindos", "toplind@s", "topput@s", "topchupadores", "topmamadores", "topchupapijas", "topchupavergas", "topparejas", "top5parejas", "topdowns"];
 plugin.juego = true;
+plugin.ronda = true; // a quick round: counts for the per-person cap (lib/tope-juegos.js)
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
 

@@ -4,6 +4,7 @@ import txt from "../lib/strings.js";
 const plugin = {};
 plugin.cmd = ["siono"];
 plugin.juego = true;
+plugin.ronda = true; // a quick round: counts for the per-person cap (lib/tope-juegos.js)
 plugin.botAdmin = true;
 
 plugin.run = async (m, { client, text }) => {

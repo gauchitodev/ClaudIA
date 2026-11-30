@@ -6,6 +6,7 @@ import { esElBot } from "../lib/identidad.js";
 const plugin = {};
 plugin.cmd = ["culpade"];
 plugin.juego = true;
+plugin.ronda = true; // a quick round: counts for the per-person cap (lib/tope-juegos.js)
 plugin.onlyGroup = true;
 
 plugin.run = async (m, { client, participants }) => {

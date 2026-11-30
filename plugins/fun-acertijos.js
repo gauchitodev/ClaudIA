@@ -11,6 +11,7 @@ import { estadoDe } from "../lib/estado-de-plugins.js";
 const plugin = {};
 plugin.cmd = ["acertijo", "acertijos"];
 plugin.juego = true;
+plugin.ronda = true; // a quick round: counts for the per-person cap (lib/tope-juegos.js)
 plugin.botAdmin = true;
 
 // chat -> the riddle in play, kept where a reload of this file doesn't lose it (lib/estado-de-plugins.js)

@@ -21,6 +21,7 @@ import { comandosParecidos, bloqueadosEn, MENU } from "./lib/menu.js";
 import { fueraDelGrupo } from "./lib/apagado.js";
 import { conPermisoDeEnvio } from "./lib/envios.js";
 import { tocaSaludar, RESPUESTAS_SALUDO } from "./lib/saludos.js";
+import { puedeJugar, textoTope } from "./lib/tope-juegos.js";
 
 // The greeting back to a hello that breaks a silence, with its rules in lib/saludos.js. Turned off per group with
 // .saludos (or .modo compraventa).
@@ -251,6 +252,7 @@ export async function handleMessage(nMsg) {
     const conPermiso = (hacer) => (m._apagado ? conPermisoDeEnvio(m.chat, hacer) : hacer());
     let corrioAlguno = false;
     let avisarRechazo = null;
+    let rondaPermitida = null; // the quick rounds' cap (lib/tope-juegos.js), asked once per message
     const rechazar = (aviso) => {
       if (!avisarRechazo) avisarRechazo = aviso;
     };
@@ -317,6 +319,17 @@ export async function handleMessage(nMsg) {
         const apagado = juegoApagadoPara(chat, command, args);
         if (apagado) {
           rechazar(() => (correspondeAvisarApagado(m.chat, apagado.clave) ? this.sendText(m.chat, textoJuegoApagado(apagado, usedPrefix), m) : m.react("⛔")));
+          continue;
+        }
+      }
+
+      // One person starting round after round (plugin.ronda: trivia, flags, hangman…) rests a while: told once, then
+      // let go quietly, so the cap adds no messages of its own (lib/tope-juegos.js). Owners aren't capped.
+      if (plugin.ronda && m.isGroup && !isOwner) {
+        rondaPermitida ??= puedeJugar(m.chat, m.sender);
+        if (!rondaPermitida.ok) {
+          const { avisar, minutos } = rondaPermitida;
+          rechazar(() => (avisar ? this.sendText(m.chat, textoTope(minutos), m) : undefined));
           continue;
         }
       }

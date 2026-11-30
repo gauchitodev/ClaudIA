@@ -5,6 +5,7 @@ import { configuracion } from "../lib/configuracion.js";
 const plugin = {};
 plugin.cmd = ["love", "gay2", "lesbiana", "zorra", "zorro", "pajero", "pajera", "puto", "puta", "infiel", "cornudo", "cornuda"];
 plugin.juego = true;
+plugin.ronda = true; // a quick round: counts for the per-person cap (lib/tope-juegos.js)
 plugin.botAdmin = true;
 
 plugin.run = async (m, { client, command, text, chat, participants }) => {

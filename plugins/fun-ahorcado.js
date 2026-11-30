@@ -7,6 +7,7 @@ import { estadoDe } from "../lib/estado-de-plugins.js";
 const plugin = {};
 plugin.cmd = ["ahorcado"];
 plugin.juego = true;
+plugin.ronda = true; // a quick round: counts for the per-person cap (lib/tope-juegos.js)
 plugin.botAdmin = true;
 // Its guesses are plain letters: taken before any other game sees them (hooksEnOrden, load-functions.js).
 plugin.jugadas = true;

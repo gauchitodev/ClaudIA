@@ -7,6 +7,7 @@ import { estadoDe } from "../lib/estado-de-plugins.js";
 const plugin = {};
 plugin.cmd = ["ordenapalabra", "ordenarpalabra", "ordenar"];
 plugin.juego = true;
+plugin.ronda = true; // a quick round: counts for the per-person cap (lib/tope-juegos.js)
 plugin.botAdmin = true;
 
 // The words, spelled as they're written (the answer is compared without accents, lib/juego-rapido.js: "arbol" and

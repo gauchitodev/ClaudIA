@@ -4,6 +4,7 @@ import txt from "../lib/strings.js";
 const plugin = {};
 plugin.cmd = ["formarpareja"];
 plugin.juego = true;
+plugin.ronda = true; // a quick round: counts for the per-person cap (lib/tope-juegos.js)
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
 

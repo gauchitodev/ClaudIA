@@ -74,3 +74,22 @@ test("con la cuota llena no mira el chat, salvo forzado", () => {
   assert.match(r.motivo, /parte/);
   assert.equal(puedeMirar({ ...base, cuotaLlena: true, forzado: true }).ok, true);
 });
+
+import { puedeJugar, TOPE, textoTope, _reiniciarTope } from "../lib/tope-juegos.js";
+
+test("a la ronda número 11 en media hora descansa: avisa una vez y después calla", () => {
+  _reiniciarTope();
+  let t = 50_000_000;
+  for (let i = 0; i < TOPE.RONDAS; i++) assert.equal(puedeJugar(G, "ana", (t += 60_000)).ok, true);
+  const primero = puedeJugar(G, "ana", (t += 1000));
+  assert.equal(primero.ok, false);
+  assert.equal(primero.avisar, true);
+  assert.ok(primero.minutos >= 1 && primero.minutos <= 30);
+  assert.equal(puedeJugar(G, "ana", (t += 1000)).avisar, false, "el aviso va una sola vez");
+  assert.equal(puedeJugar(G, "beto", t).ok, true, "los demás siguen jugando");
+  assert.equal(puedeJugar("otro@g.us", "ana", t).ok, true, "en otro grupo es aparte");
+  t += TOPE.VENTANA_MS;
+  assert.equal(puedeJugar(G, "ana", t).ok, true, "pasada la ventana vuelve a jugar");
+  assert.match(textoTope(1), /1 minuto\b/);
+  _reiniciarTope();
+});

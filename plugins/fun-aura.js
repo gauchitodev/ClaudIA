@@ -10,7 +10,8 @@ import { conexion } from "../lib/conexion.js";
 // month's ranking, with "nombres" or "numeros" everyone by their WhatsApp name or by their number (lib/menciones.js).
 const plugin = {};
 plugin.cmd = ["aura"];
-plugin.juego = true; // .juegos off and .modo compraventa stop it
+plugin.juego = true;
+plugin.ronda = true; // a quick round: counts for the per-person cap (lib/tope-juegos.js) // .juegos off and .modo compraventa stop it
 plugin.onlyGroup = true;
 
 // The answer, read as the command's name is (lib/comandos.js): ".aura sí!" was no answer, and "sí" is "si".
