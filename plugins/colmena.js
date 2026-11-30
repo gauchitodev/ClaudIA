@@ -14,7 +14,7 @@ const plugin = {};
 plugin.cmd = ["colmena"];
 plugin.onlyOwner = true;
 
-const QUE_MANDA = "lo que muestra .estado y en qué versión del código estoy; nada de los grupos ni de la gente";
+const QUE_MANDA = "lo que muestra .estado, en qué versión del código estoy y cuánto se usa por día, en totales; nada de lo que se dice, ni de quién, ni en qué grupo";
 const fechaCorta = (ms) => new Date(ms).toLocaleDateString("es-UY", { day: "numeric", month: "numeric" });
 // What travels to an http address isn't encrypted: fine inside a private network, and worth saying anywhere else.
 const sinCifrar = (servidor) => (/^http:/i.test(servidor) ? "\n⚠️ Esa dirección es http: lo que le mando viaja sin cifrar." : "");

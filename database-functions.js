@@ -1280,6 +1280,14 @@ export function mensajesPorDia(chat, fechas) {
   return db.prepare(`SELECT fecha, SUM(mensajes) AS total FROM actividad_horaria WHERE chat = ? AND fecha IN (${marcas}) GROUP BY fecha ORDER BY fecha`).all(chat, ...fechas);
 }
 
+// Totals per day of every group together, for the same set of days: how much is written where the bot is, with
+// nothing of where (lib/colmena-uso.js).
+export function mensajesDeGruposPorDia(fechas) {
+  if (!fechas.length) return [];
+  const marcas = fechas.map(() => "?").join(", ");
+  return db.prepare(`SELECT fecha, SUM(mensajes) AS total FROM actividad_horaria WHERE fecha IN (${marcas}) GROUP BY fecha ORDER BY fecha`).all(...fechas);
+}
+
 // How much the group wrote after an hour of a day ("YYYY-MM-DD", 0-23), that hour left out: the count is kept by the
 // hour, and what was written earlier in it isn't "after".
 export function mensajesDespuesDe(chat, fecha, hora) {
@@ -1426,6 +1434,13 @@ export const enviosBotPorDia = (chat, fechas) => enviosBotPor("fecha", chat, fec
 export const enviosBotPorTipo = (chat, fechas) => enviosBotPor("tipo", chat, fechas);
 export const enviosBotPorChat = (fechas) => enviosBotPor("chat", null, fechas);
 
+// What the bot sent on each of the given days, by kind, every chat together: [{ fecha, tipo, total }].
+export function enviosBotPorDiaYTipo(fechas) {
+  if (!fechas.length) return [];
+  const marcas = fechas.map(() => "?").join(", ");
+  return db.prepare(`SELECT fecha, tipo, SUM(mensajes) AS total FROM envios_bot WHERE fecha IN (${marcas}) GROUP BY fecha, tipo ORDER BY fecha, tipo`).all(...fechas);
+}
+
 // The first day anything was counted (in a chat, or anywhere with null), or null.
 export function primerDiaEnviosBot(chat = null) {
   const fila = chat ? db.prepare(`SELECT MIN(fecha) AS fecha FROM envios_bot WHERE chat = ?`).get(chat) : db.prepare(`SELECT MIN(fecha) AS fecha FROM envios_bot`).get();
@@ -1555,6 +1570,13 @@ export function usosPorChat(fechas) {
   if (!fechas.length) return [];
   const marcas = fechas.map(() => "?").join(", ");
   return db.prepare(`SELECT chat, SUM(usos) AS total FROM usos_comandos WHERE fecha IN (${marcas}) GROUP BY chat ORDER BY total DESC`).all(...fechas);
+}
+
+// Commands run on each of the given days, every chat together, the private ones too: [{ fecha, total }].
+export function usosPorDia(fechas) {
+  if (!fechas.length) return [];
+  const marcas = fechas.map(() => "?").join(", ");
+  return db.prepare(`SELECT fecha, SUM(usos) AS total FROM usos_comandos WHERE fecha IN (${marcas}) GROUP BY fecha ORDER BY fecha`).all(...fechas);
 }
 
 // The first day anything was counted (in a chat, or anywhere with null), or null.

@@ -213,7 +213,7 @@ Para conectarla:
 
 2. Mandale al bot, por privado, el código que te dieron: `.colmena conectar ABCD-EFGH-JKMN`. Sirve una sola vez.
 
-Conectada, cada cinco minutos le manda a ese servidor lo que muestra `.estado` (versión, Baileys, cuánto hace que está encendida y conectada, cuántos grupos, usuarios y plugins, batería, reenvíos que no pudo hacer, memoria) y en qué commit está el código. No manda nada de los grupos ni de la gente: ni nombres, ni números, ni mensajes. El servidor solo contesta, y lo único que le dice al bot es cada cuánto avisar.
+Conectada, cada cinco minutos le manda a ese servidor lo que muestra `.estado` (versión, Baileys, cuánto hace que está encendida y conectada, cuántos grupos, usuarios y plugins, batería, reenvíos que no pudo hacer, memoria) y en qué commit está el código. También cuánto se usó en cada uno de los últimos siete días: cuántos mensajes hubo en sus grupos, cuántos mandó ella y de qué tipo, cuántos comandos se corrieron y cuáles fueron los diez más usados. Son totales de toda la instalación. No manda nada de lo que se dice ni de quién: ni nombres, ni números, ni mensajes, ni qué grupos son. El servidor solo contesta, y lo único que le dice al bot es cada cuánto avisar.
 
 `.colmena` muestra a cuál está conectada y cómo le fue al último aviso, y `.colmena salir` la saca y borra sus credenciales, que están en `database/colmena.json`, fuera de la base y de sus backups.
 

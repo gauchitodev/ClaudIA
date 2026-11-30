@@ -15,7 +15,7 @@ const SERVIDOR = "https://colmena.example.org";
 const COMMIT = "a4fac2e0c1b2d3e4f5a6b7c8d9e0f1a2b3c4d5e6";
 const AHORA = new Date(2026, 10, 30, 12, 0, 0).getTime();
 const MIN = 60 * 1000;
-const QUE_MANDA = "lo que muestra .estado y en qué versión del código estoy; nada de los grupos ni de la gente";
+const QUE_MANDA = "lo que muestra .estado, en qué versión del código estoy y cuánto se usa por día, en totales; nada de lo que se dice, ni de quién, ni en qué grupo";
 
 let C, P, B;
 let servidor, reloj, logs;
@@ -383,6 +383,8 @@ const EN_EL_CABLE = {
   failed_resends: { today: 2, week: 15, since: null, before_start: 5, late: 2, recent: 4, unclassified: 4, from_phones: 3, from_linked: 1, from_own: 5, phones: 2, linked: 1, own: 3, unknown_requester: 6 },
   // No app of the hive approved here: test/colmena-apps.test.mjs has the ones that are.
   apps: {},
+  // Nor anything counted: test/colmena-uso.test.mjs has what is.
+  usage: { days: [], top_commands: [] },
   memory: { chats: 51, groups: 6, messages: 734, rss_bytes: 164_521_984 },
   load: 1.37,
   battery: { percent: 87, status: "CHARGING", temperature: 30.1 },
@@ -398,7 +400,15 @@ test("colmena: el aviso lleva el estado del bot con los nombres del protocolo, e
   };
   assert.deepEqual(await C.latir(), { en: AHORA, ok: true, esperaMs: 5 * MIN });
   assert.equal(servidor.pedidos.length, 1);
-  assert.deepEqual(servidor.pedidos[0], { url: `${SERVIDOR}/v1/nodes/heartbeat`, metodo: "POST", token: "token-1-de-cuarenta-y-tres-caracteres-o-mas", cuerpo: EN_EL_CABLE, tipo: "application/json", redirect: "error", conTope: true });
+  // The week up to the day of the heartbeat, with nothing counted on any of its days.
+  const dia = (atras) => {
+    const d = new Date(2026, 10, 30 - atras, 12);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+  const semana = [6, 5, 4, 3, 2, 1, 0].map((atras) => ({ date: dia(atras), messages: 0, sent: { text: 0, media: 0, reactions: 0, deleted: 0, other: 0 }, commands: 0 }));
+  assert.deepEqual(semana.map((d) => d.date), ["2026-11-24", "2026-11-25", "2026-11-26", "2026-11-27", "2026-11-28", "2026-11-29", "2026-11-30"]);
+  const cuerpo = { ...EN_EL_CABLE, usage: { days: semana, top_commands: [] } };
+  assert.deepEqual(servidor.pedidos[0], { url: `${SERVIDOR}/v1/nodes/heartbeat`, metodo: "POST", token: "token-1-de-cuarenta-y-tres-caracteres-o-mas", cuerpo, tipo: "application/json", redirect: "error", conTope: true });
   // The reading that asks nobody: no WhatsApp query, no waiting for Termux:API.
   assert.deepEqual(pedidos, [[conexion.client, { liviano: true }]]);
   assert.deepEqual(C.paraElServidor(ESTADO, COMMIT, AHORA), EN_EL_CABLE);
