@@ -4,9 +4,13 @@ import txt from "../lib/strings.js";
 
 const plugin = {};
 plugin.cmd = ["banuser", "unbanuser"];
-plugin.onlyOwner = true;
 
-plugin.run = async (m, { client, text, usedPrefix, command, participants }) => {
+// Banning is the owner's; lifting a ban, a group's admins' too (isAdmin: the owner, WhatsApp's admins and the bot's).
+// A ban is from the whole bot, so an admin who lifts it lifts it in every group.
+plugin.run = async (m, { client, text, usedPrefix, command, participants, isOwner, isAdmin }) => {
+  if (command === "banuser" && !isOwner) return client.sendText(m.chat, txt.onlyOwner, m);
+  if (command === "unbanuser" && !isAdmin) return client.sendText(m.chat, txt.onlyAdmin, m);
+
   // The mention may arrive as a LID or as a number: it's resolved to an id that exists before writing, because an
   // UPDATE against a row that isn't there used to pass as good.
   const { quien, filas, lid, jid, mencionado } = await destinatarioActual(client, m, text, participants);
@@ -19,7 +23,9 @@ plugin.run = async (m, { client, text, usedPrefix, command, participants }) => {
 
   // On every row of theirs (lib/identidad.js, filasDe): their commands from a group that lists people by number may
   // bring the number alone, and the bot reads the row kept under it.
-  const guardados = filas.map((fila) => updateUser(fila, { banned: command === "banuser" }));
+  // Lifting a ban gives the music back too, if they were left without it (plugins/dl-youtube.js).
+  const cambio = command === "banuser" ? { banned: true } : { banned: false, sinMusicaHasta: 0 };
+  const guardados = filas.map((fila) => updateUser(fila, cambio));
   if (!guardados.every(Boolean)) return client.sendText(m.chat, "No pude guardar el cambio.", m);
   m.react("☑️");
 };

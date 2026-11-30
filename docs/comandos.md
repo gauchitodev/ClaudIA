@@ -295,6 +295,7 @@ _Para moderadores y admins. Se abre con `.menu admins`, `.menu admin`, `.menu mo
 | `.listaadv` 📋 | Quiénes tienen advertencias en el grupo y cuántas lleva cada uno, sin arrobar, por nombre de WhatsApp; con alias o numero al final, por apodo o por número. |
 | `.antecedentes @mención` 📋 | Las últimas 30 advertencias de alguien acá: fecha y hora, motivo, quién la dio y cuáles siguen vigentes. Con nombres o numeros al final, por nombre de WhatsApp o por número. |
 | `.clearantecedentes @mención` 🧹 | Solo admins: borra los antecedentes de alguien y sus advertencias vigentes. |
+| `.unbanuser @mención` ☑️ | Solo admins: le levanta el ban del bot (vale en todos los grupos) y le devuelve la música si se quedó sin ella por pedirla muchas veces. |
 | `.setpp` 📸 | Cambia la foto del grupo; .removepp la saca. |
 | `.setname <nombre>` ✏️ | Cambia el nombre del grupo. |
 | `.getpp` 📸 | Obtiene la foto de perfil actual del grupo. |
@@ -390,7 +391,6 @@ _Solo para el owner del bot. Se abre con `.menu owner`, `.menu dueno`._
 | Comando | Qué hace |
 |---|---|
 | `.banuser` 🚫 | Banea al participante, no podrá usar el bot. |
-| `.unbanuser` ☑️ | Desbanea al participante, podrá usar el bot. |
 | `.rd @mención` 🔄 | Resetea datos de participante. |
 | `.setppbot` 📷 | Establece foto de perfil al bot. |
 | `.setbotname` ✏️ | Establece nombre al bot [no funciona con WhatsApp Business] |

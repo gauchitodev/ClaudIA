@@ -14,7 +14,6 @@ import { factorEspera } from "../lib/tienda.js";
 import { registrarFalloDescarga } from "../lib/pendientes.js";
 import { RUTA_YT_DLP } from "../load-functions.js";
 import { recordarAudioEnviado } from "../lib/audios.js";
-import { generoDe, concordar } from "../lib/genero.js";
 import txt from "../lib/strings.js";
 
 const execFileAsync = promisify(execFile);
@@ -23,6 +22,16 @@ export const _dep = { ejecutar: execFileAsync };
 const ytDlpPath = path.resolve(RUTA_YT_DLP);
 const cookiesPath = path.resolve("cookies.txt");
 const cookiesArgs = existsSync(cookiesPath) ? ["--cookies", cookiesPath] : [];
+
+// Asking again while waiting is a warning, up to MAX_INTENTOS; the next one leaves the person without music for
+// SIN_MUSICA_MS (users.sinMusicaHasta): these commands alone, the rest of the bot as always. It used to ban them from
+// the whole bot, in every group and for good, until an owner lifted it.
+export const MAX_INTENTOS = 4;
+export const SIN_MUSICA_MS = 60 * 60 * 1000;
+const horaDe = (ms) => {
+  const d = new Date(ms);
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+};
 
 const plugin = {};
 plugin.cmd = ["play", "audio", "video", "playya", "videoya"];
@@ -35,6 +44,11 @@ plugin.run = async (m, { client, args, text, isOwner, command, user }) => {
 
   // With no title there is nothing to download: checked before charging UruCoins or counting the attempt as spam.
   if (!text) return client.sendText(m.chat, txt.ingresarTitulo, m);
+
+  // Without music for a while: not even paying skips it, and nothing is counted meanwhile.
+  if (!isOwner && user.sinMusicaHasta > Date.now()) {
+    return client.sendText(m.chat, `🔇 Estás sin música hasta las ${horaDe(user.sinMusicaHasta)}, por pedirla tantas veces seguidas. Lo demás lo podés usar igual.`, m);
+  }
 
   // Half of it with a fast pass bought in the group (lib/tienda.js).
   const waitTime = (m.isGroup ? 60000 : 210000) * (m.isGroup ? factorEspera(m.chat, m.sender) : 1);
@@ -53,13 +67,15 @@ plugin.run = async (m, { client, args, text, isOwner, command, user }) => {
       // they paid: carry on as if there were no queue (descargarMultimedia gives it back if nothing comes of it)
       pagoPorSaltar = COINS.SALTAR_COOLDOWN;
     } else {
-      updateUser(m.sender, { commandAttempts: user.commandAttempts + 1 });
       const newAttempts = user.commandAttempts + 1;
-      if (newAttempts > 4) {
-        updateUser(m.sender, { banned: true });
-        return client.sendText(m.chat, concordar(txt.banSpam, generoDe(m.sender)), m);
+      if (newAttempts > MAX_INTENTOS) {
+        const hasta = Date.now() + SIN_MUSICA_MS;
+        updateUser(m.sender, { sinMusicaHasta: hasta, commandAttempts: 0 });
+        return client.sendText(m.chat, `🔇 Pediste música demasiadas veces seguidas: te quedás una hora sin música, hasta las ${horaDe(hasta)}. Lo demás lo podés seguir usando.`, m);
       }
-      return client.sendText(m.chat, `${txt.advSpam(formattedTime, newAttempts)}\n\n🪙 O saltá la espera por ${COINS.SALTAR_COOLDOWN} UruCoins con .${cmdBase}ya`, m);
+      updateUser(m.sender, { commandAttempts: newAttempts });
+      const ultima = newAttempts === MAX_INTENTOS ? "\n\nUna más y te quedás una hora sin música." : "";
+      return client.sendText(m.chat, `${txt.advSpam(formattedTime, newAttempts, MAX_INTENTOS)}${ultima}\n\n🪙 O saltá la espera por ${COINS.SALTAR_COOLDOWN} UruCoins con .${cmdBase}ya`, m);
     }
   }
 

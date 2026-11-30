@@ -211,15 +211,32 @@ test(".mute guarda el silencio en este grupo y no finge cuando no puede", async 
 });
 
 test(".banuser guarda de verdad y avisa si no encontró a nadie", async () => {
-  await correr(Ban, "@111", "banuser", { mentionedJid: ["111@lid"] });
+  const owner = { isOwner: true, isAdmin: true };
+  await correr(Ban, "@111", "banuser", { mentionedJid: ["111@lid"], rango: owner });
   assert.equal(F.getUser("111@lid").banned, 1);
 
-  await correr(Ban, "@111", "unbanuser", { mentionedJid: ["111@lid"] });
+  await correr(Ban, "@111", "unbanuser", { mentionedJid: ["111@lid"], rango: owner });
   assert.equal(F.getUser("111@lid").banned, 0);
 
   // This used to announce ☑️ without writing anything: the UPDATE found no row and passed as good.
-  await correr(Ban, "@5980000000", "banuser");
+  await correr(Ban, "@5980000000", "banuser", { rango: owner });
   assert.match(ultimo(), /No tengo registro de esa persona/);
+});
+
+// Banning is the owner's; lifting a ban, an admin's too, and it gives back the music of whoever was left without it.
+test(".banuser solo el owner; .unbanuser también un admin, y devuelve la música", async () => {
+  await correr(Ban, "@111", "banuser", { mentionedJid: ["111@lid"], rango: { isOwner: false, isAdmin: true } });
+  assert.equal(F.getUser("111@lid").banned, 0, "un admin no banea");
+  assert.equal(ultimo(), strings.onlyOwner);
+
+  F.updateUser("111@lid", { banned: true, sinMusicaHasta: Date.now() + 60 * 60 * 1000 });
+  await correr(Ban, "@111", "unbanuser", { mentionedJid: ["111@lid"], rango: { isOwner: false, isAdmin: false } });
+  assert.equal(F.getUser("111@lid").banned, 1, "alguien que no es admin no desbanea");
+  assert.equal(ultimo(), strings.onlyAdmin);
+
+  await correr(Ban, "@111", "unbanuser", { mentionedJid: ["111@lid"], rango: { isOwner: false, isAdmin: true } });
+  assert.equal(F.getUser("111@lid").banned, 0, "un admin desbanea");
+  assert.equal(F.getUser("111@lid").sinMusicaHasta, 0, "y le devuelve la música");
 });
 
 test(".llamar no se come los números que vienen después de la mención", async () => {

@@ -174,7 +174,6 @@ test("los avisos fijos pasan por concordar: lo que dicen en femenino, y que cada
   assert.equal(Ge.concordar(txt.advertirKick(L(801)), "mujer"), "*SE TE ADVIRTIÓ VARIAS VECES.*\n*@801* *SERÁS ELIMINADA* 🙄");
   assert.equal(Ge.concordar(txt.antiGroupsSuccess(L(801)), "mujer"), "*[⚠️ANTI LINK DE GRUPOS⚠️]*\n* *Serás eliminada* @801");
   assert.equal(Ge.concordar(txt.ruletaDelBan(L(801)), "mujer"), "*@801 ☠️ Has sido elegida por la ruleta de la muerte*");
-  assert.equal(Ge.concordar(txt.banSpam, "mujer"), "Has sido baneada por pesada y pendeja");
   assert.equal(Ge.concordar(txt.carcelMsg("5", "SER TAN LIND@😍"), "mujer"), "*CUMPLIRÁ LA PENA DE 5 AÑOS POR SER TAN LINDA😍*");
   assert.equal(Ge.concordar(txt.carcelMsg("5", "ACOSADOR🤢"), "mujer"), "*CUMPLIRÁ LA PENA DE 5 AÑOS POR ACOSADORA🤢*");
   assert.equal(Ge.concordarPlural(txt.parejaCasamientoAlready, "mujer"), "*[❕]* Ya están casadas 🥰");
@@ -183,7 +182,6 @@ test("los avisos fijos pasan por concordar: lo que dicen en femenino, y que cada
     ["lib/advertencias.js", /concordar\(txt\.advertirKick\(quien\), generoDe\(quien\)\)/],
     ["plugins/_anti-Link-grupos-canales.js", /concordar\(txt\.antiGroupsSuccess\(m\.sender\), generoDe\(m\.sender\)\)/],
     ["plugins/fun-ruleta-del-ban.js", /concordar\(txt\.ruletaDelBan\(user\), generoDe\(user\)\)/],
-    ["plugins/dl-youtube.js", /concordar\(txt\.banSpam, generoDe\(m\.sender\)\)/],
     ["plugins/fun-canvas-carcel.js", /concordar\(txt\.carcelMsg\(years, razon\), generoDe\(who\)\)/],
     ["plugins/_cierres-periodicos.js", /concordar\("❤️ Más votado", generoDe\(masVotado\[0\]\.usuario\)\)[\s\S]*concordar\("🔥 Más activo", generoDe\(masActivo\[0\]\.usuario\)\)/],
     ["plugins/pareja-elegir.js", /concordar\(elegirAlAzar\(DECLARACIONES\), generoDe\(who\)\)/],

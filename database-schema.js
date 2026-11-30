@@ -30,7 +30,8 @@ export function ponerAlDia(db) {
       memoria TEXT DEFAULT "",
       timestamp INTEGER,
       apodo TEXT DEFAULT "",
-      genero TEXT DEFAULT "" -- "hombre", "mujer" or nothing, as .genero sets it (lib/genero.js)
+      genero TEXT DEFAULT "", -- "hombre", "mujer" or nothing, as .genero sets it (lib/genero.js)
+      sinMusicaHasta INTEGER DEFAULT 0 -- off the music until then, for asking too often (plugins/dl-youtube.js)
     )
   `);
 
@@ -43,6 +44,10 @@ export function ponerAlDia(db) {
   if (!columnasUsers.some((c) => c.name === "genero")) {
     db.exec(`ALTER TABLE users ADD COLUMN genero TEXT DEFAULT ""`);
     console.log("🟢 Migración: columna 'genero' agregada a la tabla users");
+  }
+  if (!columnasUsers.some((c) => c.name === "sinMusicaHasta")) {
+    db.exec(`ALTER TABLE users ADD COLUMN sinMusicaHasta INTEGER DEFAULT 0`);
+    console.log("🟢 Migración: columna 'sinMusicaHasta' agregada a la tabla users");
   }
   // Looking someone up by number (users.jid) used to scan the whole table, and a few things do it for each member of a
   // group (lib/identidad.js, .inactivos).

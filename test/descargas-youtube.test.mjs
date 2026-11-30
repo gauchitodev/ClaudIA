@@ -50,9 +50,9 @@ beforeEach(() => {
 async function terminarCola() {
   for (let i = 0; i < 200 && (colaDescargas.procesando || colaDescargas.tareas.length); i++) await esperar(5);
 }
-async function pedir(command, { enEspera = true } = {}) {
+async function pedir(command, { enEspera = true, ...datos } = {}) {
   const m = { chat: G, sender: YO, isGroup: true, react: () => {} };
-  const user = { lastmining: enEspera ? Date.now() : 0, commandAttempts: 0 };
+  const user = { lastmining: enEspera ? Date.now() : 0, commandAttempts: 0, ...datos };
   await D.default.run(m, { client: conexion.client, args: ["tema"], text: "tema", isOwner: false, command, user, groupMetadata: { participants: [] } });
   await terminarCola();
   return ultimoEnviado().msg.text;
@@ -161,4 +161,32 @@ test("el aviso de envío no le pasa a sendFile nada que no sea un link", async (
   const nuevos = globalThis.enviados.slice(antes);
   assert.ok(!nuevos.some((e) => "archivo" in e), "sendFile no se usó");
   assert.match(nuevos[0].msg.text, /^Tema raro\n/, "el aviso salió como texto");
+});
+
+// Asking again while waiting is a warning, and the one after the fourth leaves the person without music for an hour:
+// the music alone. It used to ban them from the whole bot, in every group, until an owner lifted it.
+test("pedir música en la espera: avisa hasta 4/4 y después deja una hora sin música, no baneado del bot", async () => {
+  F.updateUser(YO, { banned: false, sinMusicaHasta: 0, commandAttempts: 0 });
+  assert.match(await pedir("play", { commandAttempts: 0 }), /Advertencias: 1\/4\n\n🪙 O saltá la espera/);
+  assert.equal(F.getUser(YO).commandAttempts, 1);
+  assert.match(await pedir("play", { commandAttempts: 3 }), /Advertencias: 4\/4\n\nUna más y te quedás una hora sin música\./);
+
+  const antes = Date.now();
+  assert.match(await pedir("play", { commandAttempts: 4 }), /^🔇 Pediste música demasiadas veces seguidas: te quedás una hora sin música, hasta las \d\d:\d\d\. Lo demás lo podés seguir usando\.$/);
+  const fila = F.getUser(YO);
+  assert.equal(fila.banned, 0, "no queda baneado del bot");
+  assert.equal(fila.commandAttempts, 0);
+  assert.ok(fila.sinMusicaHasta >= antes + D.SIN_MUSICA_MS && fila.sinMusicaHasta <= Date.now() + D.SIN_MUSICA_MS, "una hora");
+});
+
+test("sin música: ni .play ni pagando con .playya, y sin cobrar ni contar; pasada la hora, anda", async () => {
+  fijarSaldo(F, G, YO, 20);
+  const hasta = Date.now() + 10 * 60 * 1000;
+  for (const command of ["play", "video", "playya", "videoya"]) {
+    assert.match(await pedir(command, { enEspera: false, sinMusicaHasta: hasta, commandAttempts: 2 }), /^🔇 Estás sin música hasta las \d\d:\d\d, por pedirla tantas veces seguidas\./, command);
+  }
+  assert.equal(F.getSaldoCoins(G, YO), 20, "no cobró");
+
+  // The hour gone, it asks as always.
+  assert.doesNotMatch(await pedir("play", { enEspera: false, sinMusicaHasta: Date.now() - 1 }), /🔇/);
 });
