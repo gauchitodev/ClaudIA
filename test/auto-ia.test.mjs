@@ -17,6 +17,7 @@ const avisoFalla = estadoDe("_auto-ia/aviso-falla", () => new Map());
 let F, AutoIA, MemoriaCorta, Llamar, Tagall, RITMO, contextoChat, geminiEnPausa;
 let clasificacion; // what "Gemini" answers
 let consultasIA = 0; // how many times Claudia asked the AI
+let ultimoPedido = null; // the last request "Gemini" got
 const fetchReal = globalThis.fetch;
 const logReal = console.log;
 const tipeoReal = {};
@@ -28,8 +29,9 @@ before(async () => {
   for (const k of ["TIPEO_MIN_MS", "TIPEO_MAX_MS", "TIPEO_POR_LETRA_MS"]) tipeoReal[k] = RITMO[k];
   Object.assign(RITMO, { TIPEO_MIN_MS: 0, TIPEO_MAX_MS: 1, TIPEO_POR_LETRA_MS: 0 }); // no "typing..." wait
   console.log = () => {}; // the AI module narrates which model answered
-  globalThis.fetch = async () => {
+  globalThis.fetch = async (url, opciones) => {
     consultasIA++;
+    ultimoPedido = opciones?.body ? JSON.parse(opciones.body) : null;
     return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(clasificacion) }] } }] }) };
   };
   AutoIA = (await import("../plugins/_auto-ia.js")).default;
@@ -58,6 +60,52 @@ async function pedir(texto, rango) {
 }
 const MODERADOR = { isAdmin: false, isMod: true };
 const ADMIN = { isAdmin: true, isMod: true };
+const comandosOfrecidos = () => ultimoPedido.generationConfig.responseSchema.properties.comando.enum;
+
+// The town's paper, asked of her in private (lib/pueblo-diario.js): "eco" is offered there and nowhere else, and the
+// last edition of each town the person is in goes out after her words. With nothing to send, she says why instead of
+// announcing it.
+test("pedido a Claudia por privado: «pasame el diario» manda El Eco después de su respuesta, y en un grupo no se le ofrece", async () => {
+  const P = await import("../lib/pueblo.js");
+  const D = await import("../lib/pueblo-diario.js");
+  const pueblo = "eco-ia@g.us";
+  const ANA = "300000000000081@lid";
+  const privado = "59899000081@s.whatsapp.net";
+  F.initDataDB({ chat: pueblo, sender: ANA, senderJid: privado, pushName: "Ana" });
+  P.nacer(pueblo, "Villa IA");
+  F.updateChat(pueblo, { pueblo: 1 });
+  const dibujar = D._dep.dibujar;
+  D._dep.dibujar = async () => Buffer.from("PNG de prueba"); // the page itself is test/pueblo-diario.test.mjs's
+  try {
+    await D.publicarDiario(pueblo, Date.now(), { semana: "2026-11-23", conIlustracion: false });
+  } finally {
+    D._dep.dibujar = dibujar;
+  }
+  const client = { ...clienteFalso(), sendPresenceUpdate: async () => {}, groupMetadata: async (chat) => ({ id: chat, subject: "La Villa", participants: [{ id: ANA, admin: null }] }) };
+  const enPrivado = async (texto) => {
+    ritmoDeClaudia.delete(privado); // she answers once every 20 s per chat
+    globalThis.enviados = [];
+    const m = { chat: privado, isGroup: false, sender: ANA, senderJid: privado, pushName: "Ana", text: texto, mentionedJid: [], quoted: null };
+    await AutoIA.before(m, { client, participants: [], isBotAdmin: true, isOwner: false, isAdmin: false, isMod: false, user: {}, chat: {} });
+    await esperar(50);
+    return globalThis.enviados.filter((e) => e.chat === privado);
+  };
+  clasificacion = { comando: "eco", respuesta: "¡Ahí va el diario!" };
+  const [dicho, tapa, ...mas] = await enPrivado("claudia, pasame el diario del pueblo");
+  assert.deepEqual(comandosOfrecidos(), ["play", "video", "tagall", "llamar", "eco", "ninguno"]);
+  assert.equal(dicho.msg.text, "¡Ahí va el diario!");
+  assert.ok(Buffer.isBuffer(tapa.msg.image));
+  assert.match(tapa.msg.caption, /^📰 \*EL ECO DE VILLA IA\* · N\.º 1[^]*\n\n_🏘️ De La Villa\._$/);
+  assert.deepEqual(mas, []);
+  // Asked again right away, it went a moment ago: she says so, and announces nothing.
+  const [otra, ...nada] = await enPrivado("claudia, pasame el diario de nuevo");
+  assert.match(otra.msg.text, /^📰 Te lo mandé hace un rato/);
+  assert.deepEqual(nada, []);
+  // In a group it isn't offered, and a model that brings it anyway gets her words alone.
+  const { textos } = await pedir("claudia, pasame el diario", MODERADOR);
+  assert.deepEqual(textos, ["¡Ahí va el diario!"]);
+  assert.equal(comandosOfrecidos().includes("eco"), false);
+});
 
 test("pedido a Claudia: un moderador no consigue un .llamar", async () => {
   clasificacion = { comando: "llamar", respuesta: "¡Dale, ya lo llamo!" };

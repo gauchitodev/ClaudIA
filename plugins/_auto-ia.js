@@ -8,7 +8,7 @@ import { recuerdosDe, textoDeRecuerdos, anotarDe, repasarRecuerdos, anotarCharla
 import { tratoPara, generoDe, tratoDeQuienesAparecen, personasDe } from "../lib/genero.js";
 import { textoRedesParaPrompt } from "../lib/redes.js";
 import { sinMenciones, conNombres, nombreDe } from "../lib/menciones.js";
-import { esElBot, lidsMencionadosActual } from "../lib/identidad.js";
+import { esElBot, lidsMencionadosActual, idsDe } from "../lib/identidad.js";
 import { recordarMensaje, editarMensaje, esComando } from "../lib/contexto-chat.js";
 import { entradasDelHilo, lineasDelHilo, leyendaDe } from "../lib/hilo.js";
 import { conMarca } from "../lib/adjuntos.js";
@@ -28,7 +28,7 @@ import { famaParaPrompt } from "../lib/escenas.js";
 import { bienesParaPrompt } from "../lib/tienda.js";
 import { puebloParaPrompt, hablaDelPueblo } from "../lib/pueblo.js";
 import { bancoParaPrompt } from "../lib/banco.js";
-import { diarioParaPrompt as ecoParaPrompt } from "../lib/pueblo-diario.js";
+import { diarioParaPrompt as ecoParaPrompt, ultimosNumerosPedidos, mandarUltimosNumeros } from "../lib/pueblo-diario.js";
 import { textoParaPrompt as memoriaDelGrupo } from "../lib/memoria-grupo.js";
 import { diarioParaPrompt } from "../lib/diario.js";
 import { esMensajeDeJuego } from "../lib/mensajes-de-juego.js";
@@ -124,10 +124,13 @@ function formasPara(m, { leHablan, laMencionan, esRespuestaAlBot, solo, notaDeVo
 // The schema with what's offered, ahead of the answer: the model writes the fields in the schema's order (Gemini's
 // structured output), and it's to decide how before it writes what. With nothing offered, the schema as it was.
 // conFoto: a photo goes attached (lib/fotos.js), and what it shows comes before all of that, in "resumenFoto": she
-// decides and answers having looked.
-function esquemaPara(formas, conFoto = false) {
-  if (!formas.length && !conFoto) return ESQUEMA_RESPUESTA;
-  const { comando, argumento, ...resto } = ESQUEMA_RESPUESTA.properties;
+// decides and answers having looked. privado: in a private chat she's offered "eco" too, the town's paper for whoever
+// asks her for it there (lib/pueblo-diario.js); in a group it goes out on its own, and .eco shows the page.
+const COMANDO_EN_PRIVADO = { ...ESQUEMA_RESPUESTA.properties.comando, enum: ESQUEMA_RESPUESTA.properties.comando.enum.flatMap((c) => (c === "ninguno" ? ["eco", c] : [c])) };
+function esquemaPara(formas, conFoto = false, { privado = false } = {}) {
+  if (!formas.length && !conFoto && !privado) return ESQUEMA_RESPUESTA;
+  const { comando: comun, argumento, ...resto } = ESQUEMA_RESPUESTA.properties;
+  const comando = privado ? COMANDO_EN_PRIVADO : comun;
   const deLaFoto = conFoto ? { resumenFoto: { type: "string" } } : {};
   const deLaForma = formas.length ? { forma: { type: "string", enum: ["texto", ...formas] }, emoji: { type: "string", enum: EMOJIS_INICIATIVA } } : {};
   return {
@@ -471,7 +474,7 @@ async function contestar(m, { client, participants, isAdmin, isMod, isOwner, use
   const contextoBusqueda = partes.join("\n\n");
 
   partes.push(
-    `(Instrucción para vos, no la muestres en tu respuesta: clasificá el pedido en el campo "comando" - usá "play" si piden bajar audio de YouTube, "video" si piden bajar video, "tagall" si piden mencionar a todo el grupo, "llamar" si piden mencionar varias veces a alguien, o "ninguno" si no corresponde nada de eso. Si es "play" o "video", poné en "argumento" el tema o título pedido; dejalo vacío en los demás casos. En "respuesta" escribí tu respuesta de charla normal, con tu onda de siempre. IMPORTANTE: si el pedido es "play" o "video", NO digas que ya se lo mandaste ni que estás por hacerlo - vos no ejecutás nada ahí, el sistema le va a indicar el comando exacto para pedirlo directamente. Si en cambio activás "tagall" o "llamar", esas sí van a pasar apenas las marques - así que tu respuesta tiene que acompañar eso, no contradecirlo ni bromear como si no lo fueras a hacer. REGLA DE ORO: vos existís solo mientras escribís este mensaje. Nunca prometas hacer algo después ("déjame ver", "te aviso", "lo pruebo más tarde", "me fijo y te digo"): no podés, sería mentir. Si no podés hacer algo, decilo claro y sin vueltas. Única excepción: si la persona te pide que vuelvas a intentar más tarde una descarga que le falló, poné "reintentar" en true y en "respuesta" decí solo que lo dejás anotado, sin decir cuándo - el sistema le confirma la hora, o le avisa si no había nada para reintentar. BÚSQUEDAS: si te preguntan si algo es verdad, o te piden un dato del mundo real que se pueda verificar (una noticia, algo que pasó, un dato de un tema de música o de una banda que no tengas claro, como quién lo escribió o de dónde es), poné en "buscar" una consulta corta para buscar en internet: el sistema la busca y te deja contestar con lo que encuentre. En ese caso, en "respuesta" poné algo corto que sirva por si la búsqueda falla, sin afirmar nada que no sepas. Si es un bolazo, una joda o un chisme del grupo, una opinión o algo que sabés de sobra, NO busques: contestá como siempre y dejá "buscar" vacío. FUENTES: poné "fuentes" en true solo si te piden las fuentes, los links o de dónde sacaste algo; el sistema manda los links que tenga, vos nunca escribas links. AUDIOS: si hay un audio adjunto, en "resumenAudio" poné en una línea qué dice o qué es (por ejemplo "cuenta que se le rompió el auto" o "un tema de rock en inglés"); si no hay audio, dejalo vacío. Si te enterás de algo nuevo que valga la pena recordar de la persona (un gusto, una manía, un dato personal chico, una joda interna), o de que cambió algo que ya sabías de ella, ponelo corto en "recordar". Si te cuenta algo que le va a pasar un día (un examen, un viaje, una entrevista, un partido), eso también va en "recordar", aunque sea pasajero, y en "cuando" poné ese día como AAAA-MM-DD, contando desde hoy, que es ${claveDia(new Date(ahora))}: si te dice "mañana rindo matemática", en "recordar" va "rinde matemática" y en "cuando", ${claveDia(diaSiguiente(ahora))}. Si no hay nada nuevo, dejá "recordar" vacío, y "cuando" también si no tiene un día claro. Nunca inventes datos falsos, y nunca guardes nada íntimo ni delicado de nadie (salud, plata, problemas de pareja, peleas), ni teléfonos, direcciones o contraseñas.)`,
+    `(Instrucción para vos, no la muestres en tu respuesta: clasificá el pedido en el campo "comando" - usá "play" si piden bajar audio de YouTube, "video" si piden bajar video, "tagall" si piden mencionar a todo el grupo, "llamar" si piden mencionar varias veces a alguien,${m.isGroup ? "" : ' "eco" si te piden El Eco, el diario del pueblo (el sistema le manda el último número de cada pueblo donde está apenas lo marques, así que tu respuesta lo acompaña, corta y sin contar los titulares),'} o "ninguno" si no corresponde nada de eso. Si es "play" o "video", poné en "argumento" el tema o título pedido; dejalo vacío en los demás casos. En "respuesta" escribí tu respuesta de charla normal, con tu onda de siempre. IMPORTANTE: si el pedido es "play" o "video", NO digas que ya se lo mandaste ni que estás por hacerlo - vos no ejecutás nada ahí, el sistema le va a indicar el comando exacto para pedirlo directamente. Si en cambio activás "tagall" o "llamar", esas sí van a pasar apenas las marques - así que tu respuesta tiene que acompañar eso, no contradecirlo ni bromear como si no lo fueras a hacer. REGLA DE ORO: vos existís solo mientras escribís este mensaje. Nunca prometas hacer algo después ("déjame ver", "te aviso", "lo pruebo más tarde", "me fijo y te digo"): no podés, sería mentir. Si no podés hacer algo, decilo claro y sin vueltas. Única excepción: si la persona te pide que vuelvas a intentar más tarde una descarga que le falló, poné "reintentar" en true y en "respuesta" decí solo que lo dejás anotado, sin decir cuándo - el sistema le confirma la hora, o le avisa si no había nada para reintentar. BÚSQUEDAS: si te preguntan si algo es verdad, o te piden un dato del mundo real que se pueda verificar (una noticia, algo que pasó, un dato de un tema de música o de una banda que no tengas claro, como quién lo escribió o de dónde es), poné en "buscar" una consulta corta para buscar en internet: el sistema la busca y te deja contestar con lo que encuentre. En ese caso, en "respuesta" poné algo corto que sirva por si la búsqueda falla, sin afirmar nada que no sepas. Si es un bolazo, una joda o un chisme del grupo, una opinión o algo que sabés de sobra, NO busques: contestá como siempre y dejá "buscar" vacío. FUENTES: poné "fuentes" en true solo si te piden las fuentes, los links o de dónde sacaste algo; el sistema manda los links que tenga, vos nunca escribas links. AUDIOS: si hay un audio adjunto, en "resumenAudio" poné en una línea qué dice o qué es (por ejemplo "cuenta que se le rompió el auto" o "un tema de rock en inglés"); si no hay audio, dejalo vacío. Si te enterás de algo nuevo que valga la pena recordar de la persona (un gusto, una manía, un dato personal chico, una joda interna), o de que cambió algo que ya sabías de ella, ponelo corto en "recordar". Si te cuenta algo que le va a pasar un día (un examen, un viaje, una entrevista, un partido), eso también va en "recordar", aunque sea pasajero, y en "cuando" poné ese día como AAAA-MM-DD, contando desde hoy, que es ${claveDia(new Date(ahora))}: si te dice "mañana rindo matemática", en "recordar" va "rinde matemática" y en "cuando", ${claveDia(diaSiguiente(ahora))}. Si no hay nada nuevo, dejá "recordar" vacío, y "cuando" también si no tiene un día claro. Nunca inventes datos falsos, y nunca guardes nada íntimo ni delicado de nadie (salud, plata, problemas de pareja, peleas), ni teléfonos, direcciones o contraseñas.)`,
   );
 
   if (foto?.ok) partes.push(SOBRE_LA_FOTO);
@@ -483,7 +486,7 @@ async function contestar(m, { client, participants, isAdmin, isMod, isOwner, use
   // group would see her typing, and then nothing. If she does answer, it shows while she types (decir).
   if (!formas.length) await client.sendPresenceUpdate("composing", m.chat).catch(() => {});
 
-  const resultado = await preguntarIA(consulta, { schema: esquemaPara(formas, Boolean(foto?.ok)), adjuntos });
+  const resultado = await preguntarIA(consulta, { schema: esquemaPara(formas, Boolean(foto?.ok), { privado: !m.isGroup }), adjuntos });
 
   // The doors, again, right before she says anything: the AI took a while, and in the meantime an admin may have put
   // .banchat, .modoadmin or .charla off, or the owner banned the person. She used to say her piece anyway. Once
@@ -658,6 +661,20 @@ async function contestar(m, { client, participants, isAdmin, isMod, isOwner, use
     const comandoSugerido = comando === "play" ? ".play" : ".video";
     const ejemplo = argumento ? ` ${argumento}` : " nombre de la canción";
     await decir(`Para eso pedímelo directo con el comando: ${comandoSugerido}${ejemplo}`, m);
+    return;
+  }
+
+  // El Eco, asked for in private: the last edition of each town they're in (lib/pueblo-diario.js), looked up before she
+  // answers, as .tagall's refusals are: with nothing to send, she says why instead. In a group it isn't offered, and
+  // a model that brings it anyway gets her words alone, below.
+  if (comando === "eco" && !m.isGroup) {
+    const pedido = await ultimosNumerosPedidos(client, idsDe([m.sender, m.senderJid].filter(Boolean), { conSuNumero: true }));
+    if (pedido.texto) {
+      await decir(pedido.texto, m);
+      return;
+    }
+    await decir(respuesta, cita);
+    if (puedeHablar()) await mandarUltimosNumeros(client, m.chat, pedido, m);
     return;
   }
 

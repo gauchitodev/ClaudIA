@@ -129,7 +129,7 @@ test(".config: cada ✅ o ❌ dice con qué comando se cambia, y arriba, que es 
   const lineas = texto.split("\n").filter((l) => /^[✅❌]/.test(l));
   assert.ok(lineas.length >= 35, `muy pocas líneas con ✅ o ❌ (${lineas.length})`);
   // The switches: plugins/config-on-off.js's, and those with a plugin of their own.
-  const interruptores = new Set([...Config.cmd, "claudia", "iniciativa", "changas", "espias", "encargos", "pueblo"]);
+  const interruptores = new Set([...Config.cmd, "claudia", "iniciativa", "changas", "espias", "encargos", "pueblo", "eco"]);
   const comandoDe = (linea) => linea.match(/ \(\.(\w+)(?:, solo el owner)?\)$/)?.[1];
   assert.deepEqual(
     lineas.filter((l) => !interruptores.has(comandoDe(l))),

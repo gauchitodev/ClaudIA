@@ -105,6 +105,7 @@ export function ponerAlDia(db) {
       espias BOOLEAN DEFAULT 0,
       encargos BOOLEAN DEFAULT 0,
       pueblo BOOLEAN DEFAULT 0,
+      eco BOOLEAN DEFAULT 1, -- whether the town's Sunday paper goes out in the group (.eco, lib/pueblo-diario.js)
       recapSemanal BOOLEAN DEFAULT 1,
       horarioJuegos TEXT DEFAULT "",
       charla BOOLEAN DEFAULT 1,
@@ -146,10 +147,11 @@ export function ponerAlDia(db) {
   // (its switch, when it last went out and as which message), the markets the bot opens on its own
   // (.mercadosauto), whether the markets keep to the games' hours (.horariojuegos mercados), since when she keeps a
   // diary of the group (.diario), whether she posts group changas on her own (.changas), whether the secret missions are
-  // played there (.espias), whether she hands out urgent errands (.encargos), whether the group is a town (.pueblo) and
-  // since when and by whom the bot is switched off there (.claudia off), on databases that already exist.
+  // played there (.espias), whether she hands out urgent errands (.encargos), whether the group is a town (.pueblo),
+  // whether its paper goes out (.eco) and since when and by whom the bot is switched off there (.claudia off), on
+  // databases that already exist.
   const columnasChats = db.prepare(`PRAGMA table_info(chats)`).all().map((c) => c.name);
-  for (const [columna, definicion] of [["preguntaDia", "BOOLEAN DEFAULT 0"], ["triviaRelampago", "BOOLEAN DEFAULT 0"], ["recapSemanal", "BOOLEAN DEFAULT 1"], ["horarioJuegos", 'TEXT DEFAULT ""'], ["charla", "BOOLEAN DEFAULT 1"], ["saludos", "BOOLEAN DEFAULT 1"], ["monedas", "BOOLEAN DEFAULT 1"], ["ascensos", "BOOLEAN DEFAULT 1"], ["reglas", 'TEXT DEFAULT ""'], ["plantilla", 'TEXT DEFAULT ""'], ["horarioGrupo", 'TEXT DEFAULT ""'], ["grupoCerradoPorHorario", "BOOLEAN DEFAULT 0"], ["casino", "BOOLEAN DEFAULT 1"], ["iniciativa", "BOOLEAN DEFAULT 0"], ["horarioGrupoFalla", "INTEGER DEFAULT 0"], ["antiLiveLocation", "BOOLEAN DEFAULT 0"], ["antiViewOnce", "BOOLEAN DEFAULT 0"], ["antiFlood", "BOOLEAN DEFAULT 0"], ["redes", 'TEXT DEFAULT "{}"'], ["voz", 'TEXT DEFAULT ""'], ["stickersAuto", "BOOLEAN DEFAULT 1"], ["juegosApagados", 'TEXT DEFAULT "[]"'], ["catalogoAuto", "BOOLEAN DEFAULT 1"], ["catalogoMostrado", "INTEGER DEFAULT 0"], ["catalogoMensaje", 'TEXT DEFAULT ""'], ["mercadosAuto", "BOOLEAN DEFAULT 1"], ["mercadosEnHorario", "BOOLEAN DEFAULT 0"], ["diarioDesde", "INTEGER DEFAULT 0"], ["changas", "BOOLEAN DEFAULT 0"], ["espias", "BOOLEAN DEFAULT 0"], ["encargos", "BOOLEAN DEFAULT 0"], ["pueblo", "BOOLEAN DEFAULT 0"], ["apagadoDesde", "INTEGER DEFAULT 0"], ["apagadoPor", 'TEXT DEFAULT ""']]) {
+  for (const [columna, definicion] of [["preguntaDia", "BOOLEAN DEFAULT 0"], ["triviaRelampago", "BOOLEAN DEFAULT 0"], ["recapSemanal", "BOOLEAN DEFAULT 1"], ["horarioJuegos", 'TEXT DEFAULT ""'], ["charla", "BOOLEAN DEFAULT 1"], ["saludos", "BOOLEAN DEFAULT 1"], ["monedas", "BOOLEAN DEFAULT 1"], ["ascensos", "BOOLEAN DEFAULT 1"], ["reglas", 'TEXT DEFAULT ""'], ["plantilla", 'TEXT DEFAULT ""'], ["horarioGrupo", 'TEXT DEFAULT ""'], ["grupoCerradoPorHorario", "BOOLEAN DEFAULT 0"], ["casino", "BOOLEAN DEFAULT 1"], ["iniciativa", "BOOLEAN DEFAULT 0"], ["horarioGrupoFalla", "INTEGER DEFAULT 0"], ["antiLiveLocation", "BOOLEAN DEFAULT 0"], ["antiViewOnce", "BOOLEAN DEFAULT 0"], ["antiFlood", "BOOLEAN DEFAULT 0"], ["redes", 'TEXT DEFAULT "{}"'], ["voz", 'TEXT DEFAULT ""'], ["stickersAuto", "BOOLEAN DEFAULT 1"], ["juegosApagados", 'TEXT DEFAULT "[]"'], ["catalogoAuto", "BOOLEAN DEFAULT 1"], ["catalogoMostrado", "INTEGER DEFAULT 0"], ["catalogoMensaje", 'TEXT DEFAULT ""'], ["mercadosAuto", "BOOLEAN DEFAULT 1"], ["mercadosEnHorario", "BOOLEAN DEFAULT 0"], ["diarioDesde", "INTEGER DEFAULT 0"], ["changas", "BOOLEAN DEFAULT 0"], ["espias", "BOOLEAN DEFAULT 0"], ["encargos", "BOOLEAN DEFAULT 0"], ["pueblo", "BOOLEAN DEFAULT 0"], ["eco", "BOOLEAN DEFAULT 1"], ["apagadoDesde", "INTEGER DEFAULT 0"], ["apagadoPor", 'TEXT DEFAULT ""']]) {
     if (!columnasChats.includes(columna)) {
       db.exec(`ALTER TABLE chats ADD COLUMN ${columna} ${definicion}`);
       console.log(`🟢 Migración: columna '${columna}' agregada a la tabla chats`);
@@ -642,8 +644,9 @@ export function ponerAlDia(db) {
   // (dia, "2026-11-26"). pueblo_hechos: what the modules registered that's news, for the Sunday paper, with how much
   // (peso). pueblo_eventos: the events, running ('activo') or over, with the betting market of a championship.
   // pueblo_memoria: what the characters remember of each person (the comisario, his regulars). pueblo_diarios: each
-  // Sunday's paper, its headlines in JSON, which Claudia can quote. pueblo_ilustraciones: the paper's illustrations
-  // asked of Gemini each month, against the cap in config.toml.
+  // Sunday's paper, its headlines in JSON, which Claudia can quote, the whole edition as it went out (datos, JSON) and
+  // the last one's front page (imagen, a PNG: the older ones' are let go), for whoever asks for it in private (.eco).
+  // pueblo_ilustraciones: the paper's illustrations asked of Gemini each month, against the cap in config.toml.
   db.exec(`
     CREATE TABLE IF NOT EXISTS pueblos (
       chat TEXT PRIMARY KEY,
@@ -724,9 +727,16 @@ export function ponerAlDia(db) {
       titulares TEXT NOT NULL,
       fecha INTEGER NOT NULL,
       ilustrada INTEGER DEFAULT 0,
+      datos TEXT DEFAULT '',
+      imagen BLOB,
       UNIQUE (chat, semana)
     )
   `);
+  // The edition as it went out and its front page (.eco in private), on databases that already exist.
+  const columnasDiarios = db.prepare(`PRAGMA table_info(pueblo_diarios)`).all().map((c) => c.name);
+  for (const [columna, definicion] of [["datos", "TEXT DEFAULT ''"], ["imagen", "BLOB"]]) {
+    if (!columnasDiarios.includes(columna)) db.exec(`ALTER TABLE pueblo_diarios ADD COLUMN ${columna} ${definicion}`);
+  }
   db.exec(`
     CREATE TABLE IF NOT EXISTS pueblo_ilustraciones (
       mes TEXT PRIMARY KEY,
@@ -856,7 +866,8 @@ export function ponerAlDia(db) {
 
   // The status the shop sells (lib/tienda.js); the rest of it (the signature reaction, the grand entrance, the lawyer,
   // the bodyguard, the house, the car and the pet) lives in inventario. tienda_avisos: the paid notices and gossip for
-  // the town's Sunday paper, 'pendiente' until the edition that prints them ('publicado'), or 'vetado' by an admin.
+  // the town's Sunday paper, 'pendiente' until the edition that prints them ('publicado'), 'vetado' by an admin, or
+  // 'devuelto' when the paper was switched off (.eco off).
   // tienda_estatuas: who put up the statue in the plaza, for how much, and when it was knocked down (derribada, 0 while
   // it stands). tienda_pistas: the informant's tip each person got for an envelope of the secret missions.
   db.exec(`
