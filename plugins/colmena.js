@@ -1,4 +1,4 @@
-import { conectar, salir, latir, estadoDeLaColmena, estadoDeLasColmenas, colmenasConfiguradas, nombreDelServidor, ritmoDe, DEBUG, fijarDebug, pedidosAnotados, PRINCIPAL, COLMENA } from "../lib/colmena.js";
+import { conectar, salir, latir, estadoDeLaColmena, estadoDeLasColmenas, colmenasConfiguradas, nombreDelServidor, ritmoDe, DEBUG, fijarDebug, pedidosAnotados, PRINCIPAL } from "../lib/colmena.js";
 import { CATALOGO } from "../lib/colmena-pedidos.js";
 import { appsDeLaColmena, appsDeCadaColmena, aprobar, revocar } from "../lib/colmena-apps.js";
 import { limpiarPalabra } from "../lib/comandos.js";
@@ -73,7 +73,6 @@ function lineasDeIgnoradas(ignoradas) {
   const porQue = {
     nombre: "el nombre tiene que ser de letras minúsculas, números y guiones, y no una palabra que ya uso en .colmena (off, todo, apps…)",
     repetida: "ese nombre o esa dirección ya es de otra",
-    muchas: `son más de ${COLMENA.MAX}`,
   };
   return ignoradas.map((i) => `\n⚠️ En config.toml, [colmenas.${i.nombre}] no la uso: ${porQue[i.motivo]}.`).join("");
 }

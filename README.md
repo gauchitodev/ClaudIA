@@ -224,7 +224,7 @@ Una colmena puede ofrecer apps: comandos que corren en su servidor en vez de en 
 
 Cuando alguien usa un comando de una app, al servidor le llega el comando y lo que escribió después, sin las menciones, y nada más: ni quién fue ni en qué chat. La respuesta sale como texto, sin mencionar a nadie. Un comando propio de Claudia siempre gana: una app que use un nombre que ya existe no se puede aprobar.
 
-Una Claudia puede estar en más de una colmena, cada una llevada por otra persona. La de `[colmena]` se llama `principal`, y cada una de más va en su sección, con el nombre que después se escribe en los comandos (minúsculas, números y guiones; hasta cinco colmenas en total):
+Una Claudia puede estar en más de una colmena, cada una llevada por otra persona. La de `[colmena]` se llama `principal`, y cada una de más va en su sección, con el nombre que después se escribe en los comandos (minúsculas, números y guiones):
 
 ```toml
 [colmenas.facultad]

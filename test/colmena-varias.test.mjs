@@ -152,7 +152,7 @@ test("varias: [colmena] es «principal» y cada [colmenas.<nombre>] es una más,
   assert.deepEqual(C.colmenasConfiguradas(), { colmenas: [], ignoradas: [] });
 });
 
-test("varias: una sección con un nombre que no se puede escribir, repetida o de más no se usa, y .colmena lo dice", async () => {
+test("varias: una sección con un nombre que no se puede escribir, o repetida no se usa, y .colmena lo dice", async () => {
   configuracion.colmenas = {
     "con espacio": { servidor: "https://uno.example.com" },
     todo: { servidor: "https://dos.example.com" },
@@ -165,19 +165,17 @@ test("varias: una sección con un nombre que no se puede escribir, repetida o de
     f: { servidor: "https://f.example.com" },
   };
   const { colmenas: usadas, ignoradas } = C.colmenasConfiguradas();
-  assert.deepEqual(usadas.map((k) => k.nombre), ["principal", "b", "c", "d", "e"]);
-  assert.equal(usadas.length, C.COLMENA.MAX);
+  // As many as config.toml names: there's no limit to them.
+  assert.deepEqual(usadas.map((k) => k.nombre), ["principal", "b", "c", "d", "e", "f"]);
   assert.deepEqual(ignoradas, [
     { nombre: "con espacio", motivo: "nombre" },
     { nombre: "todo", motivo: "nombre" },
     { nombre: "principal", motivo: "repetida" },
     { nombre: "gemela", motivo: "repetida" },
-    { nombre: "f", motivo: "muchas" },
   ]);
   const texto = await colmena();
   assert.ok(texto.includes("\n⚠️ En config.toml, [colmenas.todo] no la uso: el nombre tiene que ser de letras minúsculas, números y guiones, y no una palabra que ya uso en .colmena (off, todo, apps…)."), texto);
-  assert.ok(texto.includes("\n⚠️ En config.toml, [colmenas.gemela] no la uso: ese nombre o esa dirección ya es de otra."));
-  assert.ok(texto.endsWith("\n⚠️ En config.toml, [colmenas.f] no la uso: son más de 5."));
+  assert.ok(texto.endsWith("\n⚠️ En config.toml, [colmenas.gemela] no la uso: ese nombre o esa dirección ya es de otra."));
 });
 
 test("varias: con una sola, aunque esté en [colmenas.<nombre>], todo se escribe sin nombre", async () => {
