@@ -26,7 +26,7 @@ import qrcode from "qrcode-terminal";
 import txt from "./lib/strings.js";
 import { conexion } from "./lib/conexion.js";
 import { ponerParcheAlArrancar } from "./lib/parche-baileys.js";
-import { esperaReconexion, seRinde, hayRed, horaCorta, callarRuidoSignal, RECONEXION } from "./lib/reconexion.js";
+import { esperaReconexion, seRinde, contarRechazo, frenaPorRechazo, hayRed, horaCorta, callarRuidoSignal, RECONEXION } from "./lib/reconexion.js";
 
 callarRuidoSignal();
 
@@ -39,6 +39,7 @@ const handler = await import("./handle-message.js");
 serialize();
 
 let intentosReconexion = 0;
+let rechazosSeguidos = 0; // closes in a row that were WhatsApp turning us down (lib/reconexion.js)
 let reconectando = false;
 let yaConectoAlgunaVez = false;
 let versionWA = null;
@@ -125,6 +126,13 @@ async function startBot() {
       if (reconectando) return;
       reconectando = true;
       intentosReconexion++;
+      const codigoCierre = lastDisconnect?.error?.output?.statusCode;
+      rechazosSeguidos = contarRechazo(rechazosSeguidos, codigoCierre);
+      if (frenaPorRechazo(rechazosSeguidos)) {
+        console.log(`🛑 ${horaCorta()} WhatsApp rechazó la conexión ${rechazosSeguidos} veces seguidas (código ${codigoCierre}). Me freno para no insistir: hay que arrancarme a mano cuando esté resuelto.`);
+        setTimeout(() => process.exit(0), 2000);
+        return;
+      }
       if (seRinde(intentosReconexion)) {
         console.log(`❌ ${horaCorta()} No pude reconectar en ${RECONEXION.MAX_INTENTOS} intentos. Reinicio el proceso.`);
         setTimeout(() => process.exit(1), 2000);
@@ -145,6 +153,7 @@ async function startBot() {
       conexion.botConectado = true;
       console.log(`🟢 ${horaCorta()} Conexión exitosa a WhatsApp`);
       intentosReconexion = 0;
+      rechazosSeguidos = 0;
       reconectando = false;
       resolverCanal();
       // Who the owners are by LID, as WhatsApp says (lib/identidad.js), and again every so often.
