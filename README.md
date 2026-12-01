@@ -226,11 +226,11 @@ Cuando alguien usa un comando de una app, al servidor le llega el comando y lo q
 
 Quien lleva la colmena también le puede pedir cosas a una Claudia, para ver qué le pasa sin pedirle capturas a su owner. Viene apagado, y el owner decide hasta dónde:
 
-- `.colmena debug diagnosticos` deja pedirle diagnósticos, que solo leen: las últimas líneas de su registro (lo que escribe en la consola, que se guarda en memoria y puede traer nombres o números de quien le escribe), en qué commit está el código y qué archivos tiene cambiados, sus versiones, y disco y memoria.
+- `.colmena debug diagnosticos` deja pedirle diagnósticos, que solo leen: las últimas líneas de su registro (lo que escribe en la consola, que se guarda en memoria y limpio: sin lo que parezca una clave o un token, sin los bytes de un buffer, y de un número largo, como un teléfono, solo los últimos tres dígitos; puede traer nombres), en qué commit está el código y qué archivos tiene cambiados, sus versiones, y disco y memoria.
 - `.colmena debug todo` deja pedirle además dos acciones: reiniciarla y actualizarla. Actualizar es traer el código nuevo de su rama y reiniciar, y solo lo hace si es un avance limpio (`--ff-only`), no hay archivos del código cambiados a mano y no cambia `package-lock.json`: instalar paquetes sigue siendo cosa del owner.
 - `.colmena debug off` lo apaga, y `.colmena debug` muestra cómo está y lo último que le pidieron.
 
-Son pedidos de una lista fija que está escrita en el bot (`lib/colmena-pedidos.js`): por la colmena viaja solo el nombre del pedido, sin argumentos, así que no hay forma de mandarle un comando propio. El pedido llega en la respuesta a su aviso, de modo que puede tardar hasta cinco minutos, y cada uno se revisa contra lo que el owner permite en el momento en que llega. De cada acción el owner recibe un aviso por privado; de los diagnósticos, como mucho uno por hora. Conectarse a otra colmena lo deja apagado de nuevo.
+Son pedidos de una lista fija que está escrita en el bot (`lib/colmena-pedidos.js`): por la colmena viaja solo el nombre del pedido, sin argumentos, así que no hay forma de mandarle un comando propio. El pedido llega en la respuesta a su aviso, de modo que puede tardar hasta cinco minutos, y cada uno se revisa contra lo que el owner permite en el momento en que llega. La colmena lo repite con cada aviso hasta saber qué salió, porque una respuesta se puede perder: una acción que llega de nuevo no se hace otra vez (queda anotada en `database/colmena.json` antes de empezarla), solo se vuelve a contestar. De cada acción el owner recibe un aviso por privado; de los diagnósticos, como mucho uno por hora. Conectarse a otra colmena lo deja apagado de nuevo.
 
 ## Tests y lint
 

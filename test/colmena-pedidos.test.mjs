@@ -122,7 +122,7 @@ test("pedidos: viene apagado, y apagado lo que traiga un aviso ni se mira", asyn
 test("pedidos: .colmena debug dice cómo está, lo cambia el owner y la colmena se entera en el momento", async () => {
   assert.match(await colmena("debug"), /^🐝 Quien lleva la colmena no me puede pedir nada: solo recibe mis avisos\.\nSi lo prendés, me puede pedir diagnósticos \(.*\) y, con «todo», también reiniciarme y actualizar mi código .*no me puede mandar comandos propios\.\n\n\.colmena debug diagnosticos · \.colmena debug todo · \.colmena debug off$/);
   servidor.pedidos.length = 0;
-  assert.match(await colmena("debug diagnosticos"), /^🔎 Quien lleva la colmena me puede pedir diagnósticos: .*que puede traer nombres o números de quien me escribe.*No me puede reiniciar ni actualizar\.\n\nTodavía no pidió nada\./);
+  assert.match(await colmena("debug diagnosticos"), /^🔎 Quien lleva la colmena me puede pedir diagnósticos: .*con las claves y los números tapados; puede traer nombres.*No me puede reiniciar ni actualizar\.\n\nTodavía no pidió nada\./);
   assert.equal(credenciales().debug, "read");
   assert.deepEqual(servidor.pedidos.map((p) => p.cuerpo.debug), ["read"], "un aviso, con el nivel nuevo");
   assert.match(await colmena("debug todo"), /^🔧 Quien lleva la colmena me puede pedir diagnósticos \(.*\) y también reiniciarme y actualizar mi código \(git pull, solo si no hay que instalar paquetes\)\./);
@@ -161,7 +161,8 @@ test("pedidos: con diagnósticos prendidos manda el registro, git, las versiones
   assert.match(versiones.text, /^Claudia: v3\.17\.0\nNode: v\d+\.\d+\.\d+\nBaileys .*\nWhatsApp Web: 2\.3000\.1056643362\nSistema: \w+ .+ \(\w+\)$/);
   assert.match(sistema.text, /^Disco: 5\.0 GB libres de 20\.0 GB\nMemoria del equipo: .* libres de .*\nMemoria del bot: \d+ MB\nCarga: [\d.]+ [\d.]+ [\d.]+ \(\d+ núcleos\)\nEl bot lleva encendido .*, y el equipo .*/);
   assert.deepEqual(salidas, [], "un diagnóstico no reinicia nada");
-  assert.deepEqual(credenciales().pedidos, ["log", "git", "versions", "system"].map((nombre) => ({ nombre, en: AHORA, ok: true })));
+  // Noted by id, and without what a diagnostic answered: the log doesn't go to disk.
+  assert.deepEqual(credenciales().pedidos, ["log", "git", "versions", "system"].map((nombre, i) => ({ id: `pedido-${i + 1}`, nombre, en: AHORA, ok: true, resumen: "" })));
 });
 
 test("pedidos: de los diagnósticos el owner se entera como mucho una vez por hora, y los ve todos en .colmena debug", async () => {
@@ -311,3 +312,116 @@ test("pedidos: un pedido que no termina se corta, y se contesta que no terminó"
     Q.PEDIDOS.TIMEOUT_MS = tope;
   }
 });
+
+// ---------- a request that comes again ----------
+
+// The server sends a request with each heartbeat until it hears what came of it: the answer to one may be lost.
+test("pedidos: una acción que llega de nuevo no se repite: se contesta con lo que quedó anotado", async () => {
+  C.fijarDebug("all");
+  // The answer to the restart never arrives.
+  const fetchFalso = C._dep.fetch;
+  C._dep.fetch = async (url, ...resto) => {
+    if (String(url).endsWith("/result")) throw new TypeError("fetch failed");
+    return fetchFalso(url, ...resto);
+  };
+  const pedido = { id: "pedido-reinicio", name: "restart" };
+  assert.deepEqual(await llegan(pedido), [{ nombre: "restart", ok: true, reiniciar: true }]);
+  assert.deepEqual([salidas, servidor.resultados, avisos.length], [[1], [], 1]);
+  assert.deepEqual(credenciales().pedidos, [{ id: "pedido-reinicio", nombre: "restart", en: AHORA, ok: true, resumen: "Me reinicio ahora." }]);
+
+  // The process that came back, with nothing in memory, gets it again.
+  C._olvidar();
+  C._dep.fetch = fetchFalso;
+  assert.deepEqual(await llegan(pedido), [], "no cuenta como hecho de nuevo");
+  assert.deepEqual(salidas, [1], "no se reinicia otra vez");
+  assert.deepEqual(servidor.resultados, [{ id: "pedido-reinicio", token: credenciales().token, ok: true, text: "Ya lo había hecho (la primera respuesta no llegó): Me reinicio ahora." }]);
+  assert.equal(avisos.length, 1, "ni se le avisa de nuevo al owner");
+  assert.equal(credenciales().pedidos.length, 1);
+});
+
+test("pedidos: una acción que quedó empezada no se repite, y dice que no sabe cómo terminó", async () => {
+  C.fijarDebug("all");
+  let empezada = null;
+  git = {
+    // The process dies in the middle of the update: what's on disk then is all the next one knows.
+    "rev-parse HEAD": () => {
+      empezada = credenciales().pedidos;
+      return new Error("se cortó");
+    },
+  };
+  await llegan({ id: "pedido-a", name: "update" });
+  assert.deepEqual(empezada, [{ id: "pedido-a", nombre: "update", en: AHORA, ok: null, resumen: "" }], "anotada antes de tocar nada");
+  // As if it had died there: the note says started, and nothing else.
+  fs.writeFileSync(C.COLMENA.ARCHIVO, JSON.stringify({ ...credenciales(), pedidos: empezada }));
+  C._olvidar();
+  servidor.resultados.length = 0;
+  Q._dep.ejecutar = async () => assert.fail("no corre nada de nuevo");
+  await llegan({ id: "pedido-a", name: "update" });
+  assert.deepEqual(servidor.resultados.map((r) => [r.ok, r.text.split(":")[0]]), [[false, "Ya me había llegado"]]);
+  assert.match(await colmena("debug"), /· actualizarme \(empezado\)/);
+});
+
+test("pedidos: si el comienzo de una acción no se puede anotar, no se hace", async () => {
+  C.fijarDebug("all");
+  const escribir = fs.writeFileSync;
+  fs.writeFileSync = (ruta, ...resto) => {
+    if (String(ruta).includes("colmena.json")) throw new Error("ENOSPC: no space left on device");
+    return escribir(ruta, ...resto);
+  };
+  try {
+    await llegan("restart");
+  } finally {
+    fs.writeFileSync = escribir;
+  }
+  assert.deepEqual(servidor.resultados.map((r) => [r.ok, r.text]), [[false, "No pude anotar el pedido en el disco, y sin eso no hago una acción: si me llegara de nuevo, la repetiría."]]);
+  assert.deepEqual(salidas, []);
+});
+
+test("pedidos: un diagnóstico que llega de nuevo se hace de nuevo, y uno que está en curso se deja pasar", async () => {
+  C.fijarDebug("read");
+  let soltar;
+  let corridas = 0;
+  Q._dep.ejecutar = async () => {
+    corridas++;
+    await new Promise((resolve) => (soltar = resolve));
+    return { stdout: "main\n" };
+  };
+  const pedido = [{ id: "pedido-g", name: "git" }];
+  const primero = Q.atenderPedidos(pedido);
+  while (!soltar) await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(await Q.atenderPedidos(pedido), [], "mientras se hace, el mismo no arranca otra vez");
+  assert.equal(corridas, 1);
+  Q._dep.ejecutar = async () => ({ stdout: "main\n" });
+  soltar();
+  await primero;
+  assert.equal((await Q.atenderPedidos(pedido)).length, 1, "terminado, si llega de nuevo se lee de nuevo");
+  assert.equal(servidor.resultados.length, 2);
+  assert.equal(credenciales().pedidos.length, 1, "una nota por pedido");
+});
+
+// ---------- what the log keeps ----------
+
+test("registro: lo que podría ser una clave no se guarda: objetos sin sus claves, buffers sin bytes, números tapados", async () => {
+  const { configuracion: ajustes } = await import("../lib/configuracion.js");
+  ajustes.geminiApiKey = "AIzaSy-clave-corta";
+  const guardado = (...args) => {
+    R.anotarEnRegistro(" ", args);
+    return R.ultimasLineas(1)[0].slice(17);
+  };
+  try {
+    // What libsignal prints of a session, were it to get past lib/reconexion.js.
+    const sesion = { registrationId: 123456789, currentRatchet: { rootKey: Buffer.alloc(32, 7), ephemeralKeyPair: { privKey: Buffer.alloc(32, 1) } }, indexInfo: { baseKey: Buffer.alloc(33, 2) }, _chains: { "BWx5AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=": { chainKey: { key: Buffer.alloc(32) } } } };
+    assert.equal(guardado("Closing session:", sesion), "Closing session: { registrationId: '[oculto]', currentRatchet: { rootKey: <Buffer>, ephemeralKeyPair: [Object] }, indexInfo: { baseKey: <Buffer> }, _chains: { '[oculto]': [Object] } }");
+    assert.equal(guardado("mandé a 59899123456@s.whatsapp.net y a 123456789012345@lid con la clave AIzaSy-clave-corta"), "mandé a …456@s.whatsapp.net y a …345@lid con la clave [oculto]");
+    assert.equal(guardado("Authorization: Bearer abc.def-ghi, y token-1-de-cuarenta-y-tres-caracteres-o-mas"), "Authorization: Bearer [oculto], y [oculto]");
+    assert.equal(guardado(Buffer.from("secreto"), new Uint8Array(4), { apiKey: "x", texto: "hola" }), "<Buffer> <Uint8Array de 4 bytes> { apiKey: '[oculto]', texto: 'hola' }");
+    assert.equal(guardado("commit a4fac2e0c1b2d3e4f5a6b7c8d9e0f1a2b3c4d5e6, intento 3/10, 12:05, extraordinariamentelargaperosinnumeros"), "commit [oculto], intento 3/10, 12:05, extraordinariamentelargaperosinnumeros");
+    assert.equal(guardado("falló:", new Error("Bad MAC")).trim().startsWith("at "), true, "de un error, su mensaje y el comienzo de su traza");
+    const todo = R.ultimasLineas().join("\n");
+    for (const secreto of ["AIzaSy", "59899123456", "123456789012345", "abc.def", "BWx5", "a4fac2e0", "secreto"]) assert.ok(!todo.includes(secreto), secreto);
+    assert.ok(todo.includes("falló: Error: Bad MAC"));
+  } finally {
+    ajustes.geminiApiKey = "";
+  }
+});
+

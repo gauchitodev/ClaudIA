@@ -88,7 +88,7 @@ async function salirDeAca(m, client) {
 // ---------- what the hive's operator may ask ----------
 
 const NIVEL_DE = { off: DEBUG.NO, no: DEBUG.NO, apagar: DEBUG.NO, diagnosticos: DEBUG.LEER, diagnostico: DEBUG.LEER, leer: DEBUG.LEER, on: DEBUG.LEER, todo: DEBUG.TODO, acciones: DEBUG.TODO };
-const DIAGNOSTICOS = "las últimas líneas de mi registro (lo que escribo en la consola, que puede traer nombres o números de quien me escribe), en qué commit está mi código, mis versiones, y disco y memoria";
+const DIAGNOSTICOS = "las últimas líneas de mi registro (lo que escribo en la consola, con las claves y los números tapados; puede traer nombres), en qué commit está mi código, mis versiones, y disco y memoria";
 const ACCIONES = "reiniciarme y actualizar mi código (git pull, solo si no hay que instalar paquetes)";
 const COMO_SE_CAMBIA = ".colmena debug diagnosticos · .colmena debug todo · .colmena debug off";
 
@@ -103,7 +103,7 @@ function textoDebug(nivel) {
     ? `\n\nLo último que pidió:\n${pedidos
         .slice(-10)
         .reverse()
-        .map((p) => `• ${fechaYHora(p.en)} · ${Object.hasOwn(CATALOGO, p.nombre) ? CATALOGO[p.nombre].nombre : `«${p.nombre}»`}${p.ok ? "" : " (no se pudo)"}`)
+        .map((p) => `• ${fechaYHora(p.en)} · ${Object.hasOwn(CATALOGO, p.nombre) ? CATALOGO[p.nombre].nombre : `«${p.nombre}»`}${p.ok ? "" : p.ok === null ? " (empezado)" : " (no se pudo)"}`)
         .join("\n")}`
     : nivel === DEBUG.NO
       ? ""
