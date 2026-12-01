@@ -1,5 +1,6 @@
 import "./arranque.js";
-import { DisconnectReason, makeCacheableSignalKeyStore, fetchLatestBaileysVersion } from "@whiskeysockets/baileys";
+import { DisconnectReason, makeCacheableSignalKeyStore } from "@whiskeysockets/baileys";
+import { versionDeWhatsApp, VERSION_WA } from "./lib/version-wa.js";
 import { configuracion } from "./lib/configuracion.js";
 import { mkdirSync } from "fs";
 import { makeWASocket, serialize } from "./lib/wa-socket.js";
@@ -55,9 +56,9 @@ async function startBot() {
 
   // Asked once per process: on every reconnect it was one more request to the network that had just failed.
   if (!versionWA) {
-    const { version, isLatest } = await fetchLatestBaileysVersion();
+    const { version, de } = await versionDeWhatsApp();
     versionWA = version;
-    console.log(`🔢 Usando versión de WhatsApp Web: ${version.join(".")}${isLatest ? " (Última versión)" : ""}`);
+    console.log(`🔢 Usando versión de WhatsApp Web: ${version.join(".")}${de === "whatsapp" ? " (la que dice WhatsApp)" : " (la de Baileys: no pude preguntarle a WhatsApp)"}`);
   }
   const version = versionWA;
 
@@ -128,6 +129,8 @@ async function startBot() {
         return;
       }
       const codigo = lastDisconnect?.error?.output?.statusCode || "desconocido";
+      // Turned away for its version (lib/version-wa.js): asked again on the way back, not kept for the whole process.
+      if (codigo === VERSION_WA.RECHAZADA) versionWA = null;
       const espera = esperaReconexion(intentosReconexion);
       const duro = intentosReconexion === 1 && horaConexion ? `Aguantó ${Math.round((Date.now() - horaConexion) / 1000)}s conectado. ` : "";
       const intento = intentosReconexion;
