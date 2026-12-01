@@ -1,0 +1,313 @@
+import { test, before, beforeEach, afterEach, after } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { prepararBase, clienteFalso } from "./helpers.mjs";
+import { servidorFalso, CODIGO } from "./colmena-falsa.mjs";
+import { configuracion } from "../lib/configuracion.js";
+import { conexion } from "../lib/conexion.js";
+
+// What the hive's operator may ask of an install (lib/colmena-pedidos.js): names off a closed list, that come in a
+// heartbeat's answer and only as far as the install's owner allowed with .colmena debug (plugins/colmena.js). The
+// server is the fake one (test/colmena-falsa.mjs).
+const SERVIDOR = "https://colmena.example.org";
+const AHORA = new Date(2026, 11, 1, 12, 0, 0).getTime();
+const VIEJO = "a4fac2e0c1b2d3e4f5a6b7c8d9e0f1a2b3c4d5e6";
+const NUEVO = "c44f3d0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e";
+
+let C, Q, P, R;
+let servidor, avisos, salidas, git;
+const consola = { log: console.log, warn: console.warn, error: console.error };
+const depReal = {};
+
+const credenciales = () => JSON.parse(fs.readFileSync(C.COLMENA.ARCHIVO, "utf8"));
+const client = () => (conexion.client = clienteFalso());
+
+// .colmena, as the owner types it by private. Returns what the bot answered.
+async function colmena(texto = "") {
+  // A client of its own: clienteFalso starts what was sent over.
+  await P.run({ chat: "59899111222@s.whatsapp.net", isGroup: false, sender: "owner@lid" }, { client: client(), args: texto.trim() ? texto.trim().split(/\s+/) : [] });
+  assert.equal(globalThis.enviados.length, 1, "una sola respuesta");
+  return globalThis.enviados[0].msg.text;
+}
+
+// One heartbeat that brings what the operator asked, and the requests done.
+async function llegan(...pedidos) {
+  servidor.pendientes.push(...pedidos.map((p, i) => (typeof p === "string" ? { id: `pedido-${servidor.resultados.length + i + 1}`, name: p } : p)));
+  let atendido = Promise.resolve([]);
+  const atender = C._dep.atender;
+  C._dep.atender = (...a) => (atendido = atender(...a));
+  try {
+    assert.equal((await C.latir(client())).ok, true);
+    return await atendido;
+  } finally {
+    C._dep.atender = atender;
+  }
+}
+
+before(async () => {
+  await prepararBase("colmena-pedidos");
+  C = await import("../lib/colmena.js");
+  Q = await import("../lib/colmena-pedidos.js");
+  P = (await import("../plugins/colmena.js")).default;
+  R = await import("../lib/registro.js");
+  Object.assign(depReal, { c: { ...C._dep }, q: { ...Q._dep } });
+});
+
+beforeEach(async () => {
+  C._olvidar();
+  R._olvidar();
+  fs.rmSync(C.COLMENA.ARCHIVO, { recursive: true, force: true });
+  configuracion.colmena = { servidor: SERVIDOR };
+  configuracion.botVersion = "v3.17.0";
+  conexion.botConectado = true;
+  conexion.versionWA = [2, 3000, 1056643362];
+  servidor = servidorFalso();
+  C._dep.fetch = (...a) => servidor.fetch(...a);
+  C._dep.ahora = () => AHORA;
+  C._dep.ejecutar = async () => ({ stdout: `${VIEJO}\n` });
+  C._dep.estado = async () => ESTADO;
+  C._dep.uso = () => ({ dias: [], comandos: [] });
+  C._dep.atender = depReal.c.atender;
+  avisos = [];
+  salidas = [];
+  // git, answered by what was asked of it: { "rev-parse HEAD": "…" }, a function, or an error to throw.
+  git = {};
+  Q._dep.ejecutar = async (bin, args) => {
+    assert.equal(bin, "git");
+    const clave = Object.keys(git).find((k) => args.join(" ").startsWith(k));
+    assert.ok(clave !== undefined, `git ${args.join(" ")} no se esperaba`);
+    const r = typeof git[clave] === "function" ? git[clave](args) : git[clave];
+    if (r instanceof Error) throw r;
+    return { stdout: `${r}\n`, stderr: "" };
+  };
+  Q._dep.avisar = async (texto, clave, cada) => avisos.push({ texto, clave, cada });
+  Q._dep.salir = (codigo) => salidas.push(codigo);
+  Q._dep.esperar = async () => {};
+  Q._dep.disco = () => ({ bavail: 5 * 1024 ** 2, blocks: 20 * 1024 ** 2, bsize: 1024 });
+  for (const nivel of ["log", "warn", "error"]) console[nivel] = () => {};
+  assert.equal((await C.conectar(CODIGO)).ok, true);
+});
+
+afterEach(() => Object.assign(console, consola));
+
+after(() => {
+  C._olvidar();
+  R._olvidar();
+  Object.assign(C._dep, depReal.c);
+  Object.assign(Q._dep, depReal.q);
+});
+
+// What lib/estado-del-bot.js gives, as little as paraElServidor reads.
+const ESTADO = {
+  version: "v3.17.0", node: "v26.4.0", zona: "America/Montevideo", baileys: { version: "7.0.0-rc14", parche: "puesto" }, encendidaMs: 1000, conectado: true, conectadaMs: 500,
+  ia: { modelo: null, enPausa: [] }, descargas: { enCurso: 0, enCola: 0 }, pendientes: [], backup: null, baseBytes: 1, grupos: 1, usuarios: 1, plugins: 1,
+  cache: { grupos: 1, aciertos: 0, pedidos: 0 }, reenvios: {}, enMemoria: { chats: 0, grupos: 0, mensajes: 0 }, memoriaBytes: 1, carga: 0, bateria: null,
+};
+
+// ---------- the owner's switch ----------
+
+test("pedidos: viene apagado, y apagado lo que traiga un aviso ni se mira", async () => {
+  assert.equal(C.nivelDeDebug(), "off");
+  assert.equal(credenciales().debug, "off");
+  C._dep.atender = async () => assert.fail("apagado, no se atiende nada");
+  servidor.pendientes.push({ id: "pedido-1", name: "restart" });
+  assert.equal((await C.latir(client())).ok, true);
+  assert.equal(servidor.nodos.values().next().value.estado.debug, "off", "y el aviso lo dice");
+  assert.deepEqual([servidor.resultados, salidas, avisos], [[], [], []]);
+  // Nor when asked straight of whoever does them.
+  assert.deepEqual(await Q.atenderPedidos([{ id: "pedido-2", name: "log" }]), []);
+  assert.deepEqual(servidor.resultados, []);
+});
+
+test("pedidos: .colmena debug dice cómo está, lo cambia el owner y la colmena se entera en el momento", async () => {
+  assert.match(await colmena("debug"), /^🐝 Quien lleva la colmena no me puede pedir nada: solo recibe mis avisos\.\nSi lo prendés, me puede pedir diagnósticos \(.*\) y, con «todo», también reiniciarme y actualizar mi código .*no me puede mandar comandos propios\.\n\n\.colmena debug diagnosticos · \.colmena debug todo · \.colmena debug off$/);
+  servidor.pedidos.length = 0;
+  assert.match(await colmena("debug diagnosticos"), /^🔎 Quien lleva la colmena me puede pedir diagnósticos: .*que puede traer nombres o números de quien me escribe.*No me puede reiniciar ni actualizar\.\n\nTodavía no pidió nada\./);
+  assert.equal(credenciales().debug, "read");
+  assert.deepEqual(servidor.pedidos.map((p) => p.cuerpo.debug), ["read"], "un aviso, con el nivel nuevo");
+  assert.match(await colmena("debug todo"), /^🔧 Quien lleva la colmena me puede pedir diagnósticos \(.*\) y también reiniciarme y actualizar mi código \(git pull, solo si no hay que instalar paquetes\)\./);
+  assert.equal(C.nivelDeDebug(), "all");
+  assert.match(await colmena(), /\n🔧 Quien lleva la colmena me puede pedir diagnósticos, reiniciarme y actualizarme \(\.colmena debug\)\.\n/);
+  assert.equal(await colmena("debug cualquiera"), "🐝 No entendí «cualquiera». Va así: .colmena debug diagnosticos · .colmena debug todo · .colmena debug off");
+  assert.equal(C.nivelDeDebug(), "all", "lo que no se entiende no cambia nada");
+  assert.match(await colmena("debug off"), /^🐝 Quien lleva la colmena no me puede pedir nada/);
+  assert.equal(credenciales().debug, "off");
+});
+
+test("pedidos: conectarse a una colmena de nuevo lo deja apagado, y sin conectar no hay nada que prender", async () => {
+  assert.equal(C.fijarDebug("all"), true);
+  servidor.codigos.set("0TR0-C0D1-G0S2", "Tablet nueva");
+  assert.equal((await C.conectar("0TR0-C0D1-G0S2")).ok, true);
+  assert.equal(C.nivelDeDebug(), "off");
+  assert.equal(C.fijarDebug("mucho"), false, "lo que no es un nivel");
+  await C.salir();
+  assert.equal(C.fijarDebug("read"), false);
+  assert.match(await colmena("debug todo"), /^🐝 No estoy conectada a la colmena/);
+});
+
+// ---------- the diagnostics ----------
+
+test("pedidos: con diagnósticos prendidos manda el registro, git, las versiones y el sistema, y cada respuesta va con su id", async () => {
+  C.fijarDebug("read");
+  R.anotarEnRegistro(" ", ["🔢 Usando versión de WhatsApp Web: %s", "2.3000.1"], new Date(2026, 11, 1, 11, 59, 5));
+  R.anotarEnRegistro("E", ["[colmena] algo\nen dos líneas"], new Date(2026, 11, 1, 11, 59, 6));
+  git = { "rev-parse --abbrev-ref HEAD": "main", "log -1": `${VIEJO}\n2026-12-01T10:00:00-03:00\nReleasing 3.16`, "status --porcelain": " M main.js\n?? notas.txt" };
+  const hechos = await llegan("log", "git", "versions", "system");
+  assert.deepEqual(hechos, ["log", "git", "versions", "system"].map((nombre) => ({ nombre, ok: true, reiniciar: false })));
+  const [log, estado, versiones, sistema] = servidor.resultados;
+  assert.deepEqual(servidor.resultados.map((r) => [r.id, r.ok, r.token]), [1, 2, 3, 4].map((n) => [`pedido-${n}`, true, credenciales().token]));
+  assert.equal(log.text, "01/12 11:59:05   🔢 Usando versión de WhatsApp Web: 2.3000.1\n01/12 11:59:06 E [colmena] algo\n01/12 11:59:06 E en dos líneas");
+  assert.equal(estado.text, `Rama: main\nCommit: ${VIEJO}\nDel: 2026-12-01T10:00:00-03:00\nDice: Releasing 3.16\nArchivos cambiados (2):\n M main.js\n?? notas.txt`);
+  assert.match(versiones.text, /^Claudia: v3\.17\.0\nNode: v\d+\.\d+\.\d+\nBaileys .*\nWhatsApp Web: 2\.3000\.1056643362\nSistema: \w+ .+ \(\w+\)$/);
+  assert.match(sistema.text, /^Disco: 5\.0 GB libres de 20\.0 GB\nMemoria del equipo: .* libres de .*\nMemoria del bot: \d+ MB\nCarga: [\d.]+ [\d.]+ [\d.]+ \(\d+ núcleos\)\nEl bot lleva encendido .*, y el equipo .*/);
+  assert.deepEqual(salidas, [], "un diagnóstico no reinicia nada");
+  assert.deepEqual(credenciales().pedidos, ["log", "git", "versions", "system"].map((nombre) => ({ nombre, en: AHORA, ok: true })));
+});
+
+test("pedidos: de los diagnósticos el owner se entera como mucho una vez por hora, y los ve todos en .colmena debug", async () => {
+  C.fijarDebug("read");
+  await llegan("log", "versions");
+  assert.deepEqual(avisos.map((a) => [a.clave, a.cada]), [["colmena-diagnostico", 60 * 60 * 1000], ["colmena-diagnostico", 60 * 60 * 1000]], "la misma clave: avisos.js deja pasar uno por hora");
+  assert.equal(avisos[0].texto, "🐝 La colmena de colmena.example.org me pidió el registro. Se lo mandé.\nTodo lo que pidió se ve con .colmena debug (de los diagnósticos te aviso como mucho una vez por hora).");
+  assert.match(await colmena("debug"), /\n\nLo último que pidió:\n• 01\/12\/2026 12:00 · las versiones\n• 01\/12\/2026 12:00 · el registro\n\n\.colmena debug diagnosticos/);
+});
+
+test("pedidos: un diagnóstico que falla contesta por qué, y los demás se hacen igual", async () => {
+  C.fijarDebug("read");
+  git = { "rev-parse --abbrev-ref HEAD": Object.assign(new Error("Command failed: git rev-parse"), { stderr: "fatal: not a git repository\n" }) };
+  Q._dep.disco = () => {
+    throw Object.assign(new Error("statfs"), { code: "ENOSYS" });
+  };
+  await llegan("git", "system");
+  assert.deepEqual(servidor.resultados.map((r) => [r.ok, r.text.split("\n")[0]]), [[false, "fatal: not a git repository"], [true, "Disco: no lo pude leer (ENOSYS)"]]);
+  assert.equal(credenciales().pedidos[0].ok, false);
+  assert.match(await colmena("debug"), /· cómo está el código \(git\) \(no se pudo\)/);
+});
+
+test("pedidos: una respuesta larga se corta por el principio, y el registro guarda las últimas líneas", async () => {
+  C.fijarDebug("read");
+  for (let i = 1; i <= R.REGISTRO.LINEAS + 50; i++) R.anotarEnRegistro(" ", [`línea ${i} ${"x".repeat(200)}`]);
+  assert.equal(R.ultimasLineas().length, R.REGISTRO.LINEAS);
+  R.anotarEnRegistro(" ", ["y".repeat(R.REGISTRO.LARGO + 100)]);
+  assert.ok(R.ultimasLineas(1)[0].endsWith(`${"y".repeat(R.REGISTRO.LARGO)}…`), "una línea larga, cortada");
+  await llegan("log");
+  const [{ text }] = servidor.resultados;
+  assert.ok(text.length <= Q.PEDIDOS.MAX_TEXTO, `${text.length} caracteres`);
+  assert.ok(text.startsWith("…\n") && text.endsWith("…"), "queda lo último");
+});
+
+test("registro: guarda lo que dice la consola y lo deja pasar, sin los colores", () => {
+  const dicho = [];
+  const consolaFalsa = { log: (...a) => dicho.push(["log", ...a]), warn: (...a) => dicho.push(["warn", ...a]), error: (...a) => dicho.push(["error", ...a]) };
+  R.instalarRegistro(consolaFalsa);
+  R.instalarRegistro(consolaFalsa);
+  consolaFalsa.log(`${String.fromCharCode(27)}[32mverde${String.fromCharCode(27)}[0m`, 7);
+  consolaFalsa.warn("ojo");
+  consolaFalsa.error("falló:", new Error("algo").message);
+  assert.deepEqual(dicho.map((d) => d[0]), ["log", "warn", "error"], "una vez cada una, aunque se instale dos veces");
+  assert.deepEqual(R.ultimasLineas().map((l) => l.slice(15)), ["  verde 7", "W ojo", "E falló: algo"]);
+  R._olvidar();
+  consolaFalsa.log("después");
+  assert.deepEqual(R.ultimasLineas(), []);
+});
+
+// ---------- what the owner didn't allow, and what isn't on the list ----------
+
+test("pedidos: con diagnósticos solos, una acción no se hace, se contesta que no y el owner se entera", async () => {
+  C.fijarDebug("read");
+  const hechos = await llegan("restart", "update");
+  assert.deepEqual(hechos.map((h) => [h.nombre, h.ok, h.reiniciar]), [["restart", false, false], ["update", false, false]]);
+  assert.deepEqual(servidor.resultados.map((r) => [r.ok, r.text]), [[false, "Su dueño no permite acciones (.colmena debug todo)."], [false, "Su dueño no permite acciones (.colmena debug todo)."]]);
+  assert.deepEqual(salidas, []);
+  assert.equal(avisos[0].texto, "🐝 La colmena de colmena.example.org pidió reiniciarme. No se pudo: Su dueño no permite acciones (.colmena debug todo).\nLo que le dejás pedir se cambia con .colmena debug");
+});
+
+test("pedidos: lo que no está en la lista no corre nada, venga como venga", async () => {
+  C.fijarDebug("all");
+  Q._dep.ejecutar = async () => assert.fail("no se corre nada");
+  const raros = ["rm -rf /", "__proto__", "constructor", "toString", "hasOwnProperty", "LOG", " log"];
+  const hechos = await llegan(...raros);
+  // Five at most of what one heartbeat brings.
+  assert.equal(hechos.length, Q.PEDIDOS.POR_LATIDO);
+  assert.ok(servidor.resultados.every((r) => r.ok === false && r.text.startsWith("No conozco ese pedido")));
+  assert.deepEqual(salidas, []);
+  servidor.resultados.length = 0;
+  // What isn't a request at all is skipped: no id to answer under, an id that would change the path, no name.
+  assert.deepEqual(await Q.atenderPedidos([null, "log", { name: "log" }, { id: "../../me", name: "log" }, { id: "pedido-9" }, { id: 7, name: "log" }]), []);
+  assert.deepEqual(servidor.resultados, []);
+  assert.deepEqual(Object.keys(Q.CATALOGO), ["log", "git", "versions", "system", "restart", "update"]);
+  assert.ok(Object.isFrozen(Q.CATALOGO));
+});
+
+// ---------- the actions ----------
+
+test("pedidos: con todo prendido, reiniciar contesta, avisa al owner y recién después sale con un código que la relanza", async () => {
+  C.fijarDebug("all");
+  const orden = [];
+  Q._dep.avisar = async (texto) => orden.push("aviso") && avisos.push({ texto });
+  Q._dep.esperar = async (ms) => orden.push(`espera ${ms}`);
+  Q._dep.salir = (codigo) => orden.push(`sale ${codigo}`);
+  const fetchFalso = C._dep.fetch;
+  C._dep.fetch = async (url, ...resto) => {
+    if (String(url).endsWith("/result")) orden.push("respuesta");
+    return fetchFalso(url, ...resto);
+  };
+  const hechos = await llegan("restart", "log");
+  assert.deepEqual(orden, ["respuesta", "aviso", "respuesta", `espera ${Q.PEDIDOS.ANTES_DE_REINICIAR_MS}`, "sale 1"]);
+  assert.deepEqual(hechos, [{ nombre: "restart", ok: true, reiniciar: true }], "lo que venía después no se hace: el proceso se va");
+  // And the server hears so: it handed that one over once, and would wait for its answer for good.
+  assert.deepEqual(servidor.resultados.map((r) => [r.id, r.ok, r.text]), [["pedido-1", true, "Me reinicio ahora."], ["pedido-2", false, "No lo hice: me reinicié antes, por otro pedido. Pedilo de nuevo."]]);
+  assert.equal(avisos[0].texto, "🐝 La colmena de colmena.example.org pidió reiniciarme. Vuelvo en un momento.\nLo que le dejás pedir se cambia con .colmena debug");
+});
+
+test("pedidos: actualizar baja el código nuevo si es un avance limpio, y reinicia", async () => {
+  C.fijarDebug("all");
+  const corridos = [];
+  git = {
+    "rev-parse HEAD": VIEJO,
+    "status --porcelain --untracked-files=no": "",
+    "fetch --quiet": (args) => corridos.push(args.join(" ")) && "",
+    "rev-parse @{u}": NUEVO,
+    "diff --name-only": "main.js\nlib/version-wa.js",
+    "merge --ff-only": (args) => corridos.push(args.join(" ")) && "",
+  };
+  const hechos = await llegan("update");
+  assert.deepEqual(corridos, ["fetch --quiet", `merge --ff-only --quiet ${NUEVO}`]);
+  assert.deepEqual(hechos, [{ nombre: "update", ok: true, reiniciar: true }]);
+  assert.equal(servidor.resultados[0].text, "Actualicé de a4fac2e a c44f3d0 (2 archivos). Me reinicio ahora.");
+  assert.deepEqual(salidas, [1]);
+  assert.match(avisos[0].texto, /pidió actualizarme\. Vuelvo en un momento\./);
+});
+
+test("pedidos: actualizar no toca nada si ya está al día, si hay cambios a mano o si hay que instalar paquetes", async () => {
+  C.fijarDebug("all");
+  const sinMerge = { "merge --ff-only": () => assert.fail("no tenía que traer nada") };
+  git = { ...sinMerge, "rev-parse HEAD": VIEJO, "status --porcelain --untracked-files=no": "", "fetch --quiet": "", "rev-parse @{u}": VIEJO };
+  await llegan("update");
+  git = { ...sinMerge, "rev-parse HEAD": VIEJO, "status --porcelain --untracked-files=no": " M main.js", "fetch --quiet": () => assert.fail("ni pregunta") };
+  await llegan("update");
+  git = { ...sinMerge, "rev-parse HEAD": VIEJO, "status --porcelain --untracked-files=no": "", "fetch --quiet": "", "rev-parse @{u}": NUEVO, "diff --name-only": "package.json\npackage-lock.json" };
+  await llegan("update");
+  git = { ...sinMerge, "rev-parse HEAD": VIEJO, "status --porcelain --untracked-files=no": "", "fetch --quiet": Object.assign(new Error("Command failed"), { stderr: "fatal: unable to access 'https://github.com/…': Could not resolve host\n" }) };
+  await llegan("update");
+  assert.deepEqual(servidor.resultados.map((r) => [r.ok, r.text]), [
+    [true, "Ya estaba al día (a4fac2e). No reinicié."],
+    [false, "Hay archivos del código cambiados a mano (el pedido «git» dice cuáles): no actualizo encima de eso."],
+    [false, "La actualización (a4fac2e → c44f3d0) cambia package-lock.json: hay que instalar paquetes, y eso lo hace su dueño a mano (git pull --ff-only y npm ci). No toqué nada."],
+    [false, "fatal: unable to access 'https://github.com/…': Could not resolve host"],
+  ]);
+  assert.deepEqual(salidas, [], "ninguna reinicia");
+});
+
+test("pedidos: un pedido que no termina se corta, y se contesta que no terminó", async () => {
+  C.fijarDebug("read");
+  const tope = Q.PEDIDOS.TIMEOUT_MS;
+  Q.PEDIDOS.TIMEOUT_MS = 20;
+  try {
+    Q._dep.ejecutar = () => new Promise(() => {});
+    await llegan("git");
+    assert.deepEqual(servidor.resultados.map((r) => [r.ok, r.text]), [[false, "No terminó en 0.02 s."]]);
+  } finally {
+    Q.PEDIDOS.TIMEOUT_MS = tope;
+  }
+});

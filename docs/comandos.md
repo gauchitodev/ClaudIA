@@ -395,7 +395,7 @@ _Solo para el owner del bot. Se abre con `.menu owner`, `.menu dueno`._
 | `.setppbot` 📷 | Establece foto de perfil al bot. |
 | `.setbotname` ✏️ | Establece nombre al bot [no funciona con WhatsApp Business] |
 | `.backup` 🗄️ | Copia de la base y te la manda por privado. |
-| `.colmena` 🐝 | Conecta esta Claudia a una colmena, un servidor que lleva la lista de instalaciones y cómo anda cada una: .colmena conectar CÓDIGO (por privado), .colmena muestra cómo va y .colmena salir la saca. Le manda lo que muestra .estado y cuánto se usa por día, en totales: nada de lo que se dice ni de quién. Sus apps se ven con .colmena apps, y una se suma con .colmena aprobar &lt;app&gt; o se saca con .colmena revocar &lt;app&gt;. |
+| `.colmena` 🐝 | Conecta esta Claudia a una colmena, un servidor que lleva la lista de instalaciones y cómo anda cada una: .colmena conectar CÓDIGO (por privado), .colmena muestra cómo va y .colmena salir la saca. Le manda lo que muestra .estado y cuánto se usa por día, en totales: nada de lo que se dice ni de quién. Sus apps se ven con .colmena apps, y una se suma con .colmena aprobar &lt;app&gt; o se saca con .colmena revocar &lt;app&gt;. Con .colmena debug elegís si quien lleva la colmena te puede pedir diagnósticos (.colmena debug diagnosticos), también reiniciarme y actualizarme (.colmena debug todo) o nada (.colmena debug off, como viene). |
 | `.enviados todo` 🤖 | Cuánto mandé entre todos los grupos, por día, hora y tipo, y en cuáles más; por privado alcanza con .enviados. |
 | `.podar` 🗑️ | Borra el detalle de más de 90 días (actividad por hora, envíos del bot y usos de comandos). |
 | `.ajustar @mención 50` 🪙 | Corrección de UruCoins a mano (negativo para sacar). |

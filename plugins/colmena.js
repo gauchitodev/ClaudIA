@@ -1,7 +1,8 @@
-import { conectar, salir, latir, estadoDeLaColmena, nombreDelServidor } from "../lib/colmena.js";
+import { conectar, salir, latir, estadoDeLaColmena, nombreDelServidor, DEBUG, fijarDebug, pedidosAnotados } from "../lib/colmena.js";
+import { CATALOGO } from "../lib/colmena-pedidos.js";
 import { appsDeLaColmena, aprobar, revocar } from "../lib/colmena-apps.js";
 import { limpiarPalabra } from "../lib/comandos.js";
-import { duracion } from "../lib/tiempo.js";
+import { duracion, fechaYHora } from "../lib/tiempo.js";
 
 // .colmena: this install and the hive (lib/colmena.js), a server that keeps the list of installs and how each one is
 // doing. Only an owner: connecting sends the bot's state to a server someone else keeps, and that's the owner's call.
@@ -10,6 +11,9 @@ import { duracion } from "../lib/tiempo.js";
 // And the hive's apps (lib/colmena-apps.js), which are the owner's to let in: .colmena apps shows the ones the hive
 // offers, .colmena aprobar <app> lets one run here, and .colmena revocar <app> takes that back. Where one runs in a
 // group is its admins' call (.apps, plugins/colmena-apps.js).
+// And how far the hive's operator may go in asking this install for things (lib/colmena-pedidos.js): .colmena debug
+// shows it and what was asked, .colmena debug diagnosticos lets the requests that only read, .colmena debug todo the
+// ones that act too (restart, update), and .colmena debug off none. Off until the owner says otherwise.
 const plugin = {};
 plugin.cmd = ["colmena"];
 plugin.onlyOwner = true;
@@ -18,6 +22,13 @@ const QUE_MANDA = "lo que muestra .estado, en qué versión del código estoy y 
 const fechaCorta = (ms) => new Date(ms).toLocaleDateString("es-UY", { day: "numeric", month: "numeric" });
 // What travels to an http address isn't encrypted: fine inside a private network, and worth saying anywhere else.
 const sinCifrar = (servidor) => (/^http:/i.test(servidor) ? "\n⚠️ Esa dirección es http: lo que le mando viaja sin cifrar." : "");
+
+// How far the operator may go, in a line of .colmena.
+const LINEA_DE_DEBUG = {
+  [DEBUG.NO]: "Quien lleva la colmena no me puede pedir nada (.colmena debug).",
+  [DEBUG.LEER]: "🔎 Quien lleva la colmena me puede pedir diagnósticos (.colmena debug).",
+  [DEBUG.TODO]: "🔧 Quien lleva la colmena me puede pedir diagnósticos, reiniciarme y actualizarme (.colmena debug).",
+};
 
 // The last heartbeat, in a line.
 function lineaDelUltimo({ ultimo, ritmoMs, ahora }) {
@@ -32,7 +43,7 @@ function textoEstado() {
   const e = estadoDeLaColmena();
   const colmena = e.servidor ? `la colmena de *${nombreDelServidor(e.servidor)}*` : "";
   if (e.vigente) {
-    return `🐝 Conectada a ${colmena} como «${e.alta.nombre}», desde el ${fechaCorta(e.alta.desde)}.\n${lineaDelUltimo(e)}\nLe mando ${QUE_MANDA}.\nSus apps: .colmena apps\nPara salir: .colmena salir${sinCifrar(e.servidor)}`;
+    return `🐝 Conectada a ${colmena} como «${e.alta.nombre}», desde el ${fechaCorta(e.alta.desde)}.\n${lineaDelUltimo(e)}\nLe mando ${QUE_MANDA}.\n${LINEA_DE_DEBUG[e.debug]}\nSus apps: .colmena apps\nPara salir: .colmena salir${sinCifrar(e.servidor)}`;
   }
   // Connected to one, and config.toml names another now, or none: nothing goes to either.
   if (e.alta) {
@@ -72,6 +83,45 @@ async function salirDeAca(m, client) {
   if (!r.ok) return client.sendText(m.chat, "🐝 No estoy en ninguna colmena.", m);
   const aviso = r.avisado ? "" : ` No le pude avisar al servidor (${r.motivo}): ahí voy a figurar sin señal hasta que me den de baja.`;
   return client.sendText(m.chat, `🐝 Listo: salí de la colmena de *${nombreDelServidor(r.servidor)}* y borré mis credenciales. No le mando nada más.${aviso}`, m);
+}
+
+// ---------- what the hive's operator may ask ----------
+
+const NIVEL_DE = { off: DEBUG.NO, no: DEBUG.NO, apagar: DEBUG.NO, diagnosticos: DEBUG.LEER, diagnostico: DEBUG.LEER, leer: DEBUG.LEER, on: DEBUG.LEER, todo: DEBUG.TODO, acciones: DEBUG.TODO };
+const DIAGNOSTICOS = "las últimas líneas de mi registro (lo que escribo en la consola, que puede traer nombres o números de quien me escribe), en qué commit está mi código, mis versiones, y disco y memoria";
+const ACCIONES = "reiniciarme y actualizar mi código (git pull, solo si no hay que instalar paquetes)";
+const COMO_SE_CAMBIA = ".colmena debug diagnosticos · .colmena debug todo · .colmena debug off";
+
+function textoDebug(nivel) {
+  const que = {
+    [DEBUG.NO]: `🐝 Quien lleva la colmena no me puede pedir nada: solo recibe mis avisos.\nSi lo prendés, me puede pedir diagnósticos (${DIAGNOSTICOS}) y, con «todo», también ${ACCIONES}. Son pedidos de una lista fija: no me puede mandar comandos propios.`,
+    [DEBUG.LEER]: `🔎 Quien lleva la colmena me puede pedir diagnósticos: ${DIAGNOSTICOS}. No me puede reiniciar ni actualizar.`,
+    [DEBUG.TODO]: `🔧 Quien lleva la colmena me puede pedir diagnósticos (${DIAGNOSTICOS}) y también ${ACCIONES}.`,
+  }[nivel];
+  const pedidos = pedidosAnotados();
+  const lista = pedidos.length
+    ? `\n\nLo último que pidió:\n${pedidos
+        .slice(-10)
+        .reverse()
+        .map((p) => `• ${fechaYHora(p.en)} · ${Object.hasOwn(CATALOGO, p.nombre) ? CATALOGO[p.nombre].nombre : `«${p.nombre}»`}${p.ok ? "" : " (no se pudo)"}`)
+        .join("\n")}`
+    : nivel === DEBUG.NO
+      ? ""
+      : "\n\nTodavía no pidió nada.";
+  return `${que}${lista}\n\n${COMO_SE_CAMBIA}`;
+}
+
+async function debugDeAca(m, client, palabra) {
+  const e = estadoDeLaColmena();
+  if (!e.vigente) return client.sendText(m.chat, textoEstado(), m);
+  const orden = limpiarPalabra(palabra);
+  if (!orden) return client.sendText(m.chat, textoDebug(e.debug), m);
+  if (!Object.hasOwn(NIVEL_DE, orden)) return client.sendText(m.chat, `🐝 No entendí «${orden}». Va así: ${COMO_SE_CAMBIA}`, m);
+  const nivel = NIVEL_DE[orden];
+  if (!fijarDebug(nivel)) return client.sendText(m.chat, textoEstado(), m);
+  // Said to the hive at once, so its keeper doesn't wait five minutes to ask, nor asks what was just turned off.
+  await latir(client);
+  return client.sendText(m.chat, textoDebug(nivel), m);
 }
 
 // ---------- the hive's apps ----------
@@ -141,6 +191,7 @@ plugin.run = async (m, { client, args = [] }) => {
     if (orden === "apps") return await appsDeAca(m, client);
     if (orden === "aprobar") return await aprobarAca(m, client, args[1]);
     if (orden === "revocar") return await revocarAca(m, client, args[1]);
+    if (orden === "debug") return await debugDeAca(m, client, args[1]);
     return await client.sendText(m.chat, textoEstado(), m);
   } catch (e) {
     console.error("[colmena] ERROR:", e);

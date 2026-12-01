@@ -213,7 +213,7 @@ Para conectarla:
 
 2. Mandale al bot, por privado, el código que te dieron: `.colmena conectar ABCD-EFGH-JKMN`. Sirve una sola vez.
 
-Conectada, cada cinco minutos le manda a ese servidor lo que muestra `.estado` (versión, Baileys, cuánto hace que está encendida y conectada, cuántos grupos, usuarios y plugins, batería, reenvíos que no pudo hacer, memoria) y en qué commit está el código. También cuánto se usó en cada uno de los últimos siete días: cuántos mensajes hubo en sus grupos, cuántos mandó ella y de qué tipo, cuántos comandos se corrieron y cuáles fueron los diez más usados. Son totales de toda la instalación. No manda nada de lo que se dice ni de quién: ni nombres, ni números, ni mensajes, ni qué grupos son. El servidor solo contesta, y lo único que le dice al bot es cada cuánto avisar.
+Conectada, cada cinco minutos le manda a ese servidor lo que muestra `.estado` (versión, Baileys, cuánto hace que está encendida y conectada, cuántos grupos, usuarios y plugins, batería, reenvíos que no pudo hacer, memoria) y en qué commit está el código. También cuánto se usó en cada uno de los últimos siete días: cuántos mensajes hubo en sus grupos, cuántos mandó ella y de qué tipo, cuántos comandos se corrieron y cuáles fueron los diez más usados. Son totales de toda la instalación. No manda nada de lo que se dice ni de quién: ni nombres, ni números, ni mensajes, ni qué grupos son. El servidor solo contesta, y lo único que le dice al bot es cada cuánto avisar (y, si el owner lo prende, los pedidos de abajo).
 
 `.colmena` muestra a cuál está conectada y cómo le fue al último aviso, y `.colmena salir` la saca y borra sus credenciales, que están en `database/colmena.json`, fuera de la base y de sus backups.
 
@@ -223,6 +223,14 @@ Una colmena puede ofrecer apps: comandos que corren en su servidor en vez de en 
 2. En cada grupo, un admin la prende con `.apps <app> on` y la apaga con `off`. `.apps` muestra las que hay y cómo se usan.
 
 Cuando alguien usa un comando de una app, al servidor le llega el comando y lo que escribió después, sin las menciones, y nada más: ni quién fue ni en qué chat. La respuesta sale como texto, sin mencionar a nadie. Un comando propio de Claudia siempre gana: una app que use un nombre que ya existe no se puede aprobar.
+
+Quien lleva la colmena también le puede pedir cosas a una Claudia, para ver qué le pasa sin pedirle capturas a su owner. Viene apagado, y el owner decide hasta dónde:
+
+- `.colmena debug diagnosticos` deja pedirle diagnósticos, que solo leen: las últimas líneas de su registro (lo que escribe en la consola, que se guarda en memoria y puede traer nombres o números de quien le escribe), en qué commit está el código y qué archivos tiene cambiados, sus versiones, y disco y memoria.
+- `.colmena debug todo` deja pedirle además dos acciones: reiniciarla y actualizarla. Actualizar es traer el código nuevo de su rama y reiniciar, y solo lo hace si es un avance limpio (`--ff-only`), no hay archivos del código cambiados a mano y no cambia `package-lock.json`: instalar paquetes sigue siendo cosa del owner.
+- `.colmena debug off` lo apaga, y `.colmena debug` muestra cómo está y lo último que le pidieron.
+
+Son pedidos de una lista fija que está escrita en el bot (`lib/colmena-pedidos.js`): por la colmena viaja solo el nombre del pedido, sin argumentos, así que no hay forma de mandarle un comando propio. El pedido llega en la respuesta a su aviso, de modo que puede tardar hasta cinco minutos, y cada uno se revisa contra lo que el owner permite en el momento en que llega. De cada acción el owner recibe un aviso por privado; de los diagnósticos, como mucho uno por hora. Conectarse a otra colmena lo deja apagado de nuevo.
 
 ## Tests y lint
 

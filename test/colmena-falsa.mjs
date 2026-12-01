@@ -21,6 +21,10 @@ export function servidorFalso() {
     // The apps it offers (appFalsa), and, when set, what GET /v1/apps answers instead of them, as it is.
     apps: [],
     lista: null,
+    // What the operator asked of whichever install reports next ([{ id, name }]): handed over once, as the real one
+    // does. And what came back of each: { id, token, ok, text }.
+    pendientes: [],
+    resultados: [],
     falla: null,
     responde: null,
     espera: null,
@@ -59,7 +63,13 @@ export function servidorFalso() {
     if (!nodo) return respuesta(401, { detail: "unknown_node" });
     if (pathname.endsWith("/v1/nodes/heartbeat")) {
       nodo.estado = cuerpo;
-      return respuesta(200, { ok: true, heartbeat_seconds: s.latidoSegundos });
+      const requests = s.pendientes.splice(0);
+      return respuesta(200, { ok: true, heartbeat_seconds: s.latidoSegundos, ...(requests.length ? { requests } : {}) });
+    }
+    const resultado = /\/v1\/nodes\/requests\/([^/]+)\/result$/.exec(pathname);
+    if (resultado && opciones.method === "POST") {
+      s.resultados.push({ id: decodeURIComponent(resultado[1]), token, ok: cuerpo.ok, text: cuerpo.text });
+      return respuesta(204);
     }
     if (pathname.endsWith("/v1/nodes/me") && opciones.method === "DELETE") {
       s.nodos.delete(token);

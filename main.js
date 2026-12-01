@@ -58,6 +58,8 @@ async function startBot() {
   if (!versionWA) {
     const { version, de } = await versionDeWhatsApp();
     versionWA = version;
+    // Where the rest of the bot can read it (the hive's "versiones", lib/colmena-pedidos.js).
+    conexion.versionWA = version;
     console.log(`🔢 Usando versión de WhatsApp Web: ${version.join(".")}${de === "whatsapp" ? " (la que dice WhatsApp)" : " (la de Baileys: no pude preguntarle a WhatsApp)"}`);
   }
   const version = versionWA;
