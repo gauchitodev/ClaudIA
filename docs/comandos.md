@@ -397,6 +397,7 @@ _Solo para el owner del bot. Se abre con `.menu owner`, `.menu dueno`._
 | `.backup` 🗄️ | Copia de la base y te la manda por privado. |
 | `.colmena` 🐝 | Conecta esta Claudia a una colmena, un servidor que lleva la lista de instalaciones y cómo anda cada una: .colmena conectar CÓDIGO (por privado), .colmena muestra cómo va y .colmena salir la saca. Le manda lo que muestra .estado y cuánto se usa por día, en totales: nada de lo que se dice ni de quién. Sus apps se ven con .colmena apps, y una se suma con .colmena aprobar &lt;app&gt; o se saca con .colmena revocar &lt;app&gt;. Con .colmena debug elegís si quien lleva la colmena te puede pedir diagnósticos (.colmena debug diagnosticos), también reiniciarme y actualizarme (.colmena debug todo) o nada (.colmena debug off, como viene). Si config.toml nombra varias colmenas, lo que es de una lleva su nombre: .colmena conectar &lt;colmena&gt; CÓDIGO, .colmena debug &lt;colmena&gt; todo, .colmena salir &lt;colmena&gt;. |
 | `.enviados todo` 🤖 | Cuánto mandé entre todos los grupos, por día, hora y tipo, y en cuáles más; por privado alcanza con .enviados. |
+| `.consumo` 🧮 | Solo por privado: cuánto costó la IA en los últimos 30 días, por modelo y con lo que daría el mes; .consumo 7 para otro período. |
 | `.podar` 🗑️ | Borra el detalle de más de 90 días (actividad por hora, envíos del bot y usos de comandos). |
 | `.ajustar @mención 50` 🪙 | Corrección de UruCoins a mano (negativo para sacar). |
 | `.setpareja @a @b` 💞 | Los pone de pareja de una; con "\| 3 días", desde hace cuánto. |

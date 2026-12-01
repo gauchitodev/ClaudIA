@@ -2199,3 +2199,22 @@ export function exParejasDe(lid) {
   return lista;
 }
 
+
+// ---------- consumo_ia (lib/consumo-ia.js) ----------
+
+export function sumarConsumoIA(fecha, proveedor, modelo, { llamadas = 0, entrada = 0, salida = 0, pensado = 0, cacheada = 0, sinCuota = 0 }) {
+  db.prepare(
+    `INSERT INTO consumo_ia (fecha, proveedor, modelo, llamadas, entrada, salida, pensado, cacheada, sin_cuota) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(fecha, proveedor, modelo) DO UPDATE SET llamadas = llamadas + excluded.llamadas, entrada = entrada + excluded.entrada,
+     salida = salida + excluded.salida, pensado = pensado + excluded.pensado, cacheada = cacheada + excluded.cacheada, sin_cuota = sin_cuota + excluded.sin_cuota`,
+  ).run(fecha, proveedor, modelo, llamadas, entrada, salida, pensado, cacheada, sinCuota);
+}
+
+// The rows from a day on ("AAAA-MM-DD"), one per day, provider and model.
+export function consumoIADesde(fecha) {
+  return db.prepare(`SELECT fecha, proveedor, modelo, llamadas, entrada, salida, pensado, cacheada, sin_cuota AS sinCuota FROM consumo_ia WHERE fecha >= ? ORDER BY fecha`).all(fecha);
+}
+
+export function primerDiaConsumoIA() {
+  return db.prepare(`SELECT MIN(fecha) AS fecha FROM consumo_ia`).get()?.fecha || null;
+}

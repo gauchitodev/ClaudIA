@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { esperaReconexion, seRinde, hayRed, esRuidoSignal, callarRuidoSignal, RECONEXION, _dep } from "../lib/reconexion.js";
+import { esperaReconexion, seRinde, contarRechazo, frenaPorRechazo, hayRed, esRuidoSignal, callarRuidoSignal, RECONEXION, _dep } from "../lib/reconexion.js";
 
 test("la espera crece de a 5 s y no pasa del minuto", () => {
   assert.equal(esperaReconexion(1), 5000);
@@ -49,4 +49,15 @@ test("calla los volcados de sesión de libsignal y deja pasar lo demás", () => 
   consola.warn("aviso de verdad");
   consola.info("info de verdad");
   assert.deepEqual(salida, ["aviso de verdad", "info de verdad"]);
+});
+
+test("se frena tras cinco rechazos seguidos de WhatsApp, y un corte de red vuelve a contar de cero", () => {
+  let n = 0;
+  for (let i = 0; i < 4; i++) n = contarRechazo(n, 405);
+  assert.equal(frenaPorRechazo(n), false);
+  assert.equal(contarRechazo(n, 408), 0);
+  n = contarRechazo(n, 403);
+  assert.equal(frenaPorRechazo(n), true);
+  assert.equal(contarRechazo(0, undefined), 0);
+  assert.equal(contarRechazo(0, 503), 0);
 });

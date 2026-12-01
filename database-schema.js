@@ -1193,6 +1193,22 @@ export function ponerAlDia(db) {
     )
   `);
   db.exec(`CREATE INDEX IF NOT EXISTS idx_actividad_horaria_fecha ON actividad_horaria (fecha)`); // so .podar doesn't scan the whole table
+  // What the AI costs (lib/consumo-ia.js, .consumo): every answer Gemini or the backup provider gives comes with the
+  // tokens it took, added up here by day, provider and model. sin_cuota counts the times a model said it had none left.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS consumo_ia (
+      fecha TEXT NOT NULL,
+      proveedor TEXT NOT NULL,
+      modelo TEXT NOT NULL,
+      llamadas INTEGER DEFAULT 0,
+      entrada INTEGER DEFAULT 0,
+      salida INTEGER DEFAULT 0,
+      pensado INTEGER DEFAULT 0,
+      cacheada INTEGER DEFAULT 0,
+      sin_cuota INTEGER DEFAULT 0,
+      PRIMARY KEY (fecha, proveedor, modelo)
+    )
+  `);
   // What the bot itself sends (lib/envios.js), by chat, day, hour and kind. Private chats share a single "privado" row.
   db.exec(`
     CREATE TABLE IF NOT EXISTS envios_bot (
