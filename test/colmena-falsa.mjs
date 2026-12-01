@@ -12,7 +12,8 @@ export const appFalsa = (id, { nombre = `App ${id}`, comandos = [id], run = (com
   run,
 });
 
-export function servidorFalso() {
+// sello: what tells this hive's tokens and ids from another's, for the tests with more than one.
+export function servidorFalso(sello = "") {
   const s = {
     pedidos: [],
     codigos: new Map([[CODIGO, "Tablet de Gabriel"]]),
@@ -55,9 +56,9 @@ export function servidorFalso() {
       if (!codigo) return respuesta(403, { detail: "invalid_code" });
       const nombre = s.codigos.get(codigo);
       s.codigos.delete(codigo);
-      const nuevo = `token-${++altas}-de-cuarenta-y-tres-caracteres-o-mas`;
-      s.nodos.set(nuevo, { id: `nodo-${altas}`, nombre, estado: null });
-      return respuesta(200, { node_id: `nodo-${altas}`, token: nuevo, name: nombre, heartbeat_seconds: s.latidoSegundos });
+      const nuevo = `token-${sello}${++altas}-de-cuarenta-y-tres-caracteres-o-mas`;
+      s.nodos.set(nuevo, { id: `nodo-${sello}${altas}`, nombre, estado: null });
+      return respuesta(200, { node_id: `nodo-${sello}${altas}`, token: nuevo, name: nombre, heartbeat_seconds: s.latidoSegundos });
     }
     const nodo = s.nodos.get(token);
     if (!nodo) return respuesta(401, { detail: "unknown_node" });

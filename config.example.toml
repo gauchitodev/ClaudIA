@@ -66,3 +66,10 @@ tono = "+0Hz"
 # que un owner la conecte por privado con ".colmena conectar CÓDIGO". Qué se manda está en el README, en "Colmena".
 [colmena]
 servidor = ""
+
+# Más colmenas (opcional): una Claudia puede estar en varias, cada una con su sección y su nombre, [colmenas.<nombre>].
+# El nombre va en minúsculas (letras, números y guiones) y es el que se escribe en los comandos: ".colmena conectar
+# otra CÓDIGO". La de [colmena], arriba, se llama "principal". Cada colmena tiene lo suyo por separado: lo que el owner
+# le deja pedir a quien lleva una (".colmena debug otra") no vale para las demás. Vacío = esa no se usa.
+[colmenas.otra]
+servidor = ""

@@ -1,6 +1,6 @@
-import { conectar, salir, latir, estadoDeLaColmena, nombreDelServidor, DEBUG, fijarDebug, pedidosAnotados } from "../lib/colmena.js";
+import { conectar, salir, latir, estadoDeLaColmena, estadoDeLasColmenas, colmenasConfiguradas, nombreDelServidor, ritmoDe, DEBUG, fijarDebug, pedidosAnotados, PRINCIPAL, COLMENA } from "../lib/colmena.js";
 import { CATALOGO } from "../lib/colmena-pedidos.js";
-import { appsDeLaColmena, aprobar, revocar } from "../lib/colmena-apps.js";
+import { appsDeLaColmena, appsDeCadaColmena, aprobar, revocar } from "../lib/colmena-apps.js";
 import { limpiarPalabra } from "../lib/comandos.js";
 import { duracion, fechaYHora } from "../lib/tiempo.js";
 
@@ -14,6 +14,11 @@ import { duracion, fechaYHora } from "../lib/tiempo.js";
 // And how far the hive's operator may go in asking this install for things (lib/colmena-pedidos.js): .colmena debug
 // shows it and what was asked, .colmena debug diagnosticos lets the requests that only read, .colmena debug todo the
 // ones that act too (restart, update), and .colmena debug off none. Off until the owner says otherwise.
+//
+// An install may be in several hives (config.toml: [colmena] is "principal", and each [colmenas.<nombre>] one more).
+// With one, everything is typed as above. With several, .colmena shows them all, and what's about one of them takes
+// its name after the order: .colmena conectar <colmena> CÓDIGO, .colmena debug <colmena> todo, .colmena salir
+// <colmena>. Each hive has its own of everything: what the owner lets one's operator do says nothing of another's.
 const plugin = {};
 plugin.cmd = ["colmena"];
 plugin.onlyOwner = true;
@@ -22,28 +27,64 @@ const QUE_MANDA = "lo que muestra .estado, en qué versión del código estoy y 
 const fechaCorta = (ms) => new Date(ms).toLocaleDateString("es-UY", { day: "numeric", month: "numeric" });
 // What travels to an http address isn't encrypted: fine inside a private network, and worth saying anywhere else.
 const sinCifrar = (servidor) => (/^http:/i.test(servidor) ? "\n⚠️ Esa dirección es http: lo que le mando viaja sin cifrar." : "");
+// "x", "x y z", "x, y y z".
+const enLista = (cosas) => (cosas.length < 2 ? cosas.join("") : `${cosas.slice(0, -1).join(", ")} y ${cosas.at(-1)}`);
+
+// ---------- which hive ----------
+
+// Where config.toml has a hive's address, as it's said to whoever has to fix it.
+const seccion = (nombre) => (!nombre || nombre === PRINCIPAL ? "[colmena] servidor" : `[colmenas.${nombre}] servidor`);
+// The names of the hives config.toml names. With more than one, a hive is said by its name.
+const nombres = () => colmenasConfiguradas().colmenas.map((k) => k.nombre);
+const varias = () => nombres().length > 1;
+// " <nombre>" after an order, when there are several: how the owner types what's about that one.
+const sufijo = (nombre) => (varias() && nombre ? ` ${nombre}` : "");
+// A hive as it's said: by its address with one, by its name too with several.
+const laColmena = (nombre, servidor) => (varias() && nombre ? `la colmena «${nombre}» (*${nombreDelServidor(servidor)}*)` : `la colmena de *${nombreDelServidor(servidor)}*`);
+
+// The words after an order, with the hive's name taken off their start when that's what the first one is:
+// [nombre or null, the rest]. A name is typed as config.toml has it, whatever its case.
+function conNombre(palabras) {
+  const dicho = String(palabras[0] || "").trim().toLowerCase();
+  return dicho && nombres().includes(dicho) ? [dicho, palabras.slice(1)] : [null, palabras];
+}
+
+// ---------- how it's going ----------
 
 // How far the operator may go, in a line of .colmena.
-const LINEA_DE_DEBUG = {
-  [DEBUG.NO]: "Quien lleva la colmena no me puede pedir nada (.colmena debug).",
-  [DEBUG.LEER]: "🔎 Quien lleva la colmena me puede pedir diagnósticos (.colmena debug).",
-  [DEBUG.TODO]: "🔧 Quien lleva la colmena me puede pedir diagnósticos, reiniciarme y actualizarme (.colmena debug).",
-};
+const lineaDeDebug = (nivel, nombre) =>
+  ({
+    [DEBUG.NO]: `Quien lleva la colmena no me puede pedir nada (.colmena debug${sufijo(nombre)}).`,
+    [DEBUG.LEER]: `🔎 Quien lleva la colmena me puede pedir diagnósticos (.colmena debug${sufijo(nombre)}).`,
+    [DEBUG.TODO]: `🔧 Quien lleva la colmena me puede pedir diagnósticos, reiniciarme y actualizarme (.colmena debug${sufijo(nombre)}).`,
+  })[nivel];
 
-// The last heartbeat, in a line.
-function lineaDelUltimo({ ultimo, ritmoMs, ahora }) {
+// The last heartbeat to a hive, in a line.
+function lineaDelUltimo({ ultimo, ritmoMs, nombre }, ahora) {
   if (!ultimo) return "Todavía no le mandé ningún aviso desde que arranqué: el primero sale al minuto.";
   const hace = `hace ${duracion(ahora - ultimo.en)}`;
   if (ultimo.ok) return `Último aviso: ${hace}, llegó bien. Mando uno cada ${duracion(ritmoMs)}.`;
-  if (ultimo.desconocida) return `⚠️ Último aviso: ${hace}, y el servidor ya no me reconoce: me dieron de baja ahí, o lo armaron de nuevo. Sigo probando cada ${duracion(ultimo.esperaMs)}. Con otro código me volvés a conectar (.colmena conectar CÓDIGO), y con .colmena salir dejo de probar.`;
+  if (ultimo.desconocida) return `⚠️ Último aviso: ${hace}, y el servidor ya no me reconoce: me dieron de baja ahí, o lo armaron de nuevo. Sigo probando cada ${duracion(ultimo.esperaMs)}. Con otro código me volvés a conectar (.colmena conectar${sufijo(nombre)} CÓDIGO), y con .colmena salir${sufijo(nombre)} dejo de probar.`;
   return `⚠️ Último aviso: ${hace}, no llegó (${ultimo.motivo}). Vuelvo a probar cada ${duracion(ultimo.esperaMs)}.`;
 }
 
-function textoEstado() {
+// The sections of config.toml that name a hive and aren't used, each with why.
+function lineasDeIgnoradas(ignoradas) {
+  const porQue = {
+    nombre: "el nombre tiene que ser de letras minúsculas, números y guiones, y no una palabra que ya uso en .colmena (off, todo, apps…)",
+    repetida: "ese nombre o esa dirección ya es de otra",
+    muchas: `son más de ${COLMENA.MAX}`,
+  };
+  return ignoradas.map((i) => `\n⚠️ En config.toml, [colmenas.${i.nombre}] no la uso: ${porQue[i.motivo]}.`).join("");
+}
+
+// With one hive in config.toml, or none: as .colmena always said it.
+function textoDeUna() {
   const e = estadoDeLaColmena();
+  const [k] = estadoDeLasColmenas().colmenas;
   const colmena = e.servidor ? `la colmena de *${nombreDelServidor(e.servidor)}*` : "";
   if (e.vigente) {
-    return `🐝 Conectada a ${colmena} como «${e.alta.nombre}», desde el ${fechaCorta(e.alta.desde)}.\n${lineaDelUltimo(e)}\nLe mando ${QUE_MANDA}.\n${LINEA_DE_DEBUG[e.debug]}\nSus apps: .colmena apps\nPara salir: .colmena salir${sinCifrar(e.servidor)}`;
+    return `🐝 Conectada a ${colmena} como «${e.alta.nombre}», desde el ${fechaCorta(e.alta.desde)}.\n${lineaDelUltimo(e, e.ahora)}\nLe mando ${QUE_MANDA}.\n${lineaDeDebug(e.debug)}\nSus apps: .colmena apps\nPara salir: .colmena salir${sinCifrar(e.servidor)}`;
   }
   // Connected to one, and config.toml names another now, or none: nothing goes to either.
   if (e.alta) {
@@ -52,53 +93,84 @@ function textoEstado() {
     return `🐝 Estaba conectada a ${vieja}, pero ${ahora}: no le mando nada a ninguna. Con .colmena salir me doy de baja de la vieja${e.servidor ? ", y con .colmena conectar CÓDIGO me conecto a la nueva" : ""}.`;
   }
   if (e.servidor) return `🐝 No estoy conectada a ${colmena}. Pedile un código a quien la lleva y mandámelo por privado: .colmena conectar CÓDIGO`;
-  if (e.configurado) return "🐝 La dirección de la colmena que está en config.toml ([colmena] servidor) no es una dirección web: tiene que empezar con https://";
+  if (e.configurado) return `🐝 La dirección de la colmena que está en config.toml (${seccion(k?.nombre)}) no es una dirección web: tiene que empezar con https://`;
   return "🐝 No hay ninguna colmena configurada. Su dirección va en config.toml, en [colmena] servidor. Después reiniciame y mandame por privado .colmena conectar CÓDIGO, con el código que te pase quien la lleva.";
 }
 
+// One hive among several, in a few lines.
+function bloqueDeColmena(k, ahora) {
+  const titulo = `*${k.nombre}*${k.servidor ? ` · ${nombreDelServidor(k.servidor)}` : ""}`;
+  if (!k.servidor) return `${titulo}\n⚠️ Su dirección en config.toml (${seccion(k.nombre)}) no es una dirección web: tiene que empezar con https://`;
+  if (!k.alta) return `${titulo}\nSin conectar. Pedile un código a quien la lleva y mandámelo por privado: .colmena conectar ${k.nombre} CÓDIGO`;
+  return `${titulo}\nConectada como «${k.alta.nombre}», desde el ${fechaCorta(k.alta.desde)}.\n${lineaDelUltimo(k, ahora)}\n${lineaDeDebug(k.debug, k.nombre)}${sinCifrar(k.servidor)}`;
+}
+
+function textoEstado() {
+  const e = estadoDeLasColmenas();
+  const conectadas = e.colmenas.filter((k) => k.alta);
+  // One hive, as it always was: also one it was in and config.toml no longer names, with nothing else connected.
+  if (e.colmenas.length <= 1 && e.huerfanas.length <= (conectadas.length ? 0 : 1)) return `${textoDeUna()}${lineasDeIgnoradas(e.ignoradas)}`;
+  const bloques = e.colmenas.map((k) => bloqueDeColmena(k, e.ahora));
+  for (const vieja of e.huerfanas) bloques.push(`*${nombreDelServidor(vieja.servidor)}*\n⚠️ Estaba conectada como «${vieja.nombre}», pero config.toml ya no nombra esa dirección: no le mando nada. Con .colmena salir ${nombreDelServidor(vieja.servidor).toLowerCase()} me doy de baja de ahí.`);
+  const pie = conectadas.length ? `\n\nA cada una le mando ${QUE_MANDA}. A ninguna le cuento nada de las otras.\nSus apps: .colmena apps · Para salir de una: .colmena salir <colmena>` : "";
+  return `🐝 Las colmenas de esta Claudia:\n\n${bloques.join("\n\n")}${pie}${lineasDeIgnoradas(e.ignoradas)}`;
+}
+
+// What's said when an order needs a hive's name and didn't get one that serves: which there are, and how it's typed.
+const cual = (colmenas, comoVa) => `🐝 ¿Cuál? ${colmenas.length === 1 ? `Es ${colmenas[0]}` : `Son ${enLista(colmenas)}`}. Va así: ${comoVa}`;
+
 async function conectarAca(m, client, palabras) {
   if (m.isGroup) return client.sendText(m.chat, "🐝 Eso va por privado. Y pedí otro código: ese ya quedó a la vista del grupo.", m);
+  const [nombre, resto] = conNombre(palabras);
   // As it was typed, spaces and all: the server reads it without them.
-  const codigo = palabras.join(" ").trim();
-  if (!codigo) return client.sendText(m.chat, "🐝 Falta el código: .colmena conectar CÓDIGO (te lo pasa quien lleva la colmena).", m);
-  const r = await conectar(codigo);
+  const codigo = resto.join(" ").trim();
+  if (!codigo) return client.sendText(m.chat, `🐝 Falta el código: .colmena conectar${varias() ? " <colmena>" : ""} CÓDIGO (te lo pasa quien lleva la colmena).`, m);
+  const r = await conectar(codigo, nombre);
   if (r.ok) {
-    const primero = await latir(client);
+    const primero = await latir(client, r.servidor);
     const llego = primero?.ok ? "El primero ya llegó." : `El primero no llegó (${primero?.motivo || "no salió"}): vuelvo a probar en unos minutos.`;
     const antes = r.antes !== null ? ` Di de baja la conexión que tenía${r.antes ? `, como «${r.antes}»` : ""}.` : "";
-    const cada = duracion(estadoDeLaColmena().ritmoMs);
-    return client.sendText(m.chat, `🐝 Listo: quedé conectada a la colmena de *${nombreDelServidor(r.servidor)}* como «${r.nombre}».${antes}\nCada ${cada} le mando ${QUE_MANDA}. ${llego}\n.colmena muestra cómo va, y .colmena salir me saca.${sinCifrar(r.servidor)}`, m);
+    const cada = duracion(ritmoDe(r.servidor));
+    // With several, said outright: what another hive's operator may ask says nothing of this one's.
+    const sinPedir = varias() ? `\nQuien la lleva todavía no me puede pedir nada: eso se prende con .colmena debug ${r.colmena}` : "";
+    return client.sendText(m.chat, `🐝 Listo: quedé conectada a ${laColmena(r.colmena, r.servidor)} como «${r.nombre}».${antes}\nCada ${cada} le mando ${QUE_MANDA}. ${llego}\n.colmena muestra cómo va, y .colmena salir${sufijo(r.colmena)} me saca.${sinPedir}${sinCifrar(r.servidor)}`, m);
   }
+  if (r.motivo === "cual") return client.sendText(m.chat, `${cual(r.colmenas, ".colmena conectar <colmena> CÓDIGO")}\nEl código no se gastó.`, m);
   if (r.motivo === "sin_servidor") return client.sendText(m.chat, textoEstado(), m);
-  const colmena = `la colmena de *${nombreDelServidor(r.servidor)}*`;
-  if (r.motivo === "codigo") return client.sendText(m.chat, "🐝 Ese código no sirve: está mal escrito, ya se usó o venció. Pedí otro.", m);
-  if (r.motivo === "redirige") return client.sendText(m.chat, "🐝 La dirección que está en config.toml ([colmena] servidor) redirige a otra, y yo no la sigo: mis credenciales van solo a la dirección que está escrita. Poné la definitiva (si empieza con http://, probá con https://) y reiniciame. El código no se gastó.", m);
+  const colmena = laColmena(r.colmena, r.servidor);
+  if (r.motivo === "codigo") return client.sendText(m.chat, `🐝 Ese código no sirve${varias() ? ` en la colmena «${r.colmena}»` : ""}: está mal escrito, ya se usó o venció. Pedí otro.`, m);
+  if (r.motivo === "redirige") return client.sendText(m.chat, `🐝 La dirección que está en config.toml (${seccion(r.colmena)}) redirige a otra, y yo no la sigo: mis credenciales van solo a la dirección que está escrita. Poné la definitiva (si empieza con http://, probá con https://) y reiniciame. El código no se gastó.`, m);
   if (r.motivo === "red") return client.sendText(m.chat, `🐝 No pude hablar con ${colmena}: ${r.detalle}. Probá de nuevo en un rato; si el código deja de servir, pedí otro.`, m);
   if (r.motivo === "archivo") return client.sendText(m.chat, `🐝 Me aceptó ${colmena}, pero no pude guardar mis credenciales (${r.detalle}), así que me di de baja ahí. El código ya se gastó: cuando eso esté resuelto, pedí otro.`, m);
-  return client.sendText(m.chat, `🐝 En esa dirección no me contestó una colmena (${r.detalle}). Fijate que la de config.toml ([colmena] servidor) esté bien: ahora dice ${nombreDelServidor(r.servidor)}.`, m);
+  return client.sendText(m.chat, `🐝 En esa dirección no me contestó una colmena (${r.detalle}). Fijate que la de config.toml (${seccion(r.colmena)}) esté bien: ahora dice ${nombreDelServidor(r.servidor)}.`, m);
 }
 
-async function salirDeAca(m, client) {
-  const r = await salir();
+async function salirDeAca(m, client, palabra) {
+  const r = await salir(palabra);
+  if (r.motivo === "cual") return client.sendText(m.chat, cual(r.colmenas, ".colmena salir <colmena>"), m);
   if (!r.ok) return client.sendText(m.chat, "🐝 No estoy en ninguna colmena.", m);
   const aviso = r.avisado ? "" : ` No le pude avisar al servidor (${r.motivo}): ahí voy a figurar sin señal hasta que me den de baja.`;
-  return client.sendText(m.chat, `🐝 Listo: salí de la colmena de *${nombreDelServidor(r.servidor)}* y borré mis credenciales. No le mando nada más.${aviso}`, m);
+  return client.sendText(m.chat, `🐝 Listo: salí de ${laColmena(r.colmena, r.servidor)} y borré mis credenciales${varias() ? " de ahí" : ""}. No le mando nada más.${aviso}`, m);
 }
 
-// ---------- what the hive's operator may ask ----------
+// ---------- what a hive's operator may ask ----------
 
 const NIVEL_DE = { off: DEBUG.NO, no: DEBUG.NO, apagar: DEBUG.NO, diagnosticos: DEBUG.LEER, diagnostico: DEBUG.LEER, leer: DEBUG.LEER, on: DEBUG.LEER, todo: DEBUG.TODO, acciones: DEBUG.TODO };
 const DIAGNOSTICOS = "las últimas líneas de mi registro (lo que escribo en la consola, con las claves y los números tapados; puede traer nombres), en qué commit está mi código, mis versiones, y disco y memoria";
 const ACCIONES = "reiniciarme y actualizar mi código (git pull, solo si no hay que instalar paquetes)";
-const COMO_SE_CAMBIA = ".colmena debug diagnosticos · .colmena debug todo · .colmena debug off";
+const comoSeCambia = (nombre) => ["diagnosticos", "todo", "off"].map((nivel) => `.colmena debug${sufijo(nombre)} ${nivel}`).join(" · ");
+// The level, in a word, for the list of several hives.
+const NIVEL_CORTO = { [DEBUG.NO]: "nada", [DEBUG.LEER]: "🔎 diagnósticos", [DEBUG.TODO]: "🔧 diagnósticos, reiniciarme y actualizarme" };
 
-function textoDebug(nivel) {
+// What one hive's operator may ask, and what they asked. k: the hive, as estadoDeLasColmenas gives it.
+function textoDebug(nivel, k) {
+  const quien = varias() ? `Quien lleva la colmena «${k.nombre}»` : "Quien lleva la colmena";
   const que = {
-    [DEBUG.NO]: `🐝 Quien lleva la colmena no me puede pedir nada: solo recibe mis avisos.\nSi lo prendés, me puede pedir diagnósticos (${DIAGNOSTICOS}) y, con «todo», también ${ACCIONES}. Son pedidos de una lista fija: no me puede mandar comandos propios.`,
-    [DEBUG.LEER]: `🔎 Quien lleva la colmena me puede pedir diagnósticos: ${DIAGNOSTICOS}. No me puede reiniciar ni actualizar.`,
-    [DEBUG.TODO]: `🔧 Quien lleva la colmena me puede pedir diagnósticos (${DIAGNOSTICOS}) y también ${ACCIONES}.`,
+    [DEBUG.NO]: `🐝 ${quien} no me puede pedir nada: solo recibe mis avisos.\nSi lo prendés, me puede pedir diagnósticos (${DIAGNOSTICOS}) y, con «todo», también ${ACCIONES}. Son pedidos de una lista fija: no me puede mandar comandos propios.`,
+    [DEBUG.LEER]: `🔎 ${quien} me puede pedir diagnósticos: ${DIAGNOSTICOS}. No me puede reiniciar ni actualizar.`,
+    [DEBUG.TODO]: `🔧 ${quien} me puede pedir diagnósticos (${DIAGNOSTICOS}) y también ${ACCIONES}.`,
   }[nivel];
-  const pedidos = pedidosAnotados();
+  const pedidos = pedidosAnotados(k.servidor);
   const lista = pedidos.length
     ? `\n\nLo último que pidió:\n${pedidos
         .slice(-10)
@@ -108,35 +180,44 @@ function textoDebug(nivel) {
     : nivel === DEBUG.NO
       ? ""
       : "\n\nTodavía no pidió nada.";
-  return `${que}${lista}\n\n${COMO_SE_CAMBIA}`;
+  return `${que}${lista}\n\n${comoSeCambia(k.nombre)}`;
 }
 
-async function debugDeAca(m, client, palabra) {
-  const e = estadoDeLaColmena();
-  if (!e.vigente) return client.sendText(m.chat, textoEstado(), m);
-  const orden = limpiarPalabra(palabra);
-  if (!orden) return client.sendText(m.chat, textoDebug(e.debug), m);
-  if (!Object.hasOwn(NIVEL_DE, orden)) return client.sendText(m.chat, `🐝 No entendí «${orden}». Va así: ${COMO_SE_CAMBIA}`, m);
+async function debugDeAca(m, client, palabras) {
+  const conectadas = estadoDeLasColmenas().colmenas.filter((k) => k.alta);
+  if (!conectadas.length) return client.sendText(m.chat, textoEstado(), m);
+  const [nombre, resto] = conNombre(palabras);
+  const k = nombre ? conectadas.find((una) => una.nombre === nombre) : conectadas.length === 1 ? conectadas[0] : null;
+  if (nombre && !k) return client.sendText(m.chat, `🐝 No estoy conectada a la colmena «${nombre}».`, m);
+  const orden = limpiarPalabra(resto[0]);
+  const comoVa = ".colmena debug <colmena> diagnosticos|todo|off";
+  if (!k) {
+    // Several, and none said: how each stands. A level is never set for all at once: each is someone else's.
+    if (orden) return client.sendText(m.chat, cual(conectadas.map((una) => una.nombre), comoVa), m);
+    return client.sendText(m.chat, `🐝 Lo que le dejo pedirme a quien lleva cada colmena:\n${conectadas.map((una) => `• *${una.nombre}*: ${NIVEL_CORTO[una.debug]}`).join("\n")}\n\nPara ver una o cambiarla: ${comoVa}`, m);
+  }
+  if (!orden) return client.sendText(m.chat, textoDebug(k.debug, k), m);
+  if (!Object.hasOwn(NIVEL_DE, orden)) return client.sendText(m.chat, `🐝 No entendí «${orden}». Va así: ${comoSeCambia(k.nombre)}`, m);
   const nivel = NIVEL_DE[orden];
-  if (!fijarDebug(nivel)) return client.sendText(m.chat, textoEstado(), m);
-  // Said to the hive at once, so its keeper doesn't wait five minutes to ask, nor asks what was just turned off.
-  await latir(client);
-  return client.sendText(m.chat, textoDebug(nivel), m);
+  if (!fijarDebug(nivel, k.servidor)) return client.sendText(m.chat, textoEstado(), m);
+  // Said to that hive at once, so its keeper doesn't wait five minutes to ask, nor asks what was just turned off.
+  await latir(client, k.servidor);
+  return client.sendText(m.chat, textoDebug(nivel, k), m);
 }
 
-// ---------- the hive's apps ----------
+// ---------- the hives' apps ----------
 
 const comandosDe = (app) => app.comandos.map((c) => `.${c.nombre}`).join(", ");
 const enCuantos = (n) => `${n} ${n === 1 ? "grupo" : "grupos"}`;
-// "x", "x y z", "x, y y z".
-const enLista = (cosas) => (cosas.length < 2 ? cosas.join("") : `${cosas.slice(0, -1).join(", ")} y ${cosas.at(-1)}`);
 
-// Why the hive couldn't be asked about its apps.
+// Why a hive couldn't be asked about its apps.
 function sinApps(r) {
-  if (r.motivo === "sin_colmena") return textoEstado();
-  if (r.motivo === "red") return `🐝 No pude hablar con la colmena: ${r.detalle}. Probá de nuevo en un rato.`;
-  if (r.motivo === "desconocida") return "🐝 La colmena ya no reconoce a esta Claudia. Con otro código la volvés a conectar: .colmena conectar CÓDIGO";
-  return `🐝 La colmena contestó algo que no entiendo (${r.detalle}).`;
+  if (r.motivo === "cual") return cual(r.colmenas, ".colmena apps <colmena> · .colmena aprobar <colmena> <app>");
+  if (r.motivo === "sin_colmena") return r.colmena ? `🐝 No estoy conectada a la colmena «${r.colmena}».` : textoEstado();
+  const colmena = varias() && r.colmena ? `la colmena «${r.colmena}»` : "la colmena";
+  if (r.motivo === "red") return `🐝 No pude hablar con ${colmena}: ${r.detalle}. Probá de nuevo en un rato.`;
+  if (r.motivo === "desconocida") return `🐝 ${colmena[0].toUpperCase()}${colmena.slice(1)} ya no reconoce a esta Claudia. Con otro código la volvés a conectar: .colmena conectar${sufijo(r.colmena)} CÓDIGO`;
+  return `🐝 ${colmena[0].toUpperCase()}${colmena.slice(1)} contestó algo que no entiendo (${r.detalle}).`;
 }
 
 // An app, as .colmena apps shows it: what it is, its commands, and how it stands here.
@@ -152,24 +233,41 @@ function bloqueDeApp(app) {
   return lineas.join("\n");
 }
 
-async function appsDeAca(m, client) {
-  const r = await appsDeLaColmena();
-  if (!r.ok) return client.sendText(m.chat, sinApps(r), m);
-  const colmena = `la colmena de *${nombreDelServidor(r.servidor)}*`;
-  if (!r.apps.length) return client.sendText(m.chat, `🐝 Todavía no hay apps en ${colmena}.`, m);
-  return client.sendText(m.chat, `🐝 Apps de ${colmena}:\n\n${r.apps.map(bloqueDeApp).join("\n\n")}\n\nUna aprobada anda por privado, y en cada grupo cuando un admin la prende ahí con .apps <app> on`, m);
+const COMO_ANDA = "Una aprobada anda por privado, y en cada grupo cuando un admin la prende ahí con .apps <app> on";
+
+// One hive's apps, or why they couldn't be asked for.
+function appsDeUna(r) {
+  if (!r.ok) return sinApps(r);
+  const colmena = laColmena(r.colmena, r.servidor);
+  if (!r.apps.length) return `🐝 Todavía no hay apps en ${colmena}.`;
+  return `🐝 Apps de ${colmena}:\n\n${r.apps.map(bloqueDeApp).join("\n\n")}`;
 }
 
-async function aprobarAca(m, client, palabra) {
-  const id = limpiarPalabra(palabra);
-  if (!id) return client.sendText(m.chat, "🐝 ¿Cuál? Las que hay se ven con .colmena apps, y una se aprueba con .colmena aprobar <app>", m);
-  const r = await aprobar(id);
-  if (r.ok) return client.sendText(m.chat, `🐝 Aprobada *${r.app.nombre}*: ${comandosDe(r.app)}. Por privado ya anda; en un grupo, cuando un admin la prenda ahí con .apps ${r.app.id} on`, m);
-  if (r.motivo === "no_existe") return client.sendText(m.chat, `🐝 En la colmena no hay ninguna app «${id}».${r.apps.length ? ` Las que hay: ${r.apps.join(", ")}.` : " Todavía no tiene ninguna."}`, m);
+async function appsDeAca(m, client, palabras) {
+  const [nombre] = conNombre(palabras);
+  const listas = nombre ? [await appsDeLaColmena(nombre)] : await appsDeCadaColmena();
+  // Connected to none: appsDeLaColmena says why.
+  if (!listas.length) listas.push(await appsDeLaColmena());
+  const pie = listas.some((r) => r.ok && r.apps.length) ? `\n\n${COMO_ANDA}` : "";
+  return client.sendText(m.chat, `${listas.map(appsDeUna).join("\n\n")}${pie}`, m);
+}
+
+async function aprobarAca(m, client, palabras) {
+  const [nombre, resto] = conNombre(palabras);
+  const id = limpiarPalabra(resto[0]);
+  if (!id) return client.sendText(m.chat, `🐝 ¿Cuál? Las que hay se ven con .colmena apps, y una se aprueba con .colmena aprobar${varias() ? " [colmena]" : ""} <app>`, m);
+  const r = await aprobar(id, nombre);
+  if (r.ok) return client.sendText(m.chat, `🐝 Aprobada *${r.app.nombre}*${varias() ? `, de la colmena «${r.colmena}»` : ""}: ${comandosDe(r.app)}. Por privado ya anda; en un grupo, cuando un admin la prenda ahí con .apps ${r.app.id} on`, m);
+  if (r.motivo === "no_existe") return client.sendText(m.chat, `🐝 En ${varias() ? (r.colmena ? `la colmena «${r.colmena}»` : "las colmenas") : "la colmena"} no hay ninguna app «${id}».${r.apps.length ? ` Las que hay: ${r.apps.join(", ")}.` : varias() && !r.colmena ? " Todavía no tienen ninguna." : " Todavía no tiene ninguna."}`, m);
+  // Offered by more than one hive: the owner says whose.
+  if (r.motivo === "en_varias") return client.sendText(m.chat, `🐝 «${id}» está en más de una colmena: ${enLista(r.colmenas)}. Decime de cuál: .colmena aprobar <colmena> ${id}`, m);
   if (r.motivo === "choca") {
-    // A name of the bot's own first: that one the hive's keeper has to change. Then one of another app approved here.
+    // A name of the bot's own first: that one the hive's keeper has to change. Then another hive's app of the same
+    // id, and then a command of another app approved here.
     if (r.propios.length) return client.sendText(m.chat, `🐝 No la puedo aprobar: ${enLista(r.propios.map((n) => `.${n}`))} ya ${r.propios.length === 1 ? "es un comando mío" : "son comandos míos"}. Quien lleva la colmena le tiene que cambiar el nombre.`, m);
-    const [{ comando, app }] = r.ajenos;
+    if (r.misma) return client.sendText(m.chat, `🐝 No la puedo aprobar: ya tenés aprobada *${r.misma.app}* (${r.id}) de la colmena «${r.misma.colmena}», y las dos se escribirían igual. Si querés esta, primero sacá la otra: .colmena revocar ${r.id}`, m);
+    const [{ comando, app, id: suId, colmena }] = r.ajenos;
+    if (colmena) return client.sendText(m.chat, `🐝 No la puedo aprobar: .${comando} ya es de *${app}*, de la colmena «${colmena}», que tenés aprobada. Si querés esta, primero sacá la otra: .colmena revocar ${suId}`, m);
     return client.sendText(m.chat, `🐝 No la puedo aprobar: .${comando} ya es de *${app}*, que tenés aprobada. Con .colmena revocar sacás una de las dos.`, m);
   }
   return client.sendText(m.chat, sinApps(r), m);
@@ -187,11 +285,11 @@ plugin.run = async (m, { client, args = [] }) => {
   try {
     const orden = limpiarPalabra(args[0]);
     if (orden === "conectar") return await conectarAca(m, client, args.slice(1));
-    if (orden === "salir") return await salirDeAca(m, client);
-    if (orden === "apps") return await appsDeAca(m, client);
-    if (orden === "aprobar") return await aprobarAca(m, client, args[1]);
+    if (orden === "salir") return await salirDeAca(m, client, args[1]);
+    if (orden === "apps") return await appsDeAca(m, client, args.slice(1));
+    if (orden === "aprobar") return await aprobarAca(m, client, args.slice(1));
     if (orden === "revocar") return await revocarAca(m, client, args[1]);
-    if (orden === "debug") return await debugDeAca(m, client, args[1]);
+    if (orden === "debug") return await debugDeAca(m, client, args.slice(1));
     return await client.sendText(m.chat, textoEstado(), m);
   } catch (e) {
     console.error("[colmena] ERROR:", e);

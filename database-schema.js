@@ -1275,6 +1275,8 @@ export function ponerAlDia(db) {
   // that hive's app, and says nothing of another hive's with the same name) and its commands as they were when it was
   // approved, as JSON: a command the app got later doesn't run until the owner approves again.
   // colmena_apps_grupos: the groups where an admin switched one on. Off wherever nobody did.
+  // An install in several hives keeps the apps of all of them here. An app's id is one hive's alone among the approved
+  // ones (lib/colmena-apps.js turns down another hive's with the same id), which is why the id is the key by itself.
   db.exec(`
     CREATE TABLE IF NOT EXISTS colmena_apps (
       app TEXT PRIMARY KEY,

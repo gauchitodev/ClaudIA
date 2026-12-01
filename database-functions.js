@@ -1513,6 +1513,11 @@ export function appsColmena(servidor) {
   return db.prepare(`SELECT * FROM colmena_apps WHERE servidor = ? ORDER BY app`).all(servidor).map(appColmena);
 }
 
+// The apps approved for any other server than that one: what one hive isn't told of (lib/colmena.js).
+export function appsColmenaAjenas(servidor) {
+  return db.prepare(`SELECT * FROM colmena_apps WHERE servidor != ? ORDER BY app`).all(servidor).map(appColmena);
+}
+
 // Approves an app, or approves it again as it is now. One of the same id approved for another server gives way: its
 // groups go with it, since that approval was of another hive's app.
 export function guardarAppColmena({ app, servidor, nombre, descripcion, comandos }, ahora = Date.now()) {

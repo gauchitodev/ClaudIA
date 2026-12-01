@@ -56,6 +56,7 @@ before(async () => {
 beforeEach(async () => {
   C._olvidar();
   R._olvidar();
+  Q._olvidar();
   fs.rmSync(C.COLMENA.ARCHIVO, { recursive: true, force: true });
   configuracion.colmena = { servidor: SERVIDOR };
   configuracion.botVersion = "v3.17.0";

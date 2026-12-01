@@ -33,6 +33,7 @@ const SIN_NADA = {
   vozConfig: {},
   pueblo: {},
   colmena: { servidor: "" },
+  colmenas: {},
   owners: [""],
   canalConfig: { enlace: "", nombre: "" },
   tarjetaGrupo: { titulo: "ClaudIA :)", cuerpo: "Unite al grupo", enlace: "" },
@@ -95,6 +96,18 @@ test("[colmena] servidor se lee como está, y sin la sección la colmena queda s
   process.chdir(carpeta({ "config.toml": "[colmena]\n", "package.json": '{"version":"1.2.3"}' }));
   cargarConfiguracion();
   assert.deepEqual(configuracion.colmena, { servidor: "" });
+});
+
+// More hives, each in a section with its name: a TOML table of tables, read as it is. What isn't a section, or has no
+// address, is left with none: lib/colmena.js is the one that says which of them it uses.
+test("[colmenas.<nombre>] servidor se lee de cada sección, y sin ninguna no hay más colmenas", () => {
+  process.chdir(carpeta({ "config.toml": '[colmena]\nservidor = "https://a.example.org"\n\n[colmenas.facultad]\nservidor = "https://b.example.org"\notra = 1\n\n[colmenas.Otra-Mas]\n\n[colmenas]\nsuelta = "x"\n', "package.json": '{"version":"1.2.3"}' }));
+  cargarConfiguracion();
+  assert.deepEqual(configuracion.colmena, { servidor: "https://a.example.org" });
+  assert.deepEqual(configuracion.colmenas, { facultad: { servidor: "https://b.example.org" }, "Otra-Mas": { servidor: "" } });
+  process.chdir(carpeta({ "config.toml": 'colmenas = "no es una tabla"\n', "package.json": '{"version":"1.2.3"}' }));
+  cargarConfiguracion();
+  assert.deepEqual(configuracion.colmenas, {});
 });
 
 // As the bot starts: main.js imports arranque.js first. In a process of its own, from a folder with a config.toml.

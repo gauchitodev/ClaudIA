@@ -224,6 +224,19 @@ Una colmena puede ofrecer apps: comandos que corren en su servidor en vez de en 
 
 Cuando alguien usa un comando de una app, al servidor le llega el comando y lo que escribió después, sin las menciones, y nada más: ni quién fue ni en qué chat. La respuesta sale como texto, sin mencionar a nadie. Un comando propio de Claudia siempre gana: una app que use un nombre que ya existe no se puede aprobar.
 
+Una Claudia puede estar en más de una colmena, cada una llevada por otra persona. La de `[colmena]` se llama `principal`, y cada una de más va en su sección, con el nombre que después se escribe en los comandos (minúsculas, números y guiones; hasta cinco colmenas en total):
+
+```toml
+[colmenas.facultad]
+servidor = "https://otra.example.net"
+```
+
+Con una sola, todo se escribe como arriba. Con varias, `.colmena` las muestra todas, y lo que es de una lleva su nombre después de la orden: `.colmena conectar facultad CÓDIGO`, `.colmena debug facultad todo`, `.colmena salir facultad`. Cada colmena tiene lo suyo por separado:
+
+- Su token va solo a ella, y a cada una se le avisa a su ritmo. A ninguna se le cuenta nada de las otras: ni que existen, ni sus apps (tampoco entre los comandos más usados).
+- Lo que el owner le deja pedir a quien lleva una no vale para las demás: una colmena nueva arranca con `debug` apagado, y nunca se prende para todas a la vez. Las acciones corren de a una, las pida quien las pida, y si dos piden reiniciar al mismo tiempo se reinicia una sola vez.
+- `.colmena apps` muestra las de todas, y `.colmena aprobar <app>` aprueba la de la colmena que la ofrece; si la ofrecen dos, hay que decir de cuál: `.colmena aprobar facultad <app>`. Como los comandos de todas se escriben igual, entre las aprobadas no puede haber dos apps con el mismo nombre ni con un mismo comando: queda la que se aprobó primero, y para cambiarla hay que sacarla con `.colmena revocar`. Cada comando va a la colmena de su app, y a ninguna otra.
+
 Quien lleva la colmena también le puede pedir cosas a una Claudia, para ver qué le pasa sin pedirle capturas a su owner. Viene apagado, y el owner decide hasta dónde:
 
 - `.colmena debug diagnosticos` deja pedirle diagnósticos, que solo leen: las últimas líneas de su registro (lo que escribe en la consola, que se guarda en memoria y limpio: sin lo que parezca una clave o un token, sin los bytes de un buffer, y de un número largo, como un teléfono, solo los últimos tres dígitos; puede traer nombres), en qué commit está el código y qué archivos tiene cambiados, sus versiones, y disco y memoria.
