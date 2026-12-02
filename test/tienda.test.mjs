@@ -11,8 +11,11 @@ const BETO = "300000000000072@lid";
 const CARLA = "300000000000073@lid";
 const DANI = "300000000000074@lid";
 const DIA = 24 * 60 * 60 * 1000;
-// A fixed moment, at 15:00, so nothing depends on the hour the tests run at.
-const QUINCE = new Date(2026, 10, 25, 15, 0, 0).getTime();
+// Today at 15:00, so nothing depends on the hour the tests run at. Today and not a fixed day: what's bought then and
+// read without a time (the badge in .inventario, changing the entrance's phrase) goes by the clock, and a fixed day
+// (it was the 25th of November) had the 7 days of both over a week later.
+const hoy = new Date();
+const QUINCE = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate(), 15, 0, 0).getTime();
 
 before(async () => {
   ({ F } = await prepararBase("tienda"));
@@ -354,7 +357,7 @@ test("robo de auto: con la seguridad baja te lo roban (el seguro paga un poco); 
   comprar(chat, BETO, "guardaespaldas");
   fijar(chat, { seguridad: 0 });
   const quince = new Date(QUINCE);
-  const dia = "2026-11-25";
+  const dia = `${quince.getFullYear()}-${String(quince.getMonth() + 1).padStart(2, "0")}-${String(quince.getDate()).padStart(2, "0")}`;
   db.prepare(`INSERT INTO actividad_horaria (chat, fecha, hora, mensajes) VALUES (?, ?, 15, 10)`).run(chat, dia);
   // Scheduled once a day, at the town's robbery rate.
   T._dep.azar = () => 0;
