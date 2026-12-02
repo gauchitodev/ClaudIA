@@ -31,8 +31,8 @@ test("migra una base con el esquema viejo (sin apodo, sin interruptores, lista n
   globalThis.db = F.loadDatabase();
   const cols = (t) => db.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name);
   assert.ok(cols("users").includes("memoria") && cols("users").includes("apodo") && cols("users").includes("genero"));
-  assert.ok(["preguntaDia", "triviaRelampago", "recapSemanal", "horarioJuegos", "charla", "saludos", "monedas", "ascensos", "reglas", "plantilla", "horarioGrupo", "grupoCerradoPorHorario", "iniciativa", "horarioGrupoFalla", "antiLiveLocation", "antiViewOnce", "antiFlood", "redes", "voz", "juegosApagados", "catalogoAuto", "catalogoMostrado", "catalogoMensaje", "mercadosAuto", "mercadosEnHorario"].every((c) => cols("chats").includes(c)));
-  assert.equal(db.prepare(`SELECT mercadosAuto FROM chats WHERE remoteJid = ?`).get(G).mercadosAuto, 1, "los mercados automáticos, prendidos al migrar");
+  assert.ok(["preguntaDia", "triviaRelampago", "recapSemanal", "horarioJuegos", "charla", "saludos", "monedas", "ascensos", "reglas", "plantilla", "horarioGrupo", "grupoCerradoPorHorario", "iniciativa", "horarioGrupoFalla", "antiLiveLocation", "antiViewOnce", "antiFlood", "redes", "voz", "juegosApagados", "catalogoAuto", "catalogoMostrado", "catalogoMensaje", "mercadosSolos", "mercadosEnHorario"].every((c) => cols("chats").includes(c)));
+  assert.equal(db.prepare(`SELECT mercadosSolos FROM chats WHERE remoteJid = ?`).get(G).mercadosSolos, 0, "los mercados solos, apagados al migrar");
   assert.equal(db.prepare(`SELECT mercadosEnHorario FROM chats WHERE remoteJid = ?`).get(G).mercadosEnHorario, 0, "los mercados, a cualquier hora al migrar");
   assert.deepEqual(db.prepare(`SELECT catalogoAuto, catalogoMostrado, catalogoMensaje FROM chats WHERE remoteJid = ?`).get(G), { catalogoAuto: 1, catalogoMostrado: 0, catalogoMensaje: "" }, "el catálogo automático, prendido y sin mostrar al migrar");
   assert.equal(db.prepare(`SELECT antiLiveLocation FROM chats WHERE remoteJid = ?`).get(G).antiLiveLocation, 0, "la ubicación en tiempo real, sin borrar al migrar");
@@ -187,9 +187,9 @@ test("migra los mercados sin las columnas del partido, y los grupos sin el inter
   assert.deepEqual([m.titulo, m.opciones, m.partido, m.tipo, m.avisado, m.recordado], ["Clásico", ["Peñarol", "Nacional"], null, null, 0, 0], "el mercado de antes queda, sin partido ni último llamado");
   assert.deepEqual(cols("mensajes_mercado"), ["chat", "mensaje_id", "mercado_id"], "la base vieja recibe la tabla de tarjetas");
   F.guardarMensajeMercado(G, "TARJETA-ANTES-DE-REINICIAR", m.id);
-  assert.ok(cols("chats").includes("mercadosAuto"));
+  assert.ok(cols("chats").includes("mercadosSolos") && !cols("chats").includes("mercadosAuto"));
   F.initDataDB({ chat: G, sender: "111@lid", senderJid: "", pushName: "Ana" });
-  assert.equal(F.getChat(G).mercadosAuto, 1, "prendido");
+  assert.equal(F.getChat(G).mercadosSolos, 0, "apagado");
   assert.ok(cols("partidos").includes("clave") && cols("partidos").includes("resultado"));
   const plan = db.prepare(`EXPLAIN QUERY PLAN SELECT * FROM partidos WHERE inicio >= ? AND inicio < ?`).all(0, 1).map((f) => f.detail).join(" ");
   assert.match(plan, /idx_partidos_inicio/);
@@ -980,6 +980,33 @@ test("las columnas de .audios y .anticall se borran al poner al día una base vi
     assert.deepEqual([cols("chats").includes("audios"), cols("settings").includes("antiCall")], [false, false]);
     assert.equal(db.prepare(`SELECT adminMode FROM chats WHERE remoteJid = ?`).get(G).adminMode, 1, "lo demás del grupo, como estaba");
     assert.equal(db.prepare(`SELECT antiPrivate FROM settings WHERE botJid = ?`).get("bot@lid").antiPrivate, 1, "y lo del bot");
+    ponerAlDia(db); // a second time finds nothing to do
+  } finally {
+    console.log = logReal;
+    db.close();
+  }
+});
+
+// The markets the bot opens on its own came on everywhere (chats.mercadosAuto, DEFAULT 1). A file from before has that
+// column, with groups that had them on: the column goes, and every group is left with mercadosSolos off, the ones that
+// had them on too, until an admin turns them on with .mercadosauto on.
+test("los mercados solos quedan apagados al poner al día una base vieja, también donde estaban prendidos", async () => {
+  const { ponerAlDia } = await import("../database-schema.js");
+  const db = new Database(":memory:");
+  const logReal = console.log;
+  console.log = () => {};
+  try {
+    ponerAlDia(db);
+    db.exec(`ALTER TABLE chats DROP COLUMN mercadosSolos; ALTER TABLE chats ADD COLUMN mercadosAuto BOOLEAN DEFAULT 1`);
+    db.prepare(`INSERT INTO chats (remoteJid, casino) VALUES (?, 1)`).run(G);
+    db.prepare(`INSERT INTO chats (remoteJid, mercadosAuto) VALUES (?, 0)`).run("otro@g.us");
+    ponerAlDia(db);
+    const cols = db.prepare(`PRAGMA table_info(chats)`).all().map((c) => c.name);
+    assert.deepEqual([cols.includes("mercadosAuto"), cols.includes("mercadosSolos")], [false, true]);
+    assert.deepEqual(db.prepare(`SELECT remoteJid, mercadosSolos, casino FROM chats ORDER BY remoteJid`).all().map((f) => ({ ...f })), [
+      { remoteJid: G, mercadosSolos: 0, casino: 1 },
+      { remoteJid: "otro@g.us", mercadosSolos: 0, casino: 1 },
+    ]);
     ponerAlDia(db); // a second time finds nothing to do
   } finally {
     console.log = logReal;

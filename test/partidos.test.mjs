@@ -309,8 +309,8 @@ test(".partidos: el Uruguayo, los de copa de los uruguayos y la selección; y po
   assert.match(lineas[3], / · Amistoso$/);
   assert.match(texto, /^⚽ \*Próximos partidos\*\n/);
   assert.match(texto, /\.evento partido N \(el resultado a los 90 minutos\) o \.evento partido N pasa/);
-  assert.match(texto, /Los de Peñarol y Nacional los abro yo un día antes\.$/);
-  assert.match(P.textoPartidos(chat, "", { ahora, fila: { mercadosAuto: 0 } }), /Acá no abro solos los de Peñarol y Nacional \(\.mercadosauto on\)\.$/);
+  assert.match(texto, /Acá no abro solos los de Peñarol y Nacional \(un admin los prende con \.mercadosauto on\)\.$/, "vienen apagados");
+  assert.match(P.textoPartidos(chat, "", { ahora, fila: { mercadosSolos: 1 } }), /Los de Peñarol y Nacional los abro yo un día antes\.$/);
   // By competition.
   const de = (palabra) =>
     P.textoPartidos(chat, palabra, { ahora })
@@ -394,7 +394,7 @@ test("un mercado de partido se cierra a la hora del partido y lo avisa: el resul
 
 test("los partidos de Peñarol y Nacional abren su mercado solos un día antes, en los grupos donde andan los mercados", async () => {
   const ahora = Date.now();
-  const [uno, otro, sinAuto, sinCasino] = [grupo(), grupo(), grupo({ mercadosAuto: 0 }), grupo({ casino: 0 })];
+  const [uno, otro, sinAuto, sinCasino] = [grupo({ mercadosSolos: 1 }), grupo({ mercadosSolos: 1 }), grupo(), grupo({ mercadosSolos: 1, casino: 0 })];
   const nacional = partido({ id: 1, local: NACIONAL, visitante: ALBION, inicio: ahora + 20 * HORA });
   partido({ id: 2, local: DANUBIO, visitante: DEFENSOR, inicio: ahora + 20 * HORA });
   partido({ id: 3, local: PENAROL, visitante: ALBION, inicio: ahora + 30 * HORA });
@@ -417,13 +417,26 @@ test("los partidos de Peñarol y Nacional abren su mercado solos un día antes, 
   assert.equal(await P.abrirMercadosSolos(ahora + 10 * HORA, client), 2);
 });
 
+// They come off: a betting card nobody asked for, the same day in many groups, is what gets a number marked as spam.
+// A group nobody touched, where the casino runs, gets none on its own; .evento partido N still opens one.
+test("por defecto no abre solo ningún mercado: un grupo nuevo los tiene apagados", async () => {
+  const ahora = Date.now();
+  const chat = grupo();
+  assert.equal(F.getChat(chat).mercadosSolos, 0);
+  partido({ id: 1, local: PENAROL, visitante: NACIONAL, inicio: ahora + 5 * HORA });
+  assert.equal(await P.abrirMercadosSolos(ahora, clienteFalso()), 0);
+  assert.deepEqual(aca(chat), []);
+  F.updateChat(chat, { mercadosSolos: 1 });
+  assert.equal(await P.abrirMercadosSolos(ahora + MIN, clienteFalso()), 1, "prendido, sí");
+});
+
 // .horariojuegos doesn't stop the markets (handle-message.js), but what the bot says on its own keeps to it: with the
 // hours closed, the pass still asks for the matches, which .partidos shows at any hour, and the market waits for them
 // to open. Before, a group whose hours were closed had no markets at all, and the matches weren't asked for.
 test("con horario de juegos, el mercado de Peñarol o Nacional se abre cuando abre el horario, y la cartelera se pide igual", async () => {
   const ahora = Date.now();
   const desde = (new Date(ahora).getHours() + 2) % 24;
-  const chat = grupo({ horarioJuegos: `${String(desde).padStart(2, "0")}:00-${String((desde + 1) % 24).padStart(2, "0")}:00` });
+  const chat = grupo({ mercadosSolos: 1, horarioJuegos: `${String(desde).padStart(2, "0")}:00-${String((desde + 1) % 24).padStart(2, "0")}:00` });
   cartelera("uru.1", [evento({ id: 1, local: NACIONAL, visitante: ALBION, inicio: ahora + 20 * HORA })], { calendario: [] });
   const client = clienteFalso();
   assert.equal(await P.chequearPartidos(ahora, client), true);
@@ -437,7 +450,7 @@ test("con horario de juegos, el mercado de Peñarol o Nacional se abre cuando ab
 
 test("el clásico, y una vuelta de copa con una tarjeta por apuesta para poder responderla", async () => {
   const ahora = Date.now();
-  const chat = grupo();
+  const chat = grupo({ mercadosSolos: 1 });
   partido({ id: 1, local: PENAROL, visitante: NACIONAL, inicio: ahora + 5 * HORA });
   const vuelta = partido({ id: 2, local: NACIONAL, visitante: FLAMENGO, inicio: ahora + 6 * HORA, fase: "quarterfinals", leg: 2, competencia: "conmebol.libertadores" });
   const ida = partido({ id: 3, local: PENAROL, visitante: PALMEIRAS, inicio: ahora + 7 * HORA, fase: "quarterfinals", leg: 1, competencia: "conmebol.libertadores" });
@@ -460,7 +473,7 @@ test("el clásico, y una vuelta de copa con una tarjeta por apuesta para poder r
 
 test("si no puede avisar en un grupo, los mercados de ahí quedan anulados y no se vuelven a abrir", async () => {
   const ahora = Date.now();
-  const [ida, vuelta] = [grupo(), grupo()];
+  const [ida, vuelta] = [grupo({ mercadosSolos: 1 }), grupo({ mercadosSolos: 1 })];
   const p = partido({ id: 1, local: NACIONAL, visitante: ALBION, inicio: ahora + 5 * HORA });
   const client = clienteFalso();
   const enviar = client.sendMessage;
@@ -483,7 +496,7 @@ test("si no puede avisar en un grupo, los mercados de ahí quedan anulados y no 
 
 test("si falla la segunda tarjeta, la primera sigue abierta con sus apuestas", async (t) => {
   const ahora = Date.now();
-  const chat = grupo();
+  const chat = grupo({ mercadosSolos: 1 });
   const p = partido({ id: 1, local: NACIONAL, visitante: FLAMENGO, inicio: ahora + 5 * HORA, fase: "quarterfinals", leg: 2, competencia: "conmebol.libertadores" });
   const client = clienteFalso();
   const enviar = client.sendMessage;
@@ -508,7 +521,7 @@ test("si falla la segunda tarjeta, la primera sigue abierta con sus apuestas", a
 
 // A match on its way, with its market open and bets on it; returns what's needed to follow it.
 function enJuego({ local = NACIONAL, visitante = ALBION, inicio = Date.now() - 2 * HORA, competencia = "uru.1", fase, leg, tipo = "90", id = 1 } = {}) {
-  const chat = grupo();
+  const chat = grupo({ mercadosSolos: 1 });
   const p = partido({ id, local, visitante, inicio, competencia, fase, leg });
   const mercado = M.abrirMercado(chat, "admin", tipo === "pasa" ? "¿Quién pasa?" : "Partido", tipo === "pasa" ? [local[1], visitante[1]] : [local[1], "Empate", visitante[1]], inicio, { partido: p.id, tipo });
   return { chat, p, mercado };
@@ -684,7 +697,7 @@ test("la pasada: sin grupos con mercados ni nada que esperar no le pregunta nada
   const client = clienteFalso();
   assert.equal(await P.chequearPartidos(ahora, client), false);
   assert.deepEqual(pedidos, []);
-  const chat = grupo();
+  const chat = grupo({ mercadosSolos: 1 });
   cartelera("uru.1", [evento({ id: 1, local: NACIONAL, visitante: ALBION, inicio: ahora + 3 * HORA })], { calendario: [] });
   assert.equal(await P.chequearPartidos(ahora, client), true);
   assert.ok(pedidos.length >= 7, "cada competencia");
@@ -740,7 +753,7 @@ function deUnAdmin(chat, titulo, cierra, abierto) {
 test("el último llamado: unas tres horas antes del cierre, una vez, con una tarjeta por apuesta", async () => {
   const U = await import("../lib/ultimo-llamado.js");
   const inicio = manana(18);
-  const chat = grupo();
+  const chat = grupo({ mercadosSolos: 1 });
   const vuelta = partido({ id: 1, local: NACIONAL, visitante: FLAMENGO, inicio, fase: "quarterfinals", leg: 2, competencia: "conmebol.libertadores" });
   const client = clienteFalso();
   assert.equal(await P.abrirMercadosSolos(inicio - 23 * HORA, client), 2);
@@ -889,9 +902,12 @@ test("los comandos: .partidos, .evento partido N pasa y .mercadosauto", async ()
   // The usual .evento still is.
   await Admin.run(m, { client, args: "Llueve | Sí | No | en 1h".split(" "), text: "Llueve | Sí | No | en 1h", command: "evento", chat: F.getChat(chat), isOwner: false });
   assert.match(globalThis.enviados.at(-1).msg.text, /^📊 \*Llueve\*/);
-  // .mercadosauto off: the group gets none on its own.
+  // .mercadosauto: off by default, on and off again by an admin.
   assert.ok(Config.cmd.includes("mercadosauto"));
+  assert.equal(F.getChat(chat).mercadosSolos, 0, "viene apagado");
+  await Config.run(m, { client, command: "mercadosauto", args: ["on"], isAdmin: true, isOwner: false, chat: F.getChat(chat), botSettings: {} });
+  assert.equal(F.getChat(chat).mercadosSolos, 1);
   await Config.run(m, { client, command: "mercadosauto", args: ["off"], isAdmin: true, isOwner: false, chat: F.getChat(chat), botSettings: {} });
-  assert.equal(F.getChat(chat).mercadosAuto, 0);
+  assert.equal(F.getChat(chat).mercadosSolos, 0);
   assert.equal(await P.abrirMercadosSolos(ahora + DIA + HORA, client), 0);
 });

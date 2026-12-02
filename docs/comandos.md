@@ -377,7 +377,7 @@ _Para moderadores y admins. Se abre con `.menu config`, `.menu configuracion`, `
 | `.ascensos on\|off` 🎖️ | Avisos de ascenso de rango. |
 | `.modo compraventa\|amigos` ⚙️ | Apaga o prende todo eso de una, según el tipo de grupo. |
 | `.catalogoauto on\|off` 🛒 | En modo compraventa, el catálogo con los teléfonos sale solo cada 4 horas, de 11 a 21, si el grupo estuvo escribiendo. |
-| `.mercadosauto on\|off` ⚽ | Los mercados que abro sola un día antes de cada partido de Peñarol o Nacional. |
+| `.mercadosauto on\|off` ⚽ | Los mercados que abro sola un día antes de cada partido de Peñarol o Nacional; vienen apagados. |
 | `.reacciones on\|off` 💚 | El bot reacciona a mensajes. |
 | `.preguntadeldia on\|off` 💬 | Pregunta del día para arrancar charla. |
 | `.triviarelampago on\|off` ⚡ | Trivias sorpresa con premio. |

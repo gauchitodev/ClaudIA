@@ -69,8 +69,9 @@ plugin.run = async (m, { client, command, args = [], usedPrefix = ".", isOwner, 
     respuestastickers: { key: "stickersAuto", from: "chat" },
     // The catalogue a buy-and-sell group gets unasked every few hours (lib/compraventa.js).
     catalogoauto: { key: "catalogoAuto", from: "chat" },
-    // The markets the bot opens on its own for Peñarol's and Nacional's matches (lib/partidos.js).
-    mercadosauto: { key: "mercadosAuto", from: "chat" },
+    // The markets the bot opens on its own for Peñarol's and Nacional's matches (lib/partidos.js). Off by default:
+    // the column is mercadosSolos, as the old mercadosAuto came on everywhere (database-schema.js).
+    mercadosauto: { key: "mercadosSolos", from: "chat" },
   };
 
   const opcion = optionsMap[command];
