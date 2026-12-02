@@ -616,3 +616,132 @@ test("envíos: la respuesta a alguien con insignia arranca con su símbolo; lo d
   await client.sendMessage(chat, { text: "A otra persona" }, { quoted: { sender: "300000000000082@lid", key: { id: "A2" } } });
   assert.deepEqual(salidas.map((s) => s.contenido.text), ["✦ Cobraste 44", "Para todos", "A otra persona"]);
 });
+
+// ---------- between groups: what the bot says on its own (lib/difusion.js) ----------
+
+// The scheduled tasks and the pending work used to reach every group in the same second: each group has its own queue.
+// Inside a broadcast, a send to a group waits a random 15 to 40 s since the last one to another group; here the stretch
+// is swapped for milliseconds.
+async function conIntervalo(ms, probar) {
+  const D = await import("../lib/difusion.js");
+  const azarReal = R._azar.intervalo;
+  R._azar.intervalo = () => ms;
+  R.reiniciarDifusion();
+  try {
+    return await probar(D);
+  } finally {
+    R._azar.intervalo = azarReal;
+    R.reiniciarDifusion();
+  }
+}
+
+test("difusión: el intervalo entre grupos sale al azar entre 15 y 40 segundos", () => {
+  const azarReal = Math.random;
+  try {
+    for (const [azar, ms] of [[0, 15000], [0.5, 27500], [0.99999, 39999]]) {
+      Math.random = () => azar;
+      assert.equal(R._azar.intervalo(), ms);
+    }
+  } finally {
+    Math.random = azarReal;
+  }
+});
+
+test("difusión: dos grupos salen espaciados, y dos tareas a la vez no salen juntas", async () => {
+  await conIntervalo(120, async (D) => {
+    const { client, salidas } = clienteEnvuelto();
+    await D.enDifusion(() => Promise.all([client.sendMessage("dif1@g.us", { text: "pregunta del día" }), client.sendMessage("dif2@g.us", { text: "pregunta del día" }), client.sendMessage("dif3@g.us", { text: "pregunta del día" })]));
+    const huecos = salidas.slice(1).map((s, i) => s.cuando - salidas[i].cuando);
+    assert.deepEqual(salidas.map((s) => s.jid), ["dif1@g.us", "dif2@g.us", "dif3@g.us"]);
+    assert.ok(Math.min(...huecos) >= 110, `salieron juntas: ${huecos.join(", ")} ms`);
+  });
+});
+
+test("difusión: el mismo grupo dos veces no espera de más, y sale en orden", async () => {
+  await conIntervalo(400, async (D) => {
+    const { client, salidas } = clienteEnvuelto();
+    const antes = Date.now();
+    await D.enDifusion(() => Promise.all([client.sendMessage("dif4@g.us", { text: "tarjeta" }), client.sendMessage("dif4@g.us", { text: "aviso" })]));
+    assert.deepEqual(salidas.map((s) => s.contenido.text), ["tarjeta", "aviso"]);
+    assert.ok(salidas[1].cuando - antes < 300, `esperó el intervalo entre grupos: ${salidas[1].cuando - antes} ms`);
+    assert.ok(salidas[1].cuando - salidas[0].cuando >= 35, "pero sí su turno en el chat");
+  });
+});
+
+test("difusión: fuera de ella no se espera, ni un privado, ni una reacción, ni un borrado", async () => {
+  await conIntervalo(400, async (D) => {
+    const { client, salidas } = clienteEnvuelto();
+    await D.enDifusion(() => client.sendMessage("dif5@g.us", { text: "recap" }));
+    const antes = Date.now();
+    await client.sendMessage("dif6@g.us", { text: "la respuesta a un comando" });
+    await D.enDifusion(async () => {
+      await client.sendMessage("dif7@s.whatsapp.net", { text: "al dueño, por privado" });
+      await client.sendMessage("dif8@g.us", { react: { text: "🔥", key: { id: "X" } } });
+      await client.sendMessage("dif9@g.us", { delete: { id: "Y" } });
+      // What answers people from inside one (a game's own timer, handle-message.js through main.js) leaves it.
+      await D.fueraDeDifusion(() => client.sendMessage("dif10@g.us", { text: "nadie acertó" }));
+    });
+    assert.equal(salidas.length, 6);
+    assert.ok(Date.now() - antes < 300, `algo esperó el turno entre grupos: ${Date.now() - antes} ms`);
+  });
+});
+
+test("difusión: la marca pasa a los timers que arranca, y no sale de ella", async () => {
+  const D = await import("../lib/difusion.js");
+  assert.equal(D.esDifusion(), false);
+  const enElTimer = await D.enDifusion(() => new Promise((r) => setTimeout(() => r(D.esDifusion()), 1)));
+  assert.equal(enElTimer, true, "un timer de la pasada (los vistazos, los claros) sigue en difusión");
+  assert.equal(D.enDifusion(() => D.fueraDeDifusion(() => D.esDifusion())), false);
+  assert.equal(D.esDifusion(), false);
+  // What answers people is let out of one, whatever context it's called in.
+  const { contarReaccion } = await import("../lib/reacciones.js");
+  const { alCambiarParticipantes } = await import("../lib/participantes.js");
+  assert.equal(typeof contarReaccion, "function");
+  assert.equal(typeof alCambiarParticipantes, "function");
+});
+
+// main.js can't run in a test (it connects to WhatsApp): read as code, the tasks and the pending work are marked as
+// broadcasts, and people's messages are handled outside them.
+test("difusión: las tareas, los pendientes y main.js marcan y desmarcan donde corresponde", async () => {
+  const { nodosQue } = await import("./helpers.mjs");
+  const leer = (archivo) => fs.readFileSync(new URL(`../${archivo}`, import.meta.url), "utf8");
+  const tareas = leer("lib/tareas-programadas.js");
+  assert.equal((await nodosQue('CallExpression[callee.name="setInterval"] CallExpression[callee.name="enDifusion"] > Identifier[name="correr"]', tareas)).length, 1, "la pasada de cada 5 minutos");
+  assert.equal((await nodosQue('CallExpression[callee.name="setTimeout"] CallExpression[callee.name="enDifusion"] > Identifier[name="correr"]', tareas)).length, 1, "y la primera");
+  for (const f of ["iniciarClaros", "iniciarVistazos"]) assert.equal((await nodosQue(`CallExpression[callee.name="enDifusion"] CallExpression[callee.name="${f}"]`, tareas)).length, 1, f);
+  assert.equal((await nodosQue('CallExpression[callee.name="setInterval"] CallExpression[callee.name="enDifusion"] CallExpression[callee.name="procesarPendientes"]', leer("lib/pendientes.js"))).length, 1, "los pendientes");
+  const main = leer("main.js");
+  assert.equal((await nodosQue('AssignmentExpression[left.property.name="handler"] CallExpression[callee.name="fueraDeDifusion"]', main)).length, 1, "los mensajes de la gente, fuera");
+  assert.equal((await nodosQue('CallExpression[callee.name="fueraDeDifusion"] > Identifier[name="startBot"]', main)).length, 1, "y la reconexión");
+});
+
+// A lightning trivia opens inside a broadcast (the pending work), and its closing used to inherit it: "nadie acertó"
+// waited for the other groups' turn with the round already shut.
+test("difusión: el cierre de una trivia relámpago no espera el turno entre grupos", async () => {
+  const D = await import("../lib/difusion.js");
+  const T = await import("../lib/trivia.js");
+  let alCerrar = null;
+  const cerrada = new Promise((r) => (alCerrar = r));
+  const client = { sendMessage: async () => alCerrar(D.esDifusion()) };
+  const pregunta = { pregunta: "¿Capital de Uruguay?", opciones: ["Montevideo", "Salto", "Paysandú", "Rivera"], correcta: "a" };
+  D.enDifusion(() => T.abrirRonda("trivia-difusion@g.us", { tipo: "relampago", pregunta, mensajeId: "Q1", segundos: 0.01, client }));
+  assert.equal(await cerrada, false);
+});
+
+// The download queue's loop is started by whoever finds it empty: a retry from the pending work (a broadcast) used to
+// leave every download asked for while it drained inside that broadcast.
+test("difusión: la cola de descargas corre cada tarea con la marca de quien la pidió", async () => {
+  const D = await import("../lib/difusion.js");
+  const { encolarDescarga } = await import("../lib/cola-descargas.js");
+  let soltar;
+  const frenada = new Promise((r) => (soltar = r));
+  const vistas = [];
+  D.enDifusion(() => encolarDescarga(async () => {
+    vistas.push(D.esDifusion());
+    await frenada;
+  }));
+  const termino = new Promise((r) => encolarDescarga(async () => r(vistas.push(D.esDifusion()))));
+  soltar();
+  await termino;
+  assert.deepEqual(vistas, [true, false], "el reintento, en difusión; la descarga de alguien, no");
+});

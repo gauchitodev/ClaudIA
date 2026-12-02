@@ -81,7 +81,7 @@ test("las tareas programadas no ven un grupo con el bot afuera: ni chatsConOpcio
 // task has to say here which it is, or that it goes over no group: that's how none is left talking in a group switched off.
 test("cada tarea programada que recorre grupos pasa por la compuerta", () => {
   const PUERTAS = /\b(chatsConOpcion|chatsConHorarioGrupo|estaFuera|fueraDelGrupo|andanLosMercados)\(/;
-  const SIN_GRUPOS = new Set(["backup", "ytdlp", "claros", "bateria", "contexto-chat", "conexion"]);
+  const SIN_GRUPOS = new Set(["backup", "ytdlp", "claros", "bateria", "contexto-chat", "conexion", "difusion"]);
   const fuente = fs.readFileSync(path.join(RAIZ, "lib", "tareas-programadas.js"), "utf8");
   const modulos = [...fuente.matchAll(/from "\.\/([\w-]+)\.js"/g)].map((x) => x[1]);
   assert.ok(modulos.length > 20, modulos.join(" "));

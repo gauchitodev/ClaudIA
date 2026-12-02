@@ -25,6 +25,7 @@ import { abrirSesion, borrarSesion } from "./lib/sesion.js";
 import qrcode from "qrcode-terminal";
 import txt from "./lib/strings.js";
 import { conexion } from "./lib/conexion.js";
+import { fueraDeDifusion } from "./lib/difusion.js";
 import { ponerParcheAlArrancar } from "./lib/parche-baileys.js";
 import { esperaReconexion, seRinde, contarRechazo, frenaPorRechazo, hayRed, horaCorta, callarRuidoSignal, RECONEXION } from "./lib/reconexion.js";
 
@@ -147,7 +148,9 @@ async function startBot() {
       hayRed().then((red) => {
         console.log(`⚠️ ${horaCorta()} Conexión cerrada (código ${codigo}, red: ${red}). ${duro}Reconectando en ${espera / 1000}s (intento ${intento}/${RECONEXION.MAX_INTENTOS})...`);
       });
-      setTimeout(() => { reconectando = false; startBot(); }, espera);
+      // Never inside a broadcast (lib/difusion.js): a send of one that fails may be what closes the connection, and a
+      // socket opened in its context would hand every message that comes in after it the broadcast's wait.
+      setTimeout(() => { reconectando = false; fueraDeDifusion(startBot); }, espera);
     } else if (connection === "open") {
       horaConexion = Date.now();
       conexion.botConectado = true;
@@ -182,7 +185,11 @@ async function startBot() {
     }
   });
 
-  conexion.client.handler = handler.handleMessage.bind(conexion.client);
+  // People's messages are answered outside any broadcast (lib/difusion.js), whatever context Baileys emits them in: a
+  // broadcast's send can be what flushes the events Baileys was holding, and its replies would wait their turn
+  // between groups.
+  const manejar = handler.handleMessage.bind(conexion.client);
+  conexion.client.handler = (m, chatUpdate) => fueraDeDifusion(() => manejar(m, chatUpdate));
 
   // ALL messages in the batch are processed (Baileys may deliver several at once), not just the last one: in order
   // within each chat, so replies there don't get interleaved, and the chats side by side (lib/tandas.js).
