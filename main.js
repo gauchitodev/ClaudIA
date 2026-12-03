@@ -140,13 +140,17 @@ async function startBot() {
         return;
       }
       const codigo = lastDisconnect?.error?.output?.statusCode || "desconocido";
+      // What WhatsApp said, e.g. "Stream Errored (unknown)" and the tag of the node it came with: since the version of
+      // 01/12 it closes with 500 every 50 minutes during the day, and the logger of Baileys is silent.
+      const datoCierre = lastDisconnect?.error?.data;
+      const motivo = [lastDisconnect?.error?.message, datoCierre?.tag, datoCierre?.attrs && JSON.stringify(datoCierre.attrs)].filter(Boolean).join(" · ");
       // Turned away for its version (lib/version-wa.js): asked again on the way back, not kept for the whole process.
       if (codigo === VERSION_WA.RECHAZADA) versionWA = null;
       const espera = esperaReconexion(intentosReconexion);
       const duro = intentosReconexion === 1 && horaConexion ? `Aguantó ${Math.round((Date.now() - horaConexion) / 1000)}s conectado. ` : "";
       const intento = intentosReconexion;
       hayRed().then((red) => {
-        console.log(`⚠️ ${horaCorta()} Conexión cerrada (código ${codigo}, red: ${red}). ${duro}Reconectando en ${espera / 1000}s (intento ${intento}/${RECONEXION.MAX_INTENTOS})...`);
+        console.log(`⚠️ ${horaCorta()} Conexión cerrada (código ${codigo}, red: ${red}${motivo ? `, motivo: ${motivo}` : ""}). ${duro}Reconectando en ${espera / 1000}s (intento ${intento}/${RECONEXION.MAX_INTENTOS})...`);
       });
       // Never inside a broadcast (lib/difusion.js): a send of one that fails may be what closes the connection, and a
       // socket opened in its context would hand every message that comes in after it the broadcast's wait.
