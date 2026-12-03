@@ -25,6 +25,7 @@ import { abrirSesion, borrarSesion } from "./lib/sesion.js";
 import qrcode from "qrcode-terminal";
 import txt from "./lib/strings.js";
 import { conexion } from "./lib/conexion.js";
+import { vigilarSinAtender } from "./lib/acuses.js";
 import { fueraDeDifusion } from "./lib/difusion.js";
 import { ponerParcheAlArrancar } from "./lib/parche-baileys.js";
 import { esperaReconexion, seRinde, contarRechazo, frenaPorRechazo, hayRed, horaCorta, callarRuidoSignal, RECONEXION } from "./lib/reconexion.js";
@@ -89,6 +90,7 @@ async function startBot() {
   };
 
   conexion.client = makeWASocket(connectionOptions);
+  vigilarSinAtender(conexion.client);
 
   conexion.client.ev.on("creds.update", saveCreds);
 
