@@ -15,6 +15,7 @@ import { registrarFalloDescarga } from "../lib/pendientes.js";
 import { RUTA_YT_DLP } from "../load-functions.js";
 import { recordarAudioEnviado } from "../lib/audios.js";
 import txt from "../lib/strings.js";
+import { conexion } from "../lib/conexion.js";
 
 const execFileAsync = promisify(execFile);
 // Swappable in the tests, like lib/ytdlp.js: a fake yt-dlp instead of the real one.
@@ -22,6 +23,28 @@ export const _dep = { ejecutar: execFileAsync };
 const ytDlpPath = path.resolve(RUTA_YT_DLP);
 const cookiesPath = path.resolve("cookies.txt");
 const cookiesArgs = existsSync(cookiesPath) ? ["--cookies", cookiesPath] : [];
+
+// The socket of the moment (lib/conexion.js): main.js makes a new one on each reconnect, and the one the command
+// came with is closed by then. The connection drops on its own about every 50 minutes, and the songs waiting in the
+// queue kept the old one: they all failed with "Connection Closed" and only the ones asked after the drop came out.
+const socketActual = (client) => conexion.client || client;
+const esConexionCerrada = (e) => /connection closed/i.test(e?.message || "") || e?.output?.statusCode === 428;
+// Waits for the connection to be back, up to `ms`. True if it came back.
+export async function esperarConexion(ms = 60 * 1000, paso = 1000) {
+  const hasta = Date.now() + ms;
+  while (!conexion.botConectado && Date.now() < hasta) await new Promise((r) => setTimeout(r, paso));
+  return conexion.botConectado;
+}
+// Sends with the socket of the moment; if the connection closed right then, waits for it to come back and tries once more.
+async function enviarSeguro(client, enviar) {
+  try {
+    return await enviar(socketActual(client));
+  } catch (e) {
+    if (!esConexionCerrada(e)) throw e;
+    if (!(await esperarConexion())) throw e;
+    return await enviar(socketActual(client));
+  }
+}
 
 // Asking again while waiting is a warning, up to MAX_INTENTOS; the next one leaves the person without music for
 // SIN_MUSICA_MS (users.sinMusicaHasta): these commands alone, the rest of the bot as always. It used to ban them from
@@ -158,14 +181,14 @@ export async function descargarMultimedia({ client, chat, usuario, texto, tipo, 
       const finalPath = path.join("./tmp", foundFile);
 
       const mediaBuffer = await promises.readFile(finalPath);
-      const enviado = await client.sendMessage(chat, { [messageType]: mediaBuffer, mimetype: mimeType }, opcionesEnvio);
+      const enviado = await enviarSeguro(client, (c) => c.sendMessage(chat, { [messageType]: mediaBuffer, mimetype: mimeType }, opcionesEnvio));
       // So that "claudia, ¿de dónde es esta banda?" quoting it already knows which song it is (lib/audios.js).
       recordarAudioEnviado(enviado?.key?.id, candidato.title);
       await promises.unlink(finalPath).catch(() => {});
       // The song is out: from here on it's a success. The "here you go" used to count as part of the download, so when
       // it failed the next candidate was downloaded, sent and paid for again.
       const pago = isAudio ? pagarMusica(chat, usuario) : "";
-      await client.sendText(chat, `✅ Ahí tenés, bo. *${candidato.title}*${pago}`, quoted).catch((e) => console.error(`[dl-youtube] no salió el aviso de "${candidato.title}": ${e.message}`));
+      await enviarSeguro(client, (c) => c.sendText(chat, `✅ Ahí tenés, bo. *${candidato.title}*${pago}`, quoted)).catch((e) => console.error(`[dl-youtube] no salió el aviso de "${candidato.title}": ${e.message}`));
       return true;
     } catch (error) {
       console.error(`[dl-youtube] excepción con "${candidato.title}" (${candidato.fuente}): ${error.message}`);
@@ -187,9 +210,9 @@ export async function descargarMultimedia({ client, chat, usuario, texto, tipo, 
         const aviso = txt.sendPreview(isAudio, candidato.title);
         // Only a link: sendFile reads any local file that exists (see parsearResultados).
         if (esHttps(candidato.thumbnail)) {
-          await client.sendFile(chat, candidato.thumbnail, null, aviso, quoted).catch(() => client.sendText(chat, aviso, quoted));
+          await enviarSeguro(client, (c) => c.sendFile(chat, candidato.thumbnail, null, aviso, quoted)).catch(() => enviarSeguro(client, (c) => c.sendText(chat, aviso, quoted)));
         } else {
-          await client.sendText(chat, aviso, quoted);
+          await enviarSeguro(client, (c) => c.sendText(chat, aviso, quoted));
         }
         miniaturaEnviadaRef.enviada = true;
       }
@@ -205,17 +228,17 @@ export async function descargarMultimedia({ client, chat, usuario, texto, tipo, 
     reaccionar("❌");
     const devolucion = devolverPago();
     if (esReintento) {
-      await client.sendText(chat, `${mensaje}${devolucion}\n\nEse fue el reintento; si querés, más tarde pedila de nuevo con .${isAudio ? "play" : "video"}.`, quoted);
+      await enviarSeguro(client, (c) => c.sendText(chat, `${mensaje}${devolucion}\n\nEse fue el reintento; si querés, más tarde pedila de nuevo con .${isAudio ? "play" : "video"}.`, quoted));
       return;
     }
     registrarFalloDescarga(chat, usuario, texto, tipo);
-    await client.sendText(chat, `${mensaje}${devolucion}\n\n🔁 Si querés, mandá .reintentar y la vuelvo a probar sola en media hora.`, quoted);
+    await enviarSeguro(client, (c) => c.sendText(chat, `${mensaje}${devolucion}\n\n🔁 Si querés, mandá .reintentar y la vuelvo a probar sola en media hora.`, quoted));
   };
 
   try {
     const candidatosYoutube = await buscarYoutube(texto);
     if (!candidatosYoutube || candidatosYoutube.length === 0) {
-      await client.sendText(chat, `❌ No encontré resultados para eso en YouTube. Probá con otro título.${devolverPago()}`, quoted);
+      await enviarSeguro(client, (c) => c.sendText(chat, `❌ No encontré resultados para eso en YouTube. Probá con otro título.${devolverPago()}`, quoted));
       reaccionar("❌");
       return false;
     }

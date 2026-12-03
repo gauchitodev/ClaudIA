@@ -190,3 +190,35 @@ test("sin música: ni .play ni pagando con .playya, y sin cobrar ni contar; pasa
   // The hour gone, it asks as always.
   assert.doesNotMatch(await pedir("play", { enEspera: false, sinMusicaHasta: Date.now() - 1 }), /🔇/);
 });
+
+test("la conexión se cae con temas en la cola: salen todos por la conexión nueva, y el que se estaba mandando se reintenta", async () => {
+  resultados = [{ title: "Aléjate de mí", id: "ddddddddddd" }];
+  const vieja = conexion.client;
+  const cerrada = () => Promise.reject(Object.assign(new Error("Connection Closed"), { output: { statusCode: 428 } }));
+  // The socket the requests came with: it answered the requests, and by the time the songs go out it's closed, like
+  // after the reconnect every 50 minutes.
+  const socketViejo = { ...clienteFalso(), sendMessage: cerrada, sendFile: cerrada };
+  const nueva = clienteFalso();
+  conexion.client = nueva;
+  try {
+    const m = { chat: G, sender: YO, isGroup: true, react: () => {} };
+    for (let i = 0; i < 3; i++) {
+      await D.default.run(m, { client: socketViejo, args: ["tema"], text: "tema", isOwner: true, command: "play", user: { lastmining: 0, commandAttempts: 0 }, groupMetadata: { participants: [] } });
+    }
+    await terminarCola();
+    const audios = globalThis.enviados.filter((e) => e.msg?.audio);
+    assert.equal(audios.length, 3);
+
+    // Closed right while sending: waits for the connection to be back and sends it again, once.
+    let fallas = 1;
+    const otra = clienteFalso();
+    const enviarReal = otra.sendMessage;
+    otra.sendMessage = async (...a) => (fallas-- > 0 ? cerrada() : enviarReal(...a));
+    conexion.client = otra;
+    await D.default.run(m, { client: otra, args: ["tema"], text: "tema", isOwner: true, command: "play", user: { lastmining: 0, commandAttempts: 0 }, groupMetadata: { participants: [] } });
+    await terminarCola();
+    assert.equal(globalThis.enviados.filter((e) => e.msg?.audio).length, 1);
+  } finally {
+    conexion.client = vieja;
+  }
+});
