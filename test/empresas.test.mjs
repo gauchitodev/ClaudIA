@@ -779,7 +779,7 @@ test("del oficio rinde más: un camionero de camionero +15 %, un taxista (afín)
   assert.ok(dgi >= 85 && dgi <= 86, `20 % × (1 − 50 % × 1,15) = 8,5 %: ${dgi}`);
 });
 
-test("el caso del DJ que contratan de contador: crece como contador, lo de DJ queda guardado, y con el 10 se va", () => {
+test("el caso del DJ que contratan de contador: crece como contador, lo de DJ queda guardado, y con el 10 se va", async () => {
   const G = "ministronegro@g.us";
   patron(G, "ana@lid", "camionero", "Transportes MinistroNegro", 5000);
   E.depositar(G, "ana@lid", 5000);
@@ -788,6 +788,11 @@ test("el caso del DJ que contratan de contador: crece como contador, lo de DJ qu
   assert.equal(L.laburoDe(G, "dj@lid").laburo, "contador", "ejerce de contador: es contador");
   assert.equal(L.nivelEn(G, "dj@lid", "dj"), 6, "y lo de DJ lo sigue teniendo");
   assert.match(L.tomarLaburo(G, "dj@lid", "dj").error, /Laburás de contador en \*Transportes MinistroNegro\*/);
+  // Contador from scratch, but not a beginner for everything: the bank and the elections count all their trades.
+  const B = await import("../lib/banco.js");
+  const El = await import("../lib/elecciones.js");
+  assert.equal(B.topeDepositos(G, "dj@lid"), B.BANCO.DEPOSITO_POR_NIVEL * 6, "para el banco sigue siendo nivel 6");
+  assert.equal(El.porQueNoVota(G, "dj@lid", Date.now() + 1000), null, "y sigue votando, aunque de contador no cobró todavía");
   // A year as contador in the company.
   db.prepare(`UPDATE laburos SET cobros = ? WHERE chat = ? AND usuario = ?`).run(L.cobrosParaNivel(10) - 1, G, "dj@lid");
   const r = E.cobrarComoEmpleado(G, "dj@lid");
