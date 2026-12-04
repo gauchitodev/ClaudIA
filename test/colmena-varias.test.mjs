@@ -14,7 +14,7 @@ const UNA = "https://colmena.example.org";
 const OTRA = "https://otra.example.net";
 const AHORA = new Date(2026, 11, 1, 12, 0, 0).getTime();
 const MIN = 60 * 1000;
-const TOKEN = { principal: "token-a1-de-cuarenta-y-tres-caracteres-o-mas", facultad: "token-b1-de-cuarenta-y-tres-caracteres-o-mas" };
+const TOKEN = { principal: "token-a1-de-cuarenta-y-tres-caracteres-o-mas", trabajo: "token-b1-de-cuarenta-y-tres-caracteres-o-mas" };
 const QUE_MANDA = "lo que muestra .estado, en qué versión del código estoy y cuánto se usa por día, en totales; nada de lo que se dice, ni de quién, ni en qué grupo";
 
 let C, Q, A, P, F;
@@ -46,7 +46,7 @@ const estadoEn = (nombre) => colmenas[nombre].nodos.get(TOKEN[nombre]).estado;
 // Connected to both, as two .colmena conectar leave it.
 async function enLasDos() {
   assert.equal((await C.conectar("C0D1-G0DE-UNA1", "principal")).ok, true);
-  assert.equal((await C.conectar("C0D1-G0DE-0TRA", "facultad")).ok, true);
+  assert.equal((await C.conectar("C0D1-G0DE-0TRA", "trabajo")).ok, true);
   pedidos.length = 0;
 }
 
@@ -82,17 +82,17 @@ beforeEach(async () => {
   const { db } = await import("../database-functions.js");
   for (const tabla of ["colmena_apps", "colmena_apps_grupos"]) db.prepare(`DELETE FROM ${tabla}`).run();
   configuracion.colmena = { servidor: UNA };
-  configuracion.colmenas = { facultad: { servidor: OTRA } };
+  configuracion.colmenas = { trabajo: { servidor: OTRA } };
   configuracion.botVersion = "v3.17.0";
   conexion.botConectado = true;
-  colmenas = { principal: servidorFalso("a"), facultad: servidorFalso("b") };
+  colmenas = { principal: servidorFalso("a"), trabajo: servidorFalso("b") };
   colmenas.principal.codigos = new Map([["C0D1-G0DE-UNA1", "Tablet en la principal"]]);
-  colmenas.facultad.codigos = new Map([["C0D1-G0DE-0TRA", "Tablet en la facultad"]]);
+  colmenas.trabajo.codigos = new Map([["C0D1-G0DE-0TRA", "Tablet en el trabajo"]]);
   pedidos = [];
   reloj = { ahora: AHORA };
   uso = { dias: [], comandos: [] };
   C._dep.fetch = async (url, opciones) => {
-    const servidor = url.startsWith(`${UNA}/`) ? colmenas.principal : url.startsWith(`${OTRA}/`) ? colmenas.facultad : null;
+    const servidor = url.startsWith(`${UNA}/`) ? colmenas.principal : url.startsWith(`${OTRA}/`) ? colmenas.trabajo : null;
     assert.ok(servidor, `un pedido a ${url}, que no es de ninguna colmena`);
     const r = await servidor.fetch(url, opciones);
     pedidos.push(servidor.pedidos.at(-1));
@@ -131,19 +131,19 @@ test("varias: [colmena] es «principal» y cada [colmenas.<nombre>] es una más,
   assert.deepEqual(C.colmenasConfiguradas(), {
     colmenas: [
       { nombre: "principal", escrito: UNA, servidor: UNA },
-      { nombre: "facultad", escrito: OTRA, servidor: OTRA },
+      { nombre: "trabajo", escrito: OTRA, servidor: OTRA },
     ],
     ignoradas: [],
   });
   assert.equal(C.hayVarias(), true);
-  assert.equal(C.nombreDeLaColmena(OTRA), "facultad");
+  assert.equal(C.nombreDeLaColmena(OTRA), "trabajo");
   assert.equal(C.nombreDeLaColmena("https://ninguna.example.com"), null);
   // The name as config.toml has it, whatever its case, and the address as it's used.
   configuracion.colmena = { servidor: "" };
-  configuracion.colmenas = { Facultad: { servidor: ` ${OTRA}/ ` }, vacia: { servidor: "  " }, mala: { servidor: "otra.example.net" } };
+  configuracion.colmenas = { Trabajo: { servidor: ` ${OTRA}/ ` }, vacia: { servidor: "  " }, mala: { servidor: "otra.example.net" } };
   assert.deepEqual(C.colmenasConfiguradas(), {
     colmenas: [
-      { nombre: "facultad", escrito: `${OTRA}/`, servidor: OTRA },
+      { nombre: "trabajo", escrito: `${OTRA}/`, servidor: OTRA },
       { nombre: "mala", escrito: "otra.example.net", servidor: null },
     ],
     ignoradas: [],
@@ -181,28 +181,28 @@ test("varias: una sección con un nombre que no se puede escribir, o repetida no
 test("varias: con una sola, aunque esté en [colmenas.<nombre>], todo se escribe sin nombre", async () => {
   configuracion.colmena = { servidor: "" };
   assert.equal(await colmena(), "🐝 No estoy conectada a la colmena de *otra.example.net*. Pedile un código a quien la lleva y mandámelo por privado: .colmena conectar CÓDIGO");
-  assert.equal(await colmena("conectar C0D1-G0DE-0TRA"), `🐝 Listo: quedé conectada a la colmena de *otra.example.net* como «Tablet en la facultad».\nCada 5 min le mando ${QUE_MANDA}. El primero ya llegó.\n.colmena muestra cómo va, y .colmena salir me saca.`);
+  assert.equal(await colmena("conectar C0D1-G0DE-0TRA"), `🐝 Listo: quedé conectada a la colmena de *otra.example.net* como «Tablet en el trabajo».\nCada 5 min le mando ${QUE_MANDA}. El primero ya llegó.\n.colmena muestra cómo va, y .colmena salir me saca.`);
   // The file, as an install with one hive always had it.
-  assert.deepEqual(archivo(), { servidor: OTRA, nodo: "nodo-b1", nombre: "Tablet en la facultad", token: TOKEN.facultad, desde: AHORA, debug: "off", pedidos: [] });
+  assert.deepEqual(archivo(), { servidor: OTRA, nodo: "nodo-b1", nombre: "Tablet en el trabajo", token: TOKEN.trabajo, desde: AHORA, debug: "off", pedidos: [] });
   assert.match(await colmena("debug todo"), /^🔧 Quien lleva la colmena me puede pedir diagnósticos/);
   assert.equal(await colmena("salir"), "🐝 Listo: salí de la colmena de *otra.example.net* y borré mis credenciales. No le mando nada más.");
   // And with its name, the same.
-  colmenas.facultad.codigos.set("0TR0-C0D1-G0S2", "De nuevo");
-  assert.match(await colmena("conectar facultad 0TR0-C0D1-G0S2"), /^🐝 Listo: quedé conectada a la colmena de \*otra\.example\.net\* como «De nuevo»\./);
-  configuracion.colmenas.facultad.servidor = "otra.example.net";
+  colmenas.trabajo.codigos.set("0TR0-C0D1-G0S2", "De nuevo");
+  assert.match(await colmena("conectar trabajo 0TR0-C0D1-G0S2"), /^🐝 Listo: quedé conectada a la colmena de \*otra\.example\.net\* como «De nuevo»\./);
+  configuracion.colmenas.trabajo.servidor = "otra.example.net";
   assert.equal(await colmena(), "🐝 Estaba conectada a la colmena de *otra.example.net*, pero config.toml ya no nombra esa dirección: no le mando nada a ninguna. Con .colmena salir me doy de baja de la vieja.");
   await colmena("salir");
-  assert.equal(await colmena(), "🐝 La dirección de la colmena que está en config.toml ([colmenas.facultad] servidor) no es una dirección web: tiene que empezar con https://");
+  assert.equal(await colmena(), "🐝 La dirección de la colmena que está en config.toml ([colmenas.trabajo] servidor) no es una dirección web: tiene que empezar con https://");
 });
 
 // ---------- connecting ----------
 
 test("varias: conectar pide el nombre de la colmena, y sin él no gasta el código en ninguna", async () => {
-  assert.equal(await colmena("conectar C0D1-G0DE-0TRA"), "🐝 ¿Cuál? Son principal y facultad. Va así: .colmena conectar <colmena> CÓDIGO\nEl código no se gastó.");
-  assert.equal(await colmena("conectar facultad"), "🐝 Falta el código: .colmena conectar <colmena> CÓDIGO (te lo pasa quien lleva la colmena).");
+  assert.equal(await colmena("conectar C0D1-G0DE-0TRA"), "🐝 ¿Cuál? Son principal y trabajo. Va así: .colmena conectar <colmena> CÓDIGO\nEl código no se gastó.");
+  assert.equal(await colmena("conectar trabajo"), "🐝 Falta el código: .colmena conectar <colmena> CÓDIGO (te lo pasa quien lleva la colmena).");
   assert.deepEqual(pedidos, []);
   assert.equal(archivo(), null);
-  assert.equal(await colmena("conectar FACULTAD c0d1 g0de 0tra"), `🐝 Listo: quedé conectada a la colmena «facultad» (*otra.example.net*) como «Tablet en la facultad».\nCada 5 min le mando ${QUE_MANDA}. El primero ya llegó.\n.colmena muestra cómo va, y .colmena salir facultad me saca.\nQuien la lleva todavía no me puede pedir nada: eso se prende con .colmena debug facultad`);
+  assert.equal(await colmena("conectar TRABAJO c0d1 g0de 0tra"), `🐝 Listo: quedé conectada a la colmena «trabajo» (*otra.example.net*) como «Tablet en el trabajo».\nCada 5 min le mando ${QUE_MANDA}. El primero ya llegó.\n.colmena muestra cómo va, y .colmena salir trabajo me saca.\nQuien la lleva todavía no me puede pedir nada: eso se prende con .colmena debug trabajo`);
   assert.deepEqual(viajes(), [`POST ${OTRA}/v1/nodes/enroll`, `POST ${OTRA}/v1/nodes/heartbeat token-b1`], "nada a la otra");
   assert.equal(pedidos[0].cuerpo.code, "c0d1 g0de 0tra", "el código, sin el nombre de la colmena");
   // A code of one hive is no good at the other, and says where.
@@ -216,13 +216,13 @@ test("varias: cada conexión guarda lo suyo, y la que ya tenía una Claudia de u
   colmenas.principal.nodos.set(TOKEN.principal, { id: "nodo-a1", nombre: "De antes", estado: null });
   C._olvidar();
   assert.deepEqual(C.servidoresVigentes(), [UNA]);
-  const texto = await colmena("conectar facultad C0D1-G0DE-0TRA");
+  const texto = await colmena("conectar trabajo C0D1-G0DE-0TRA");
   assert.ok(!texto.includes("Di de baja"), "la conexión con la otra colmena no se toca");
   assert.deepEqual(viajes(), [`POST ${OTRA}/v1/nodes/enroll`, `POST ${OTRA}/v1/nodes/heartbeat token-b1`]);
   assert.deepEqual(archivo(), {
     conexiones: [
       { servidor: UNA, nodo: "nodo-a1", nombre: "De antes", token: TOKEN.principal, desde: AHORA - 86_400_000, debug: "read", pedidos: [] },
-      { servidor: OTRA, nodo: "nodo-b1", nombre: "Tablet en la facultad", token: TOKEN.facultad, desde: AHORA, debug: "off", pedidos: [] },
+      { servidor: OTRA, nodo: "nodo-b1", nombre: "Tablet en el trabajo", token: TOKEN.trabajo, desde: AHORA, debug: "off", pedidos: [] },
     ],
   });
   assert.equal(fs.statSync(C.COLMENA.ARCHIVO).mode & 0o777, process.platform === "win32" ? fs.statSync(C.COLMENA.ARCHIVO).mode & 0o777 : 0o600);
@@ -234,9 +234,9 @@ test("varias: cada conexión guarda lo suyo, y la que ya tenía una Claudia de u
 
 test("varias: conectarse de nuevo a una da de baja la conexión que tenía con esa, y no la de la otra", async () => {
   await enLasDos();
-  colmenas.facultad.codigos.set("0TR0-C0D1-G0S2", "Tablet nueva");
-  const texto = await colmena("conectar facultad 0TR0-C0D1-G0S2");
-  assert.equal(texto.split("\n")[0], "🐝 Listo: quedé conectada a la colmena «facultad» (*otra.example.net*) como «Tablet nueva». Di de baja la conexión que tenía, como «Tablet en la facultad».");
+  colmenas.trabajo.codigos.set("0TR0-C0D1-G0S2", "Tablet nueva");
+  const texto = await colmena("conectar trabajo 0TR0-C0D1-G0S2");
+  assert.equal(texto.split("\n")[0], "🐝 Listo: quedé conectada a la colmena «trabajo» (*otra.example.net*) como «Tablet nueva». Di de baja la conexión que tenía, como «Tablet en el trabajo».");
   assert.deepEqual(viajes(), [`POST ${OTRA}/v1/nodes/enroll`, `DELETE ${OTRA}/v1/nodes/me token-b1`, `POST ${OTRA}/v1/nodes/heartbeat token-b2`]);
   assert.deepEqual(archivo().conexiones.map((c) => [c.servidor, c.nodo]), [[UNA, "nodo-a1"], [OTRA, "nodo-b2"]]);
   assert.equal(colmenas.principal.nodos.size, 1, "en la otra sigue como estaba");
@@ -247,7 +247,7 @@ test("varias: conectarse de nuevo a una da de baja la conexión que tenía con e
 test("varias: el aviso va a cada colmena con su token, y a ninguna le cuenta nada de la otra", async () => {
   await enLasDos();
   C.fijarDebug("all", OTRA);
-  colmenas.facultad.apps = [appFalsa("clima", { comandos: ["clima"] })];
+  colmenas.trabajo.apps = [appFalsa("clima", { comandos: ["clima"] })];
   colmenas.principal.apps = [appFalsa("falta", { comandos: ["falta"] })];
   assert.equal((await A.aprobar("clima")).ok, true);
   assert.equal((await A.aprobar("falta")).ok, true);
@@ -256,13 +256,13 @@ test("varias: el aviso va a cada colmena con su token, y a ninguna le cuenta nad
   assert.equal((await C.latir(client(), UNA)).ok, true);
   assert.equal((await C.latir(client(), OTRA)).ok, true);
   assert.deepEqual(viajes(), [`POST ${UNA}/v1/nodes/heartbeat token-a1`, `POST ${OTRA}/v1/nodes/heartbeat token-b1`]);
-  const [aUna, aOtra] = [estadoEn("principal"), estadoEn("facultad")];
+  const [aUna, aOtra] = [estadoEn("principal"), estadoEn("trabajo")];
   assert.deepEqual([aUna.apps, aOtra.apps], [{ falta: { groups: 0 } }, { clima: { groups: 0 } }], "cada una, sus apps");
   assert.deepEqual([aUna.debug, aOtra.debug], ["off", "all"], "y lo que su owner le deja pedir a ella");
   // The commands of the other hive's apps aren't among the most used it's told: they'd say it's in another hive.
   assert.deepEqual(aUna.usage.top_commands, [{ name: "menu", uses: 9 }, { name: "falta", uses: 2 }]);
   assert.deepEqual(aOtra.usage.top_commands, [{ name: "menu", uses: 9 }, { name: "clima", uses: 5 }]);
-  for (const cuerpo of [aUna, aOtra]) assert.ok(!/otra\.example|colmena\.example|principal|facultad/.test(JSON.stringify(cuerpo)), "ni la dirección ni el nombre de ninguna");
+  for (const cuerpo of [aUna, aOtra]) assert.ok(!/otra\.example|colmena\.example|principal|trabajo/.test(JSON.stringify(cuerpo)), "ni la dirección ni el nombre de ninguna");
   // Without an address, the first: what an install with one hive has.
   pedidos.length = 0;
   await C.latir(client());
@@ -270,7 +270,7 @@ test("varias: el aviso va a cada colmena con su token, y a ninguna le cuenta nad
 });
 
 test("varias: el reloj le avisa a cada colmena a su ritmo, y una que falla no frena a la otra", async (t) => {
-  colmenas.facultad.latidoSegundos = 120;
+  colmenas.trabajo.latidoSegundos = 120;
   await enLasDos();
   t.mock.timers.enable({ apis: ["setTimeout"] });
   // A minute at a time: a pass schedules the next one when its heartbeats are done, which is no timer.
@@ -280,7 +280,7 @@ test("varias: el reloj le avisa a cada colmena a su ritmo, y una que falla no fr
       for (let i = 0; i < 30; i++) await new Promise((r) => setImmediate(r));
     }
   };
-  const cuantos = () => [colmenas.principal.pedidos.length - 1, colmenas.facultad.pedidos.length - 1];
+  const cuantos = () => [colmenas.principal.pedidos.length - 1, colmenas.trabajo.pedidos.length - 1];
   C.iniciarColmena();
   await pasar(MIN);
   assert.deepEqual(cuantos(), [1, 1], "al minuto de arrancar, a las dos");
@@ -303,7 +303,7 @@ test("varias: el reloj le avisa a cada colmena a su ritmo, y una que falla no fr
 test("varias: .colmena las muestra todas, cada una con cómo le va", async () => {
   assert.equal(
     await colmena(),
-    "🐝 Las colmenas de esta Claudia:\n\n*principal* · colmena.example.org\nSin conectar. Pedile un código a quien la lleva y mandámelo por privado: .colmena conectar principal CÓDIGO\n\n*facultad* · otra.example.net\nSin conectar. Pedile un código a quien la lleva y mandámelo por privado: .colmena conectar facultad CÓDIGO",
+    "🐝 Las colmenas de esta Claudia:\n\n*principal* · colmena.example.org\nSin conectar. Pedile un código a quien la lleva y mandámelo por privado: .colmena conectar principal CÓDIGO\n\n*trabajo* · otra.example.net\nSin conectar. Pedile un código a quien la lleva y mandámelo por privado: .colmena conectar trabajo CÓDIGO",
   );
   await enLasDos();
   await C.latir(client(), OTRA);
@@ -319,10 +319,10 @@ test("varias: .colmena las muestra todas, cada una con cómo le va", async () =>
       "Todavía no le mandé ningún aviso desde que arranqué: el primero sale al minuto.",
       "Quien lleva la colmena no me puede pedir nada (.colmena debug principal).",
       "",
-      "*facultad* · otra.example.net",
-      "Conectada como «Tablet en la facultad», desde el 1/12.",
+      "*trabajo* · otra.example.net",
+      "Conectada como «Tablet en el trabajo», desde el 1/12.",
       "Último aviso: hace 2 min, llegó bien. Mando uno cada 5 min.",
-      "🔎 Quien lleva la colmena me puede pedir diagnósticos (.colmena debug facultad).",
+      "🔎 Quien lleva la colmena me puede pedir diagnósticos (.colmena debug trabajo).",
       "",
       `A cada una le mando ${QUE_MANDA}. A ninguna le cuento nada de las otras.`,
       "Sus apps: .colmena apps · Para salir de una: .colmena salir <colmena>",
@@ -332,7 +332,7 @@ test("varias: .colmena las muestra todas, cada una con cómo le va", async () =>
   configuracion.colmenas = { nueva: { servidor: "https://nueva.example.com" } };
   const texto = await colmena();
   assert.ok(texto.includes("\n\n*nueva* · nueva.example.com\nSin conectar."), texto);
-  assert.ok(texto.includes("\n\n*otra.example.net*\n⚠️ Estaba conectada como «Tablet en la facultad», pero config.toml ya no nombra esa dirección: no le mando nada. Con .colmena salir otra.example.net me doy de baja de ahí."), texto);
+  assert.ok(texto.includes("\n\n*otra.example.net*\n⚠️ Estaba conectada como «Tablet en el trabajo», pero config.toml ya no nombra esa dirección: no le mando nada. Con .colmena salir otra.example.net me doy de baja de ahí."), texto);
   pedidos.length = 0;
   assert.equal(await C.latir(client(), OTRA), null);
   assert.deepEqual(pedidos, []);
@@ -342,10 +342,10 @@ test("varias: .colmena las muestra todas, cada una con cómo le va", async () =>
 
 test("varias: salir pide el nombre, saca de esa sola y deja la otra como estaba", async () => {
   await enLasDos();
-  assert.equal(await colmena("salir"), "🐝 ¿Cuál? Son principal y facultad. Va así: .colmena salir <colmena>");
-  assert.equal(await colmena("salir ninguna"), "🐝 ¿Cuál? Son principal y facultad. Va así: .colmena salir <colmena>");
+  assert.equal(await colmena("salir"), "🐝 ¿Cuál? Son principal y trabajo. Va así: .colmena salir <colmena>");
+  assert.equal(await colmena("salir ninguna"), "🐝 ¿Cuál? Son principal y trabajo. Va así: .colmena salir <colmena>");
   assert.deepEqual(pedidos, []);
-  assert.equal(await colmena("salir facultad"), "🐝 Listo: salí de la colmena «facultad» (*otra.example.net*) y borré mis credenciales de ahí. No le mando nada más.");
+  assert.equal(await colmena("salir trabajo"), "🐝 Listo: salí de la colmena «trabajo» (*otra.example.net*) y borré mis credenciales de ahí. No le mando nada más.");
   assert.deepEqual(viajes(), [`DELETE ${OTRA}/v1/nodes/me token-b1`]);
   // One left: the file is one connection's again, and it's left without a name.
   assert.equal(archivo().token, TOKEN.principal);
@@ -368,22 +368,22 @@ test("varias: de una colmena que config.toml ya no nombra se sale por su direcci
 
 test("varias: lo que le dejo pedir a una colmena no se lo dejo a la otra", async () => {
   await enLasDos();
-  assert.equal(await colmena("debug"), "🐝 Lo que le dejo pedirme a quien lleva cada colmena:\n• *principal*: nada\n• *facultad*: nada\n\nPara ver una o cambiarla: .colmena debug <colmena> diagnosticos|todo|off");
-  assert.equal(await colmena("debug todo"), "🐝 ¿Cuál? Son principal y facultad. Va así: .colmena debug <colmena> diagnosticos|todo|off");
+  assert.equal(await colmena("debug"), "🐝 Lo que le dejo pedirme a quien lleva cada colmena:\n• *principal*: nada\n• *trabajo*: nada\n\nPara ver una o cambiarla: .colmena debug <colmena> diagnosticos|todo|off");
+  assert.equal(await colmena("debug todo"), "🐝 ¿Cuál? Son principal y trabajo. Va así: .colmena debug <colmena> diagnosticos|todo|off");
   assert.deepEqual([C.nivelDeDebug(UNA), C.nivelDeDebug(OTRA), pedidos.length], ["off", "off", 0], "a todas a la vez no se prende");
-  assert.match(await colmena("debug facultad todo"), /^🔧 Quien lleva la colmena «facultad» me puede pedir diagnósticos \(.*\) y también reiniciarme .*\n\nTodavía no pidió nada\.\n\n\.colmena debug facultad diagnosticos · \.colmena debug facultad todo · \.colmena debug facultad off$/s);
+  assert.match(await colmena("debug trabajo todo"), /^🔧 Quien lleva la colmena «trabajo» me puede pedir diagnósticos \(.*\) y también reiniciarme .*\n\nTodavía no pidió nada\.\n\n\.colmena debug trabajo diagnosticos · \.colmena debug trabajo todo · \.colmena debug trabajo off$/s);
   assert.deepEqual([C.nivelDeDebug(UNA), C.nivelDeDebug(OTRA)], ["off", "all"]);
   assert.deepEqual(viajes(), [`POST ${OTRA}/v1/nodes/heartbeat token-b1`], "y se entera esa sola");
-  assert.equal(await colmena("debug"), "🐝 Lo que le dejo pedirme a quien lleva cada colmena:\n• *principal*: nada\n• *facultad*: 🔧 diagnósticos, reiniciarme y actualizarme\n\nPara ver una o cambiarla: .colmena debug <colmena> diagnosticos|todo|off");
+  assert.equal(await colmena("debug"), "🐝 Lo que le dejo pedirme a quien lleva cada colmena:\n• *principal*: nada\n• *trabajo*: 🔧 diagnósticos, reiniciarme y actualizarme\n\nPara ver una o cambiarla: .colmena debug <colmena> diagnosticos|todo|off");
   assert.match(await colmena("debug principal"), /^🐝 Quien lleva la colmena «principal» no me puede pedir nada/);
-  assert.equal(await colmena("debug facultad cualquiera"), "🐝 No entendí «cualquiera». Va así: .colmena debug facultad diagnosticos · .colmena debug facultad todo · .colmena debug facultad off");
+  assert.equal(await colmena("debug trabajo cualquiera"), "🐝 No entendí «cualquiera». Va así: .colmena debug trabajo diagnosticos · .colmena debug trabajo todo · .colmena debug trabajo off");
   // Connecting to one again turns its own off, and not the other's.
   C.fijarDebug("read", UNA);
-  colmenas.facultad.codigos.set("0TR0-C0D1-G0S2", "Tablet nueva");
-  await colmena("conectar facultad 0TR0-C0D1-G0S2");
+  colmenas.trabajo.codigos.set("0TR0-C0D1-G0S2", "Tablet nueva");
+  await colmena("conectar trabajo 0TR0-C0D1-G0S2");
   assert.deepEqual([C.nivelDeDebug(UNA), C.nivelDeDebug(OTRA)], ["read", "off"]);
-  await colmena("salir facultad");
-  assert.equal(await colmena("debug facultad todo"), "🐝 No estoy conectada a la colmena «facultad».");
+  await colmena("salir trabajo");
+  assert.equal(await colmena("debug trabajo todo"), "🐝 No estoy conectada a la colmena «trabajo».");
 });
 
 test("varias: un pedido se revisa contra lo que permite la colmena que lo pide, y se le contesta a ella sola", async () => {
@@ -400,8 +400,8 @@ test("varias: un pedido se revisa contra lo que permite la colmena que lo pide, 
   assert.equal(avisos[0].texto, "🐝 La colmena «principal» (colmena.example.org) pidió reiniciarme. No se pudo: Su dueño no permite acciones (.colmena debug todo).\nLo que le dejás pedir se cambia con .colmena debug principal");
   // The other, allowed everything, asks the same and gets it.
   pedidos.length = 0;
-  assert.deepEqual(await llegan("facultad", "restart"), [{ nombre: "restart", ok: true, reiniciar: true }]);
-  assert.deepEqual(colmenas.facultad.resultados.map((r) => [r.id, r.token, r.ok, r.text]), [["pedido-1", TOKEN.facultad, true, "Me reinicio ahora."]]);
+  assert.deepEqual(await llegan("trabajo", "restart"), [{ nombre: "restart", ok: true, reiniciar: true }]);
+  assert.deepEqual(colmenas.trabajo.resultados.map((r) => [r.id, r.token, r.ok, r.text]), [["pedido-1", TOKEN.trabajo, true, "Me reinicio ahora."]]);
   assert.deepEqual(viajes(), [`POST ${OTRA}/v1/nodes/heartbeat token-b1`, `POST ${OTRA}/v1/nodes/requests/pedido-1/result token-b1`], "nada de esto va a la otra");
   assert.deepEqual(salidas, [1]);
   assert.equal(colmenas.principal.resultados.length, 1);
@@ -409,7 +409,7 @@ test("varias: un pedido se revisa contra lo que permite la colmena que lo pide, 
   const [deUna, deOtra] = archivo().conexiones;
   assert.deepEqual(deUna.pedidos.map((p) => [p.id, p.nombre, p.ok]), [["pedido-1", "restart", false]]);
   assert.deepEqual(deOtra.pedidos.map((p) => [p.id, p.nombre, p.ok, p.resumen]), [["pedido-1", "restart", true, "Me reinicio ahora."]]);
-  assert.match(await colmena("debug facultad"), /Lo último que pidió:\n• .* · reiniciarme\n/);
+  assert.match(await colmena("debug trabajo"), /Lo último que pidió:\n• .* · reiniciarme\n/);
   assert.match(await colmena("debug principal"), /Lo último que pidió:\n• .* · reiniciarme \(no se pudo\)\n/);
 });
 
@@ -418,9 +418,9 @@ test("varias: de los diagnósticos de cada colmena se avisa por separado", async
   C.fijarDebug("read", UNA);
   C.fijarDebug("read", OTRA);
   await llegan("principal", "versions");
-  await llegan("facultad", "versions");
-  assert.deepEqual(avisos.map((a) => a.clave), ["colmena-diagnostico-principal", "colmena-diagnostico-facultad"]);
-  assert.equal(avisos[1].texto, "🐝 La colmena «facultad» (otra.example.net) me pidió las versiones. Se lo mandé.\nTodo lo que pidió se ve con .colmena debug facultad (de los diagnósticos te aviso como mucho una vez por hora).");
+  await llegan("trabajo", "versions");
+  assert.deepEqual(avisos.map((a) => a.clave), ["colmena-diagnostico-principal", "colmena-diagnostico-trabajo"]);
+  assert.equal(avisos[1].texto, "🐝 La colmena «trabajo» (otra.example.net) me pidió las versiones. Se lo mandé.\nTodo lo que pidió se ve con .colmena debug trabajo (de los diagnósticos te aviso como mucho una vez por hora).");
 });
 
 test("varias: si dos colmenas piden reiniciar a la vez, se reinicia una vez y a la segunda se le dice que ya estaba", async () => {
@@ -439,7 +439,7 @@ test("varias: si dos colmenas piden reiniciar a la vez, se reinicia una vez y a 
     { nombre: "update", ok: false, reiniciar: false },
     { nombre: "versions", ok: false, reiniciar: false },
   ]);
-  assert.deepEqual(colmenas.facultad.resultados.map((r) => [r.id, r.ok, r.text]), [
+  assert.deepEqual(colmenas.trabajo.resultados.map((r) => [r.id, r.ok, r.text]), [
     ["r-1", true, "Ya me estaba reiniciando, por otro pedido."],
     ["u-1", false, "No lo hice: me estoy reiniciando por otro pedido. Pedilo de nuevo."],
     ["v-1", false, "No lo hice: me estoy reiniciando por otro pedido. Pedilo de nuevo."],
@@ -450,9 +450,9 @@ test("varias: si dos colmenas piden reiniciar a la vez, se reinicia una vez y a 
   assert.deepEqual(salidas, [1], "una sola salida");
   // Come again after the restart, with its answer lost: answered from its note, and not done.
   Q._olvidar();
-  colmenas.facultad.resultados.length = 0;
+  colmenas.trabajo.resultados.length = 0;
   assert.deepEqual(await Q.atenderPedidos([{ id: "r-1", name: "restart" }], null, OTRA), []);
-  assert.deepEqual(colmenas.facultad.resultados.map((r) => [r.ok, r.text]), [[true, "Ya lo había hecho (la primera respuesta no llegó): Ya me estaba reiniciando, por otro pedido."]]);
+  assert.deepEqual(colmenas.trabajo.resultados.map((r) => [r.ok, r.text]), [[true, "Ya lo había hecho (la primera respuesta no llegó): Ya me estaba reiniciando, por otro pedido."]]);
   assert.deepEqual(salidas, [1]);
 });
 
@@ -484,54 +484,54 @@ test("varias: dos acciones de dos colmenas no corren a la vez", async () => {
 // ---------- the apps of each ----------
 
 const FALTA = () => appFalsa("falta", { nombre: "Cuánto falta", run: (comando, texto) => `de la principal: ${texto}` });
-const FALTA_DE_OTRA = () => appFalsa("falta", { nombre: "Falta (facultad)", run: (comando, texto) => `de la facultad: ${texto}` });
+const FALTA_DE_OTRA = () => appFalsa("falta", { nombre: "Falta (trabajo)", run: (comando, texto) => `del trabajo: ${texto}` });
 
 test("varias: .colmena apps muestra las de cada colmena, y las de una sola con su nombre", async () => {
   await enLasDos();
   colmenas.principal.apps = [FALTA()];
   assert.equal(
     await colmena("apps"),
-    "🐝 Apps de la colmena «principal» (*colmena.example.org*):\n\n*Cuánto falta* (falta)\nLa app falta.\nComandos: .falta\n⏳ Sin aprobar: .colmena aprobar falta\n\n🐝 Todavía no hay apps en la colmena «facultad» (*otra.example.net*).\n\nUna aprobada anda por privado, y en cada grupo cuando un admin la prende ahí con .apps <app> on",
+    "🐝 Apps de la colmena «principal» (*colmena.example.org*):\n\n*Cuánto falta* (falta)\nLa app falta.\nComandos: .falta\n⏳ Sin aprobar: .colmena aprobar falta\n\n🐝 Todavía no hay apps en la colmena «trabajo» (*otra.example.net*).\n\nUna aprobada anda por privado, y en cada grupo cuando un admin la prende ahí con .apps <app> on",
   );
   assert.deepEqual(viajes(), [`GET ${UNA}/v1/apps token-a1`, `GET ${OTRA}/v1/apps token-b1`]);
-  assert.equal(await colmena("apps facultad"), "🐝 Todavía no hay apps en la colmena «facultad» (*otra.example.net*).");
+  assert.equal(await colmena("apps trabajo"), "🐝 Todavía no hay apps en la colmena «trabajo» (*otra.example.net*).");
   // One that doesn't answer isn't in the way of the other.
-  colmenas.facultad.falla = Object.assign(new TypeError("fetch failed"), { cause: Object.assign(new Error("x"), { code: "ECONNREFUSED" }) });
+  colmenas.trabajo.falla = Object.assign(new TypeError("fetch failed"), { cause: Object.assign(new Error("x"), { code: "ECONNREFUSED" }) });
   const texto = await colmena("apps");
   assert.ok(texto.startsWith("🐝 Apps de la colmena «principal»"), texto);
-  assert.ok(texto.includes("\n\n🐝 No pude hablar con la colmena «facultad»: no hay nadie atendiendo en esa dirección. Probá de nuevo en un rato.\n\n"), texto);
+  assert.ok(texto.includes("\n\n🐝 No pude hablar con la colmena «trabajo»: no hay nadie atendiendo en esa dirección. Probá de nuevo en un rato.\n\n"), texto);
 });
 
 test("varias: una app se aprueba de la colmena que la ofrece, y si la ofrecen dos hay que decir de cuál", async () => {
   await enLasDos();
   colmenas.principal.apps = [FALTA()];
-  colmenas.facultad.apps = [appFalsa("clima", { nombre: "Clima", comandos: ["clima"] })];
+  colmenas.trabajo.apps = [appFalsa("clima", { nombre: "Clima", comandos: ["clima"] })];
   // Offered by one alone: no name needed.
-  assert.equal(await colmena("aprobar clima"), "🐝 Aprobada *Clima*, de la colmena «facultad»: .clima. Por privado ya anda; en un grupo, cuando un admin la prenda ahí con .apps clima on");
+  assert.equal(await colmena("aprobar clima"), "🐝 Aprobada *Clima*, de la colmena «trabajo»: .clima. Por privado ya anda; en un grupo, cuando un admin la prenda ahí con .apps clima on");
   assert.deepEqual(F.appsColmena(OTRA).map((a) => a.app), ["clima"]);
   assert.equal(await colmena("aprobar nada"), "🐝 En las colmenas no hay ninguna app «nada». Las que hay: falta, clima.");
   assert.equal(await colmena("aprobar principal clima"), "🐝 En la colmena «principal» no hay ninguna app «clima». Las que hay: falta.");
   // Offered by both: said whose.
-  colmenas.facultad.apps.push(FALTA_DE_OTRA());
-  assert.equal(await colmena("aprobar falta"), "🐝 «falta» está en más de una colmena: principal y facultad. Decime de cuál: .colmena aprobar <colmena> falta");
+  colmenas.trabajo.apps.push(FALTA_DE_OTRA());
+  assert.equal(await colmena("aprobar falta"), "🐝 «falta» está en más de una colmena: principal y trabajo. Decime de cuál: .colmena aprobar <colmena> falta");
   assert.deepEqual(A.appsAprobadas().map((a) => a.app), ["clima"]);
-  assert.equal(await colmena("aprobar facultad falta"), "🐝 Aprobada *Falta (facultad)*, de la colmena «facultad»: .falta. Por privado ya anda; en un grupo, cuando un admin la prenda ahí con .apps falta on");
+  assert.equal(await colmena("aprobar trabajo falta"), "🐝 Aprobada *Falta (trabajo)*, de la colmena «trabajo»: .falta. Por privado ya anda; en un grupo, cuando un admin la prenda ahí con .apps falta on");
 });
 
 test("varias: de dos apps que se escribirían igual queda la que se aprobó primero, y lo dice", async () => {
   await enLasDos();
   colmenas.principal.apps = [FALTA(), appFalsa("tiempo", { nombre: "Tiempo", comandos: ["clima"] })];
-  colmenas.facultad.apps = [FALTA_DE_OTRA(), appFalsa("clima", { nombre: "Clima", comandos: ["clima"] })];
-  await colmena("aprobar facultad falta");
+  colmenas.trabajo.apps = [FALTA_DE_OTRA(), appFalsa("clima", { nombre: "Clima", comandos: ["clima"] })];
+  await colmena("aprobar trabajo falta");
   await colmena("aprobar clima");
   // The same id from the other hive.
-  assert.equal(await colmena("aprobar principal falta"), "🐝 No la puedo aprobar: ya tenés aprobada *Falta (facultad)* (falta) de la colmena «facultad», y las dos se escribirían igual. Si querés esta, primero sacá la otra: .colmena revocar falta");
+  assert.equal(await colmena("aprobar principal falta"), "🐝 No la puedo aprobar: ya tenés aprobada *Falta (trabajo)* (falta) de la colmena «trabajo», y las dos se escribirían igual. Si querés esta, primero sacá la otra: .colmena revocar falta");
   // Another id, with a command the other hive's app has.
-  assert.equal(await colmena("aprobar tiempo"), "🐝 No la puedo aprobar: .clima ya es de *Clima*, de la colmena «facultad», que tenés aprobada. Si querés esta, primero sacá la otra: .colmena revocar clima");
+  assert.equal(await colmena("aprobar tiempo"), "🐝 No la puedo aprobar: .clima ya es de *Clima*, de la colmena «trabajo», que tenés aprobada. Si querés esta, primero sacá la otra: .colmena revocar clima");
   assert.deepEqual(F.appsColmena(UNA), []);
   assert.deepEqual(F.appsColmena(OTRA).map((a) => a.app), ["clima", "falta"]);
   // Taken back, the other's can be approved.
-  assert.equal(await colmena("revocar falta"), "🐝 Listo: *Falta (facultad)* ya no anda en esta Claudia.");
+  assert.equal(await colmena("revocar falta"), "🐝 Listo: *Falta (trabajo)* ya no anda en esta Claudia.");
   assert.equal(await colmena("aprobar principal falta"), "🐝 Aprobada *Cuánto falta*, de la colmena «principal»: .falta. Por privado ya anda; en un grupo, cuando un admin la prenda ahí con .apps falta on");
   assert.deepEqual(A.appsAprobadas().map((a) => [a.app, a.servidor]), [["falta", UNA], ["clima", OTRA]]);
 });
@@ -539,7 +539,7 @@ test("varias: de dos apps que se escribirían igual queda la que se aprobó prim
 test("varias: un comando va a la colmena de su app, con el token de esa, y a la otra no le llega", async () => {
   await enLasDos();
   colmenas.principal.apps = [FALTA()];
-  colmenas.facultad.apps = [appFalsa("clima", { nombre: "Clima", comandos: ["clima"], run: () => "🌤️ 24 grados" })];
+  colmenas.trabajo.apps = [appFalsa("clima", { nombre: "Clima", comandos: ["clima"], run: () => "🌤️ 24 grados" })];
   await colmena("aprobar falta");
   await colmena("aprobar clima");
   pedidos.length = 0;
@@ -552,7 +552,7 @@ test("varias: un comando va a la colmena de su app, con el token de esa, y a la 
   assert.deepEqual(await correr("falta", "navidad"), ["de la principal: navidad"]);
   assert.deepEqual(viajes(), [`POST ${OTRA}/v1/apps/clima/invoke token-b1`, `POST ${UNA}/v1/apps/falta/invoke token-a1`]);
   // Out of one hive, its apps stop and the other's go on.
-  await colmena("salir facultad");
+  await colmena("salir trabajo");
   assert.equal(A.pluginDeLaColmena("clima"), null);
   assert.deepEqual(A.appsEn("59899111222@s.whatsapp.net").map((a) => a.app), ["falta"]);
   assert.deepEqual(await correr("falta", "reyes"), ["de la principal: reyes"]);

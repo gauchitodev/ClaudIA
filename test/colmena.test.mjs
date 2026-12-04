@@ -444,7 +444,7 @@ test("colmena: con el estado de verdad, el aviso trae cada clave del protocolo y
   // A group with its people, a private chat, someone in the database: what the bot knows and must not tell.
   const grupo = "120363000000000001@g.us";
   const persona = "200000000000042@lid";
-  guardarVarios(client, { [grupo]: { id: grupo, subject: "Ventas UDELAR secreto", participants: [{ id: persona, admin: "admin" }] } });
+  guardarVarios(client, { [grupo]: { id: grupo, subject: "Ventas del barrio secreto", participants: [{ id: persona, admin: "admin" }] } });
   client.chats[grupo].messages = { A: { key: { id: "A" }, message: { conversation: "un mensaje del grupo" } } };
   client.chats["59899000042@s.whatsapp.net"] = { id: "59899000042@s.whatsapp.net", name: "Ana Privada", messages: { B: {} } };
   F.initDataDB({ sender: persona, chat: grupo, isGroup: true, pushName: "Ana Privada" });
@@ -468,7 +468,7 @@ test("colmena: con el estado de verdad, el aviso trae cada clave del protocolo y
   assert.ok(cable.users >= 1);
   assert.equal(typeof cable.database_bytes, "number");
   const texto = JSON.stringify(cable);
-  for (const secreto of [grupo, persona, "@g.us", "@lid", "@s.whatsapp.net", "59899", "Ventas UDELAR", "Ana Privada", "un mensaje del grupo", "token-1"]) assert.ok(!texto.includes(secreto), `el aviso lleva «${secreto}»`);
+  for (const secreto of [grupo, persona, "@g.us", "@lid", "@s.whatsapp.net", "59899", "Ventas del barrio", "Ana Privada", "un mensaje del grupo", "token-1"]) assert.ok(!texto.includes(secreto), `el aviso lleva «${secreto}»`);
 });
 
 test("colmena: el aviso sale con WhatsApp desconectado, y dice que lo está", async () => {
