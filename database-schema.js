@@ -463,8 +463,8 @@ export function ponerAlDia(db) {
       PRIMARY KEY (empresa, usuario)
     )
   `);
-  // What someone has worked in each post, in a group: their level in it, which they keep when they leave a company.
-  // ultimo_cobro is the last day they were paid as an employee.
+  // What someone worked in each post, in a group, until 3.22: since then a post is a trade and its experience is the
+  // trade's (laburos_experiencia, below). Left as it was, read by nobody, as a copy of what the migration took.
   db.exec(`
     CREATE TABLE IF NOT EXISTS empresas_experiencia (
       chat TEXT NOT NULL,
@@ -475,6 +475,22 @@ export function ponerAlDia(db) {
       PRIMARY KEY (chat, usuario, puesto)
     )
   `);
+  // vino_de: the trade someone had when they were hired ('' with none). Whoever comes from the post's trade, or from a
+  // kindred one, yields more in it (lib/empresas.js).
+  if (!db.prepare(`PRAGMA table_info(empresas_empleados)`).all().some((c) => c.name === "vino_de")) db.exec(`ALTER TABLE empresas_empleados ADD COLUMN vino_de TEXT DEFAULT ''`);
+  // What someone worked in the trades of a group they're not in now (lib/laburos.js): coming back to one is coming back
+  // to its level. The current trade's is laburos.cobros, as always.
+  const habiaExperiencia = db.prepare(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'laburos_experiencia'`).get();
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS laburos_experiencia (
+      chat TEXT NOT NULL,
+      usuario TEXT NOT NULL,
+      oficio TEXT NOT NULL,
+      cobros INTEGER DEFAULT 0,
+      PRIMARY KEY (chat, usuario, oficio)
+    )
+  `);
+  if (!habiaExperiencia) unificarExperiencia(db);
 
   // The payday scenes (lib/escenas.js). laburos_fama is each one's fame in a group, moved by what they choose in the
   // scenes: picaro (+ pícaro, − honesto) and valiente (+ valiente, − cagón); ultima is the last scene they got, so it
@@ -1750,4 +1766,46 @@ function migrarParejasViejas(db) {
     }
   })();
   console.log(`🟢 Migración: parejas pasadas a tablas propias (${parejas} parejas, ${pedidos} pedidos pendientes, ${ex} ex)`);
+}
+
+// Migration (3.22): every post of a company is a trade, and someone's level in a post is their level in that trade.
+// Runs once, when laburos_experiencia is first created. Three posts take their trade's key (the transportista's chofer
+// is a camionero, the tambo's ordeñador a tambero, the boliche's DJ residente a dj), in the staff and in the offers on
+// the table. What each one worked in a post (empresas_experiencia) goes to that trade: added to what they had in it as
+// their trade, since those were other days (a day paid by a company wasn't paid by the trade), or kept for when they
+// take it. And whoever works in a company has the post's trade as theirs from now on, with what they had in the one
+// before kept, and noted as where they came from (vino_de). Nobody loses a payday.
+function unificarExperiencia(db) {
+  const RENOMBRADOS = [["camionero", "chofer"], ["tambero", "ordenador"], ["dj", "residente"]];
+  const oficioDe = (puesto) => RENOMBRADOS.find(([, viejo]) => viejo === puesto)?.[0] || puesto;
+  const fila = (chat, usuario) => db.prepare(`SELECT laburo, cobros, ultimo_cobro FROM laburos WHERE chat = ? AND usuario = ?`).get(chat, usuario);
+  const guardar = (chat, usuario, oficio, cobros) => db.prepare(`INSERT INTO laburos_experiencia (chat, usuario, oficio, cobros) VALUES (?, ?, ?, ?) ON CONFLICT(chat, usuario, oficio) DO UPDATE SET cobros = cobros + excluded.cobros`).run(chat, usuario, oficio, cobros);
+  let sumadas = 0;
+  let pasados = 0;
+  db.transaction(() => {
+    for (const [tipo, viejo] of RENOMBRADOS) {
+      for (const tabla of ["empresas_empleados", "empresas_ofertas"]) db.prepare(`UPDATE ${tabla} SET puesto = ? WHERE puesto = ? AND empresa IN (SELECT id FROM empresas WHERE tipo = ?)`).run(tipo, viejo, tipo);
+    }
+    for (const x of db.prepare(`SELECT chat, usuario, puesto, cobros FROM empresas_experiencia WHERE cobros > 0`).all()) {
+      const oficio = oficioDe(x.puesto);
+      if (fila(x.chat, x.usuario)?.laburo === oficio) db.prepare(`UPDATE laburos SET cobros = cobros + ? WHERE chat = ? AND usuario = ?`).run(x.cobros, x.chat, x.usuario);
+      else guardar(x.chat, x.usuario, oficio, x.cobros);
+      sumadas++;
+    }
+    const empleados = db.prepare(`SELECT e.chat, emp.id, emp.usuario, emp.puesto, emp.desde FROM empresas_empleados emp JOIN empresas e ON e.id = emp.empresa WHERE emp.usuario != ''`).all();
+    for (const x of empleados) {
+      const antes = fila(x.chat, x.usuario);
+      db.prepare(`UPDATE empresas_empleados SET vino_de = ? WHERE id = ?`).run(antes?.laburo || "", x.id);
+      if (antes?.laburo === x.puesto) continue;
+      if (antes?.laburo && antes.cobros > 0) guardar(x.chat, x.usuario, antes.laburo, antes.cobros);
+      const traia = db.prepare(`SELECT cobros FROM laburos_experiencia WHERE chat = ? AND usuario = ? AND oficio = ?`).get(x.chat, x.usuario, x.puesto)?.cobros || 0;
+      db.prepare(`DELETE FROM laburos_experiencia WHERE chat = ? AND usuario = ? AND oficio = ?`).run(x.chat, x.usuario, x.puesto);
+      // The last day they were paid as an employee goes with them: the day's pay is one.
+      const pagado = db.prepare(`SELECT MAX(ultimo_cobro) AS dia FROM empresas_experiencia WHERE chat = ? AND usuario = ?`).get(x.chat, x.usuario)?.dia || "";
+      if (antes) db.prepare(`UPDATE laburos SET laburo = ?, cobros = ?, ultimo_cobro = MAX(ultimo_cobro, ?) WHERE chat = ? AND usuario = ?`).run(x.puesto, traia, pagado, x.chat, x.usuario);
+      else db.prepare(`INSERT INTO laburos (chat, usuario, laburo, desde, ultimo_cobro, cobros) VALUES (?, ?, ?, ?, ?, ?)`).run(x.chat, x.usuario, x.puesto, x.desde, pagado, traia);
+      pasados++;
+    }
+  })();
+  if (sumadas || pasados) console.log(`🟢 Migración: la experiencia de los puestos pasó a sus oficios (${sumadas} puesto(s) con experiencia, ${pasados} empleado(s) con el oficio de su puesto)`);
 }

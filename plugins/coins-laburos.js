@@ -1,7 +1,7 @@
-import { textoLaburos, buscarOficio, tomarLaburo, renunciar } from "../lib/laburos.js";
+import { textoLaburos, textoRubro, buscarOficio, buscarRubro, tomarLaburo, renunciar } from "../lib/laburos.js";
 import { cobrarConEscena, anotarMensajeDeEscena, elegirEnEscena } from "../lib/escenas.js";
 import { marcarMensajeDeJuego } from "../lib/mensajes-de-juego.js";
-import { jornadaDelPatron, cobrarComoEmpleado, yaCobroComoEmpleado, renunciarAlPuesto } from "../lib/empresas.js";
+import { jornadaDelPatron, cobrarComoEmpleado, renunciarAlPuesto, EMPRESAS } from "../lib/empresas.js";
 
 const plugin = {};
 plugin.cmd = ["laburos", "laburo", "trabajo", "trabajos", "cobrar", "renunciar", "elegir"];
@@ -23,8 +23,8 @@ plugin.run = async (m, { client, command, args }) => {
     // With no money there for the wage, they collect their trade's wage as always, after the notice to the owner.
     const empleado = cobrarComoEmpleado(m.chat, m.sender);
     if (empleado && !empleado.sinCaja) return client.sendText(m.chat, empleado.ok ? empleado.mensaje : `❌ ${empleado.error}`, m, empleado.mentions ? { mentions: empleado.mentions } : {});
-    // One pay a day: paid as an employee and then out of the company (they quit, or were fired), the trade's waits.
-    if (!empleado && yaCobroComoEmpleado(m.chat, m.sender)) return client.sendText(m.chat, "❌ Ya cobraste hoy. El sueldo es una vez por día.", m);
+    // One pay a day: paid as an employee and then out of the company (they quit, or were fired), the trade's waits,
+    // since the employee's pay is noted in their trade's row (the post's trade is theirs: lib/empresas.js).
     // The trade's own payday: the day's event or, some days, a scene to answer (lib/escenas.js).
     const r = cobrarConEscena(m.chat, m.sender);
     const propio = r.ok ? r.mensaje : `❌ ${r.error}`;
@@ -57,8 +57,11 @@ plugin.run = async (m, { client, command, args }) => {
     return client.sendText(m.chat, r.ok ? r.mensaje : `❌ ${r.error}`, m);
   }
 
-  // .laburos / .laburo with no name → the list; .laburo <name> → take it
+  // .laburos / .laburo with no name → the list; .laburos <rubro> → that rubro's trades; .laburo <name> → take it. A
+  // word that is both ("oficina") is the rubro with .laburos and the trade with .laburo.
   const clave = buscarOficio(args.join(" "));
+  const rubro = buscarRubro(args.join(" "));
+  if (rubro && (!clave || ["laburos", "trabajos"].includes(cmd))) return client.sendText(m.chat, textoRubro(m.chat, m.sender, rubro, (k) => EMPRESAS[k] || null), m);
   if (!clave) {
     if (args.length > 0) return client.sendText(m.chat, "Ese laburo no existe. Mirá la lista con .laburos", m);
     return client.sendText(m.chat, textoLaburos(m.chat, m.sender), m);

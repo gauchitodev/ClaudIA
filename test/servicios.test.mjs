@@ -78,7 +78,7 @@ test("servicios: se rompe el camión, se elige al mecánico, pone precio, se cie
   oficio(chat, CARLA, "mecanico", 0);
   const e = empresaConCamionPorRomperse(chat);
   const r = EM.jornadaDelPatron(chat, ANA);
-  assert.match(r.mensaje, /¿A quién se lo llevás\?\n1️⃣ @300000000000082 \(mecánico nv\. 6\)\n2️⃣ @300000000000083 \(mecánico nv\. 1\)\n3️⃣ El taller del pueblo — \d+ UruCoins, y no regatea/);
+  assert.match(r.mensaje, /¿A quién llamás\?\n1️⃣ @300000000000082 \(mecánico nv\. 6\)\n2️⃣ @300000000000083 \(mecánico nv\. 1\)\n3️⃣ El taller del pueblo — \d+ UruCoins, y no regatea/);
   assert.deepEqual(new Set(r.mentions), new Set([ANA, BETO, CARLA]));
   // Only the one served picks, with the bare number too.
   const m = { chat, sender: ANA, senderJid: "", text: "1", isGroup: true, message: {} };
@@ -215,4 +215,31 @@ test("servicios: el número suelto no se lo roba a un juego ni a un mensaje cita
   await Hook.before(m, { client, chat: { monedas: 1 } });
   assert.equal(globalThis.enviados.length, antes);
   assert.equal(S.servicioDe(chat, ANA).estado, "opciones");
+});
+
+test("a cada empresa la arreglan los de su rubro: a las vacas del tambo, los veterinarios y la veterinaria del pueblo", () => {
+  const chat = "tambo-roto@g.us";
+  grupo(chat);
+  oficio(chat, ANA, "tambero", L.cobrosParaNivel(10));
+  oficio(chat, BETO, "veterinario", L.cobrosParaNivel(4));
+  oficio(chat, CARLA, "mecanico", L.cobrosParaNivel(2));
+  fijarSaldo(F, chat, ANA, 2000);
+  assert.equal(EM.fundar(chat, ANA, "Tambo Ana").ok, true);
+  const e = EM.empresaDe(chat, ANA);
+  db.prepare(`UPDATE empresas SET caja = 500 WHERE id = ?`).run(e.id);
+  db.prepare(`UPDATE empresas_bienes SET estado = 10 WHERE empresa = ?`).run(e.id);
+  EM._dep.azar = () => 0;
+  const r = EM.jornadaDelPatron(chat, ANA);
+  assert.match(r.mensaje, /Lote de Holando de \*Tambo Ana\*, fuera de servicio\. ¿A quién llamás\?\n1️⃣ @300000000000082 \(veterinario nv\. 4\)\n2️⃣ @300000000000083 \(mecánico nv\. 2\)\n3️⃣ La veterinaria del pueblo — \d+ UruCoins/);
+
+  // An estudio contable with nobody of its rubro in the group: the town's own taller, and Claudia says who's missing.
+  const otro = "estudio-roto@g.us";
+  grupo(otro);
+  oficio(otro, ANA, "contador", L.cobrosParaNivel(10));
+  fijarSaldo(F, otro, ANA, 2000);
+  assert.equal(EM.fundar(otro, ANA, "Estudio Ana").ok, true);
+  const est = EM.empresaDe(otro, ANA);
+  db.prepare(`UPDATE empresas SET caja = 500 WHERE id = ?`).run(est.id);
+  db.prepare(`UPDATE empresas_bienes SET estado = 10 WHERE empresa = ?`).run(est.id);
+  assert.match(EM.jornadaDelPatron(otro, ANA).mensaje, /Bolsa de boletas de \*Estudio Ana\*, fuera de servicio\. ¿A quién llamás\?[^]*1️⃣ El taller del pueblo[^]*_\(en este pueblo no hay un contador ni para remedio: queda el taller del pueblo\)_/);
 });

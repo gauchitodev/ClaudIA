@@ -24,6 +24,7 @@ import { sinPermisoEn } from "../lib/menu.js";
 import { tipear, grabar } from "../lib/ritmo.js";
 import { hablaCon, hablar, maxLetrasDeVoz } from "../lib/voz.js";
 import { laburoDe, nombreDeOficio, hablaDeLaburoOPlata } from "../lib/laburos.js";
+import { empleoDe } from "../lib/empresas.js";
 import { famaParaPrompt } from "../lib/escenas.js";
 import { bienesParaPrompt } from "../lib/tienda.js";
 import { puebloParaPrompt, hablaDelPueblo } from "../lib/pueblo.js";
@@ -398,7 +399,10 @@ async function contestar(m, { client, participants, isAdmin, isMod, isOwner, use
   const deLaburo = hablaDeLaburoOPlata(m.text, m.quoted?.text, ...antes.map((e) => e.m.text));
   const laburo = deLaburo ? laburoDe(m.chat, m.sender) : null;
   if (laburo) {
-    partes.push(`En el juego de roles del grupo, ${nombre} trabaja de ${nombreDeOficio(laburo.oficio, generoDe(m.sender)).toLowerCase()} (${laburo.oficio.desc}). Podés usarlo para chicanear o hacer referencia si viene al caso, sin forzarlo.`);
+    // Whoever works in a company has its post as their trade (lib/empresas.js): where, too.
+    const empleo = empleoDe(m.chat, m.sender);
+    const donde = empleo ? ` en ${empleo.empresa.nombre}, la empresa de ${nombreDe(empleo.empresa.patron)}` : "";
+    partes.push(`En el juego de roles del grupo, ${nombre} trabaja de ${nombreDeOficio(laburo.oficio, generoDe(m.sender)).toLowerCase()}${donde} (${laburo.oficio.desc}). Podés usarlo para chicanear o hacer referencia si viene al caso, sin forzarlo.`);
     // And the nickname the payday scenes earned them (lib/escenas.js), to tease them with as she does with the trade.
     const fama = famaParaPrompt(m.chat, m.sender, nombre);
     if (fama) partes.push(fama);

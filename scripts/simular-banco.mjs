@@ -18,6 +18,9 @@
 // each, the three again with the heir, apart, so the runs the bank was tuned with stay as they were (his money moves
 // the town, and with it everyone's dice). From the command line, a third word "heredero" runs them with him:
 // node scripts/simular-banco.mjs 10 normal heredero
+// And with empresas (that word on the command line), a boss for each kind of company there is (lib/empresas.js: every
+// trade founds its own but the político), to see that a town full of them still holds: node scripts/simular-banco.mjs
+// 10 normal empresas. test/banco-simulacion-empresas.test.mjs runs it.
 import fs from "fs";
 import os from "os";
 import path from "path";
@@ -69,7 +72,7 @@ const ESCENARIOS = {
 
 // Runs the weeks on the database already open (database-functions.js's), in its own group. Returns { semanas
 // (one report a week), final, problemas }. With heredero, the heir plays too.
-export async function simular({ semanas = 8, escenario = "normal", semilla = 7, heredero: conHeredero = false, chat = `sim-${escenario}${conHeredero ? "-heredero" : ""}@g.us`, log = () => {} } = {}) {
+export async function simular({ semanas = 8, escenario = "normal", semilla = 7, heredero: conHeredero = false, empresas: tipos = [], chat = `sim-${escenario}${conHeredero ? "-heredero" : ""}${tipos.length ? "-empresas" : ""}@g.us`, log = () => {} } = {}) {
   const azar = dado(semilla);
   const entero = (n) => Math.floor(azar() * n);
   B._dep.azar = entero;
@@ -102,6 +105,16 @@ export async function simular({ semanas = 8, escenario = "normal", semilla = 7, 
     db.prepare(`INSERT INTO empresas (chat, patron, tipo, nombre, caja, fundada, visto, categoria, categoria_max) VALUES (?, ?, 'camionero', 'Fletes Herencia', 0, ?, ?, 0, 0)`).run(chat, heredero.id, INICIO, Date.now());
     herencia = db.prepare(`SELECT id FROM empresas WHERE chat = ? AND patron = ?`).get(chat, heredero.id).id;
     db.prepare(`INSERT INTO empresas_bienes (empresa, bien, comprado) VALUES (?, 'camion', ?)`).run(herencia, INICIO);
+  }
+  // A boss for each kind of company asked for, founded the first day with its starting good (see diaDeEmpresa).
+  const patrones = tipos.map((tipo, i) => ({ nombre: `patron-${tipo}`, tipo, id: `30000000000080${String(i).padStart(2, "0")}@lid`, retirado: 0, compras: 0, sueldos: 0, services: 0 }));
+  for (const p of patrones) {
+    const def = E.EMPRESAS[p.tipo];
+    initDataDB({ chat, sender: p.id, senderJid: "", pushName: p.nombre });
+    moverCoins(chat, p.id, 300, "test_carga");
+    db.prepare(`INSERT OR REPLACE INTO laburos (chat, usuario, laburo, desde, ultimo_cobro, cobros) VALUES (?, ?, ?, ?, '', ?)`).run(chat, p.id, p.tipo, INICIO - 90 * DIA, L.cobrosParaNivel(10));
+    const id = db.prepare(`INSERT INTO empresas (chat, patron, tipo, nombre, caja, fundada, visto, categoria, categoria_max) VALUES (?, ?, ?, ?, 0, ?, ?, 0, 0)`).run(chat, p.id, p.tipo, `${def.nombre} Sim`, INICIO, Date.now()).lastInsertRowid;
+    db.prepare(`INSERT INTO empresas_bienes (empresa, bien, comprado) VALUES (?, ?, ?)`).run(id, def.inicial, INICIO);
   }
   const saldo = (g) => getSaldoCoins(chat, g.id);
   const de = (nombre) => gente.find((g) => g.nombre === nombre);
@@ -178,7 +191,7 @@ export async function simular({ semanas = 8, escenario = "normal", semilla = 7, 
       }
       const rindes = E.bienesDe(h).filter((b) => b.def.rinde).map((b) => b.def.rinde).sort((a, b) => b - a);
       const choferes = rindes.slice(1, 3);
-      const sueldos = choferes.length * Math.ceil(E.EMPRESAS.camionero.puestos.chofer.sueldo * E.EMPRESA.NPC_SUELDO);
+      const sueldos = choferes.length * Math.ceil(E.EMPRESAS.camionero.puestos.camionero.sueldo * E.EMPRESA.NPC_SUELDO);
       const factura = Math.round(((rindes[0] || 0) * 1.45 + choferes.reduce((s, r) => s + r * E.EMPRESA.NPC_RINDE, 0)) * P.modificador(chat, "empresa:camionero", ahora) * esc.ingresos);
       const impuesto = P.cobrarImpuesto(chat, factura);
       db.prepare(`UPDATE empresas SET caja = MAX(0, caja + ? - ?), facturado = facturado + ? WHERE id = ?`).run(factura - impuesto, sueldos, factura, herencia);
@@ -197,6 +210,9 @@ export async function simular({ semanas = 8, escenario = "normal", semilla = 7, 
         cuenta.herederoBajo = ahoraEs < antes;
       }
     }
+
+    // The bosses of every kind of company, a day each.
+    for (const p of patrones) diaDeEmpresa(chat, p, d, ahora, esc, cuenta);
 
     // What each one does with the bank.
     const yo = (n) => de(n).id;
@@ -263,7 +279,7 @@ export async function simular({ semanas = 8, escenario = "normal", semilla = 7, 
     }
 
     // The limits, every day.
-    for (const g of gente) {
+    for (const g of [...gente, ...patrones]) {
       const s = saldo(g);
       minimo = Math.min(minimo, s);
       if (s < 0) problemas.push(`día ${d}: ${g.nombre} quedó en ${s}`);
@@ -317,7 +333,20 @@ export async function simular({ semanas = 8, escenario = "normal", semilla = 7, 
     interesesSobreIngresos: Math.round((banco.intereses / Math.max(1, cuenta.ingresos + cuenta.facturado)) * 1000) / 10,
     minimo,
     morososAlFinal: B.enElClearing(chat, INICIO + semanas * 7 * DIA).filter((x) => x.estado === "moroso").map((x) => gente.find((g) => g.id === x.usuario)?.nombre),
+    // Each boss's company at the end: what it billed, its category, its caja, and what its owner took out.
+    empresas: patrones.map((p) => {
+      const e = E.empresaDe(chat, p.id);
+      return { tipo: p.tipo, facturado: e.facturado, categoria: E.CATEGORIAS[E.categoriaEmpresa(e, INICIO + semanas * 7 * DIA)].nombre, caja: e.caja, retirado: p.retirado, bienes: E.bienesDe(e).length, sueldos: p.sueldos, services: p.services };
+    }),
   };
+  // No kind of company runs away from the rest: what each billed stays near the middle one's (the town's events and
+  // the goods' prices make the difference, not the kind).
+  if (patrones.length) {
+    const facturas = final.empresas.map((x) => x.facturado).sort((a, b) => a - b);
+    const mediana = facturas[Math.floor(facturas.length / 2)];
+    for (const x of final.empresas) if (x.facturado > mediana * 1.5 || x.facturado < mediana / 1.5) problemas.push(`${x.tipo} facturó ${x.facturado}, lejos de la mitad (${mediana})`);
+    for (const x of final.empresas) if (x.caja < 0) problemas.push(`${x.tipo} quedó con la caja en ${x.caja}`);
+  }
   // The deposits' interest is the bank's only faucet: it must stay a small share of what the town earns.
   if (final.interesesSobreIngresos > 8) problemas.push(`los plazos fijos pagaron ${final.interesesSobreIngresos} % de lo que ganó el pueblo`);
   // What the bank lent is bounded: no debt runs away.
@@ -326,18 +355,86 @@ export async function simular({ semanas = 8, escenario = "normal", semilla = 7, 
   return { semanas: reportes, final, problemas };
 }
 
+// A day of a boss's company: its best good is worked by its owner (at level 10, +45 %) and each other one by one of
+// Claudia's own (NPC_RINDE, paid NPC_SUELDO times the operario's going wage from the caja, as long as it has the
+// money); it bills into the caja less the town's tax, wears out what it worked (a service when it's due, if the caja
+// pays it), buys the next good once the category and the caja let it (the bigger ones first, then the upgrade), and
+// on the last day of each week its owner takes out what's over RESERVA and the next good it's saving for, paying the
+// DGI. Every number is lib/empresas.js's and the town's, lib/pueblo.js's; no dice, so the town's are the same ones
+// until the money moves it.
+const RESERVA = 1000;
+function diaDeEmpresa(chat, p, d, ahora, esc, cuenta) {
+  const e = E.empresaDe(chat, p.id);
+  const operario = Object.values(e.def.puestos).find((x) => x.tipo === "operario");
+  const sueldoNPC = Math.ceil(operario.sueldo * E.EMPRESA.NPC_SUELDO);
+  const precios = P.modificador(chat, "precios", ahora);
+  const todos = E.bienesDe(e);
+  const mejora = (cual) => todos.some((b) => b.def.mejora === cual);
+  let caja = e.caja;
+  let factura = 0;
+  todos.filter((b) => b.def.rinde).sort((a, b) => b.def.rinde - a.def.rinde).forEach((b, i) => {
+    if (i > 0) {
+      if (caja < sueldoNPC) return;
+      caja -= sueldoNPC;
+      p.sueldos += sueldoNPC;
+    }
+    factura += b.def.rinde * (i === 0 ? L.factorNivel(10) : E.EMPRESA.NPC_RINDE);
+    let estado = b.estado - Math.max(1, Math.round(E.EMPRESA.DESGASTE_USO * (mejora("desgaste") ? E.EMPRESA.MEJORA_DESGASTE : 1)));
+    if (estado < E.EMPRESA.SERVICE_ATRASADO) {
+      const costo = Math.ceil(b.def.precio * precios * E.EMPRESA.SERVICE_COSTO * ((100 - estado) / 100));
+      if (caja >= costo) {
+        caja -= costo;
+        p.services += costo;
+        estado = 100;
+      }
+    }
+    db.prepare(`UPDATE empresas_bienes SET estado = ? WHERE id = ?`).run(Math.max(0, estado), b.id);
+  });
+  factura = Math.round(factura * (1 + (mejora("ingresos") ? E.EMPRESA.MEJORA_INGRESOS : 0)) * P.modificador(chat, `empresa:${p.tipo}`, ahora) * esc.ingresos);
+  const impuesto = P.cobrarImpuesto(chat, factura);
+  caja += factura - impuesto;
+  db.prepare(`UPDATE empresas SET caja = ?, facturado = facturado + ? WHERE id = ?`).run(caja, factura, e.id);
+  P.registrarHecho(chat, "facturacion", { monto: factura }, ahora);
+  cuenta.facturado += factura;
+  cuenta.impuesto += impuesto;
+  // The next good the category lets it have, if the caja pays for it and keeps something.
+  const ahoraEs = E.empresaDe(chat, p.id);
+  const categoria = E.categoriaEmpresa(ahoraEs, ahora);
+  const tiene = new Set(todos.map((b) => b.bien));
+  const [clave, def] = Object.entries(e.def.bienes).filter(([k, b]) => !tiene.has(k) && b.categoria <= categoria).sort(([, a], [, b]) => (b.rinde || 0) - (a.rinde || 0))[0] || [];
+  const precio = def ? Math.round(def.precio * precios) : 0;
+  if (def && caja >= precio + 300 && todos.length < E.CATEGORIAS[categoria].puestos + 1) {
+    caja -= precio;
+    db.prepare(`UPDATE empresas SET caja = ? WHERE id = ?`).run(caja, e.id);
+    db.prepare(`INSERT INTO empresas_bienes (empresa, bien, comprado) VALUES (?, ?, ?)`).run(e.id, clave, ahora);
+    p.compras++;
+  }
+  // The week's withdrawal, paying the DGI: what's over the reserve and the next good it's saving for (the one the
+  // next category asks for, when there's one to buy).
+  const ahorro = RESERVA + (def && caja < precio + 300 ? precio : Object.values(e.def.bienes).filter((b) => !tiene.has(Object.keys(e.def.bienes).find((k) => e.def.bienes[k] === b)) && b.rinde).map((b) => Math.round(b.precio * precios)).sort((a, b) => a - b)[0] || 0);
+  if (d % 7 === 6 && caja > ahorro) {
+    const retiro = caja - ahorro;
+    db.prepare(`UPDATE empresas SET caja = caja - ? WHERE id = ?`).run(retiro, e.id);
+    ganarCoins(chat, p.id, Math.round(retiro * (1 - E.EMPRESA.IMPUESTO_RETIRO)), "test_retiro");
+    p.retirado += retiro;
+  }
+}
+
 // Run as a script: a database of its own in a temp folder.
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const semanas = Number(process.argv[2]) || 8;
   const escenarios = process.argv[3] && ESCENARIOS[process.argv[3]] ? [process.argv[3]] : Object.keys(ESCENARIOS);
   const heredero = process.argv.slice(3).includes("heredero");
+  const empresas = process.argv.slice(3).includes("empresas") ? Object.keys(E.EMPRESAS) : [];
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "claudia-sim-banco-"));
   process.chdir(dir);
   loadDatabase();
   for (const escenario of escenarios) {
-    console.log(`\n=== ${escenario.toUpperCase()}: ${semanas} semanas, ${PERFILES.length} jugadores${heredero ? " y el heredero" : ""} ===`);
-    const r = await simular({ semanas, escenario, heredero, log: (l) => console.log(l) });
-    console.log("final:", JSON.stringify(r.final));
+    console.log(`\n=== ${escenario.toUpperCase()}: ${semanas} semanas, ${PERFILES.length} jugadores${heredero ? " y el heredero" : ""}${empresas.length ? ` y ${empresas.length} patrones` : ""} ===`);
+    const r = await simular({ semanas, escenario, heredero, empresas, log: (l) => console.log(l) });
+    const { empresas: deEmpresas, ...final } = r.final;
+    console.log("final:", JSON.stringify(final));
+    for (const x of deEmpresas) console.log(`  ${x.tipo.padEnd(12)} facturó ${String(x.facturado).padStart(6)} · ${x.categoria.padEnd(17)} · ${x.bienes} bienes · caja ${String(x.caja).padStart(5)} · retiró ${String(x.retirado).padStart(5)} · sueldos ${String(x.sueldos).padStart(5)} · services ${x.services}`);
     console.log(r.problemas.length ? `⚠️ problemas:\n${r.problemas.join("\n")}` : "✅ sin problemas: nadie bajo cero, la tasa en sus límites, ni plata de la nada ni deudas que se disparan");
   }
   fs.rmSync(dir, { recursive: true, force: true });

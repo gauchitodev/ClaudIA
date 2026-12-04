@@ -114,7 +114,7 @@ test("laburos en el género de la persona: tambera, maestro, desocupada; la list
   fijarSaldo(F, G, L(801), 100);
   assert.match(La.tomarLaburo(G, L(801), "tambero").mensaje, /de ahora en más sos \*tambera\*\./);
   assert.equal(La.etiquetaLaburo(G, L(801)), "🐄 Tambera");
-  assert.match(La.textoLaburos(G, L(801)), /🐄 \*Tambero\* — [\s\S]*Ahora sos tambera, /);
+  assert.match(La.textoLaburos(G, L(801)), /🐄 Tambero \d+[\s\S]*Ahora sos tambera, /);
   assert.match(Pf.textoPerfil(G, L(801), F.getUser(L(801)), true).texto, /\n💼 🐄 Tambera, /);
   assert.match(La.renunciar(G, L(801)).mensaje, /^Renunciaste a tambera\. Ahora sos desocupada con orgullo\./);
   fijarSaldo(F, G, L(802), 100);
