@@ -6,11 +6,11 @@ import { prepararBase, G, clienteFalso } from "./helpers.mjs";
 // game it was an open tap. It pays PREMIOS_POR_DIA games a day and then goes on without a prize, and so does every
 // other game, with a cap of its own (lib/urucoins.js).
 
-let F, U, Ahorcado, Ordenar;
+let F, U, Ahorcado, AHORCADO, Ordenar;
 before(async () => {
   ({ F } = await prepararBase("ahorcado"));
   U = await import("../lib/urucoins.js");
-  Ahorcado = (await import("../plugins/fun-ahorcado.js")).default;
+  ({ default: Ahorcado, AHORCADO } = await import("../plugins/fun-ahorcado.js"));
   Ordenar = (await import("../plugins/fun-ordenar-palabra.js")).default;
 });
 
@@ -89,20 +89,158 @@ test("premios de juegos: cada juego que paga tiene su tope, y su motivo está cl
   for (const { motivo } of Object.values(U.PREMIOS_POR_DIA)) assert.ok(esMotivoConocido(motivo), `${motivo} no está en lib/timba.js`);
 });
 
-test("ahorcado: su tablero es un mensaje de juego, y responderle no le habla a Claudia", async () => {
-  const { esMensajeDeJuego } = await import("../lib/mensajes-de-juego.js");
-  const client = clienteFalso();
-  const m = (text) => ({ chat: "tablero@g.us", sender: "t@lid", text, isGroup: true, react: async () => {} });
+// ---------- one board, edited ----------
+
+const DE_JUEGO = "edicion@g.us";
+// The rest of what the fake client got after "desde": new messages by their text, edits as "edit <key>: text",
+// reactions apart (the messages' react, below).
+const nuevos = (desde = 0) => globalThis.enviados.slice(desde).filter((e) => !e.msg?.edit);
+const ediciones = (desde = 0) => globalThis.enviados.slice(desde).filter((e) => e.msg?.edit);
+const tanda = () => new Promise((resolve) => setImmediate(resolve));
+function jugada(text, { sender = "j@lid", chat = DE_JUEGO } = {}) {
+  const m = { chat, sender, text, isGroup: true, reacciones: [] };
+  m.react = async (emoji) => m.reacciones.push(emoji);
+  return m;
+}
+// A game of "solido" (Math.random 0), played with "letras", each one let through before the next.
+async function partida(client, letras, opciones = {}) {
   const randomReal = Math.random;
-  Math.random = () => 0; // "solido", so the game can be finished and leaves no 3-minute timer behind
+  Math.random = () => 0;
   try {
-    await Ahorcado.run(m(".ahorcado"), { client, chat: {} });
-    await Ahorcado.before(m("s"), { client });
-    await new Promise((resolve) => setImmediate(resolve)); // the boards are marked once they're out
-    // The fake client numbers what it sends: MSG1 is the first board, MSG2 the one after the letter.
-    assert.ok(esMensajeDeJuego("MSG1") && esMensajeDeJuego("MSG2"), "los dos tableros quedaron marcados");
+    await Ahorcado.run(jugada(".ahorcado", opciones), { client, chat: {} });
   } finally {
-    for (const letra of "olid") await Ahorcado.before(m(letra), { client });
     Math.random = randomReal;
   }
+  const jugadas = [];
+  for (const letra of letras) {
+    const m = jugada(letra, opciones);
+    await Ahorcado.before(m, { client });
+    await tanda();
+    jugadas.push(m);
+  }
+  return jugadas;
+}
+
+test("ahorcado: una partida es su tablero y su final; cada letra edita el tablero y lleva su reacción", async () => {
+  const client = clienteFalso();
+  const jugadas = await partida(client, ["s", "x", "s", "o", "l", "i", "d"]);
+  const mensajes = nuevos();
+  assert.equal(mensajes.length, 2, "el tablero y el final, nada más");
+  assert.equal(mensajes[0].msg.text, "*[🪢] AHORCADO:*\n\n_ _ _ _ _ _\n\nIntentos restantes: *8*\nEscribí una letra para adivinar.");
+  assert.match(mensajes[1].msg.text, /RESPUESTA CORRECTA/);
+  const editadas = ediciones();
+  // The repeated "s" changes nothing, and the last letter ends the game: five edits, all of the first board (MSG1).
+  assert.equal(editadas.length, 5);
+  assert.ok(editadas.every((e) => e.chat === DE_JUEGO && e.msg.edit.id === "MSG1"));
+  assert.equal(editadas[0].msg.text, "*[🪢] AHORCADO:*\n\ns _ _ _ _ _\n\nIntentos restantes: *8*\nLetras usadas: s");
+  assert.equal(editadas[1].msg.text, "*[🪢] AHORCADO:*\n\ns _ _ _ _ _\n\nIntentos restantes: *7*\nLetras usadas: s, x");
+  assert.equal(editadas.at(-1).msg.text, "*[🪢] AHORCADO:*\n\ns o l i _ o\n\nIntentos restantes: *7*\nLetras usadas: s, x, o, l, i");
+  assert.deepEqual(jugadas.map((m) => m.reacciones.join("")), ["✅", "❌", "❗", "✅", "✅", "✅", "✅"]);
+});
+
+test("ahorcado: perder también son dos mensajes", async () => {
+  const client = clienteFalso();
+  await partida(client, [..."abcefghj"]);
+  assert.equal(nuevos().length, 2);
+  assert.match(nuevos().at(-1).msg.text, /PERDISTE[\s\S]*solido/);
+  assert.equal(ediciones().length, 7, "la octava letra termina la partida");
+});
+
+test("ahorcado: con el tablero tapado por la charla, sale de nuevo citando la letra, y se edita ese", async () => {
+  const client = clienteFalso();
+  await partida(client, ["s"]); // the letter is the first message after the board
+  const charla = (n) => Promise.all(Array.from({ length: n }, (_, i) => Ahorcado.before(jugada(`charla ${i}`, { sender: `otro${i}@lid` }), { client })));
+  await charla(AHORCADO.TAPADO_TRAS - 3);
+  // Another group's chat doesn't cover it.
+  for (let i = 0; i < 20; i++) await Ahorcado.before(jugada("hola", { chat: "otro@g.us", sender: "x@lid" }), { client });
+  let desde = globalThis.enviados.length;
+  await Ahorcado.before(jugada("o"), { client }); // one short of the cap, counting itself: still the same board
+  await tanda();
+  assert.equal(nuevos(desde).length, 0);
+  assert.equal(ediciones(desde).at(-1).msg.edit.id, "MSG1");
+
+  await charla(1);
+  desde = globalThis.enviados.length;
+  const letra = jugada("l");
+  await Ahorcado.before(letra, { client });
+  await tanda();
+  assert.deepEqual(nuevos(desde).map((e) => e.msg.text), ["*[🪢] AHORCADO:*\n\ns o l _ _ o\n\nIntentos restantes: *8*\nLetras usadas: s, o, l"]);
+  assert.deepEqual(ediciones(desde), []);
+  const otroTablero = `MSG${globalThis.enviados.length}`;
+  const { juegoDelMensaje } = await import("../lib/mensajes-de-juego.js");
+  assert.equal(juegoDelMensaje(otroTablero), "ahorcado", "es un mensaje del ahorcado");
+
+  await Ahorcado.before(jugada("i"), { client });
+  await tanda();
+  assert.equal(ediciones(desde).at(-1).msg.edit.id, otroTablero, "lo que sigue edita el nuevo");
+  await Ahorcado.before(jugada("d"), { client });
+  await tanda();
+  assert.match(nuevos().at(-1).msg.text, /RESPUESTA CORRECTA/);
+});
+
+test("ahorcado: las letras que llegan mientras sale el tablero van juntas en la edición siguiente, y nada sale después del final", async () => {
+  const client = clienteFalso();
+  // Every send waits until the test lets it go.
+  const esperando = [];
+  const real = client.sendMessage;
+  client.sendMessage = (chat, msg) => new Promise((resolve) => esperando.push(() => resolve(real(chat, msg))));
+  const soltar = async () => {
+    while (esperando.length) {
+      esperando.shift()();
+      await tanda();
+    }
+  };
+  await partida(client, []);
+  for (const l of "sol") await Ahorcado.before(jugada(l), { client });
+  await tanda();
+  assert.equal(esperando.length, 1, "una edición a la vez");
+  await soltar();
+  const editadas = ediciones();
+  assert.equal(editadas.length, 2, "la «s» sola, y la «o» y la «l» juntas");
+  assert.match(editadas.at(-1).msg.text, /Letras usadas: s, o, l$/);
+
+  await Ahorcado.before(jugada("i"), { client });
+  await tanda();
+  assert.equal(esperando.length, 1);
+  await Ahorcado.before(jugada("x"), { client }); // waits for the edit of the «i»...
+  await Ahorcado.before(jugada("d"), { client }); // ...and the «d» wins meanwhile
+  await soltar();
+  assert.equal(ediciones().length, 3, "la de la «x» ya no sale: la partida terminó");
+  assert.match(nuevos().at(-1).msg.text, /RESPUESTA CORRECTA/);
+});
+
+test("ahorcado: si WhatsApp no toma la edición, el tablero sale de nuevo y la partida sigue ahí", async () => {
+  const client = clienteFalso();
+  const real = client.sendMessage;
+  let fallar = true;
+  client.sendMessage = async (chat, msg) => {
+    if (msg.edit && fallar) {
+      fallar = false;
+      throw new Error("no se pudo");
+    }
+    return real(chat, msg);
+  };
+  const errorReal = console.error;
+  console.error = () => {};
+  try {
+    await partida(client, ["s"]);
+  } finally {
+    console.error = errorReal;
+  }
+  assert.deepEqual(nuevos().map((e) => e.msg.text.split("\n").at(-1)), ["Escribí una letra para adivinar.", "Letras usadas: s"]);
+  const desde = globalThis.enviados.length;
+  await Ahorcado.before(jugada("o"), { client });
+  await tanda();
+  assert.equal(ediciones(desde).at(-1).msg.edit.id, `MSG${desde}`, "edita el que salió de nuevo");
+  for (const l of "lid") await Ahorcado.before(jugada(l), { client });
+  await tanda();
+});
+
+test("ahorcado: su tablero es un mensaje de juego", async () => {
+  const { esMensajeDeJuego } = await import("../lib/mensajes-de-juego.js");
+  const client = clienteFalso();
+  await partida(client, ["s"], { chat: "tablero@g.us", sender: "t@lid" });
+  assert.ok(esMensajeDeJuego("MSG1"));
+  for (const l of "olid") await Ahorcado.before(jugada(l, { chat: "tablero@g.us", sender: "t@lid" }), { client });
+  await tanda();
 });

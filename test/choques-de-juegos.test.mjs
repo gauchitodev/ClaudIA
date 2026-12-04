@@ -63,10 +63,11 @@ test("ahorcado y trivia: la letra suelta es del ahorcado; citando la trivia, de 
   Tr.abrirRonda(G, { tipo: "trivia", pregunta: TRIVIA, mensajeId: "TRIVIA-1", segundos: 30, client });
 
   const suelta = await pasar(mensaje(ANA, "a"));
+  await new Promise((resolve) => setImmediate(resolve)); // the board is edited once the first one is out
   assert.equal(suelta.respuestaDeJuego, true, "es del ahorcado, y Claudia no la charla");
   assert.match(textos().at(-1), /Letras usadas: a$/);
   assert.equal(intento(G, ANA), false, "la trivia no le gastó el intento");
-  assert.deepEqual(suelta.reacciones, [], "ni reaccionó");
+  assert.equal(suelta.reacciones.length, 1, "ni reaccionó: la única reacción es la del ahorcado");
 
   const citada = await pasar(mensaje(ANA, "c", { quoted: { id: "TRIVIA-1" } }));
   assert.deepEqual(citada.reacciones, ["✅"], "citando la trivia, contesta la trivia");

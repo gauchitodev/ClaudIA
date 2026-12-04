@@ -4,6 +4,18 @@ import { marcarMensajeDeJuego, citaOtroJuego } from "../lib/mensajes-de-juego.js
 import { esComando } from "../lib/comandos.js";
 import txt from "../lib/strings.js";
 import { estadoDe } from "../lib/estado-de-plugins.js";
+import { insigniaDe } from "../lib/tienda.js";
+
+// One board per game, edited in place: it used to go out again with every letter, the whole of it, so a game was a
+// dozen of Claudia's messages and someone playing a few in a row filled the group. Now each letter gets a reaction
+// (✅ it's in the word, ❌ it isn't, ❗ already tried) and the board changes where it is. Only when it was left far up,
+// under AHORCADO.TAPADO_TRAS messages of the chat (the letters count), it goes out again, as a new message, and that
+// one is edited from then on. A game is the board and its ending, and now and then a board more.
+export const AHORCADO = {
+  INTENTOS: 8,
+  TIEMPO_MS: 3 * 60 * 1000, // to finish the word
+  TAPADO_TRAS: 12, // messages in the chat after the board, past which it goes out again instead of being edited
+};
 const plugin = {};
 plugin.cmd = ["ahorcado"];
 plugin.juego = true;
@@ -22,28 +34,80 @@ plugin.run = async (m, { client, chat }) => {
   if (ahorcado[m.sender]) return client.sendText(m.chat, txt.gameAlready, m);
 
   const palabra = elegirAlAzar(palabras);
-  const oculta = palabra.replace(/./g, "_ ");
-  const intentos = 8;
-
-  client.sendText(m.chat, `*[🪢] AHORCADO:*\n* ${oculta}\n\nTienes *${intentos}* intentos. Escribe una letra para adivinar.`, m).then((enviado) => marcarMensajeDeJuego(enviado?.key?.id, m.chat, { juego: "ahorcado" }));
-
-  ahorcado[m.sender] = {
+  const juego = (ahorcado[m.sender] = {
     chat: m.chat,
+    jugador: m.sender,
     palabra,
-    oculta: oculta.split(" "),
-    intentos,
+    oculta: [...palabra].map(() => "_"),
+    intentos: AHORCADO.INTENTOS,
     letrasProbadas: [],
+    tablero: null, // the key of the board on show, once it's out
+    citar: m, // what a board that goes out again quotes: the last letter
+    tapadoPor: 0, // messages in the chat since that board went out
+    cambios: false, // the board changed since its last send or edit
+    mandando: null, // the send or the edits under way
     timeout: setTimeout(() => {
       if (ahorcado[m.sender]) {
         const resumen = juegoTerminado(m.chat, null, { nombre: "ahorcado" });
         client.sendText(m.chat, `*[⏳] ¡Tiempo agotado!*\n\nLa palabra era: *${palabra}*${resumen}`, m).catch(console.error);
         delete ahorcado[m.sender];
       }
-    }, 180000), // 3 minutes to complete the word
-  };
+    }, AHORCADO.TIEMPO_MS),
+  });
+  actualizarTablero(client, juego);
 };
 
+export function textoTablero(juego) {
+  const usadas = juego.letrasProbadas.length ? `Letras usadas: ${juego.letrasProbadas.join(", ")}` : "Escribí una letra para adivinar.";
+  return `*[🪢] AHORCADO:*\n\n${juego.oculta.join(" ")}\n\nIntentos restantes: *${juego.intentos}*\n${usadas}`;
+}
+
+// The board as the game is now, on the board on show or, the first time and when it was left far up, as a new message.
+// One send at a time per game: the letters that come meanwhile go together in the next edit, and an edit that would
+// go out after the game ended doesn't go. Never awaited by whoever calls it: the pace of the sends (lib/ritmo.js)
+// doesn't hold up the hooks.
+function actualizarTablero(client, juego) {
+  juego.cambios = true;
+  if (juego.mandando) return juego.mandando;
+  const mandando = (async () => {
+    try {
+      while (juego.cambios && ahorcado[juego.jugador] === juego) {
+        juego.cambios = false;
+        const texto = textoTablero(juego);
+        if (juego.tablero && juego.tapadoPor < AHORCADO.TAPADO_TRAS) {
+          // The badge the player bought opens Claudia's replies to them (lib/envios.js puts it on a new message, not
+          // on an edit): the board keeps it.
+          const marca = insigniaDe(juego.chat, juego.jugador);
+          try {
+            await client.sendMessage(juego.chat, { text: marca ? `${marca} ${texto}` : texto, edit: juego.tablero });
+          } catch (e) {
+            // An edit WhatsApp didn't take: the board goes out again as a new message, and the game goes on there.
+            console.error("[ahorcado] no se pudo editar el tablero:", e?.message || e);
+            juego.tablero = null;
+            juego.cambios = true;
+          }
+        } else {
+          const enviado = await client.sendText(juego.chat, texto, juego.citar);
+          juego.tapadoPor = 0;
+          juego.tablero = enviado?.key || null;
+          marcarMensajeDeJuego(enviado?.key?.id, juego.chat, { juego: "ahorcado" });
+        }
+      }
+    } catch (e) {
+      console.error("[ahorcado] no se pudo mostrar el tablero:", e?.message || e);
+    } finally {
+      // In the same turn as the loop's last look at juego.cambios: a letter that came after it starts a send of its
+      // own, instead of finding this one about to end and being left off the board.
+      juego.mandando = null;
+    }
+  })();
+  juego.mandando = mandando;
+  return mandando;
+}
+
 plugin.before = async (m, { client }) => {
+  // Whatever anyone writes in the chat pushes its boards up.
+  for (const otro of Object.values(ahorcado)) if (otro.chat === m.chat) otro.tapadoPor++;
   if (!ahorcado[m.sender]) return;
   const juego = ahorcado[m.sender];
   // The game lives in one chat: whatever the player writes in other groups or in private doesn't count.
@@ -75,6 +139,7 @@ plugin.before = async (m, { client }) => {
   }
 
   if (!encontrada) juego.intentos--;
+  Promise.resolve(m.react?.(encontrada ? "✅" : "❌")).catch(() => {});
 
   if (juego.intentos <= 0) {
     const resumen = juegoTerminado(m.chat, null, { nombre: "ahorcado" });
@@ -92,7 +157,8 @@ plugin.before = async (m, { client }) => {
     return;
   }
 
-  client.sendText(m.chat, `*[🪢] AHORCADO:*\n\n${juego.oculta.join(" ")}\n\nIntentos restantes: *${juego.intentos}*\nLetras usadas: ${juego.letrasProbadas.join(", ")}`, m).then((enviado) => marcarMensajeDeJuego(enviado?.key?.id, m.chat, { juego: "ahorcado" }));
+  juego.citar = m;
+  actualizarTablero(client, juego);
 };
 
 export default plugin;
