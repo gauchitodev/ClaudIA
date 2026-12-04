@@ -1,6 +1,6 @@
 {
   "name": "claudia",
-  "version": "3.20.1",
+  "version": "3.21.0",
   "main": "start-process.js",
   "type": "module",
   "scripts": {
@@ -15,7 +15,7 @@
   "dependencies": {
     "@iarna/toml": "^2.2.5",
     "@vitalets/google-translate-api": "^9.2.1",
-    "@whiskeysockets/baileys": "^7.0.0-rc14",
+    "@whiskeysockets/baileys": "^7.0.1",
     "better-sqlite3": "^12.11.1",
     "cheerio": "^1.2.0",
     "file-type": "^22.0.2",

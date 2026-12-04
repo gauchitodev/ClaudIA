@@ -25,7 +25,6 @@ import { abrirSesion, borrarSesion } from "./lib/sesion.js";
 import qrcode from "qrcode-terminal";
 import txt from "./lib/strings.js";
 import { conexion } from "./lib/conexion.js";
-import { vigilarSinAtender } from "./lib/acuses.js";
 import { fueraDeDifusion } from "./lib/difusion.js";
 import { ponerParcheAlArrancar } from "./lib/parche-baileys.js";
 import { esperaReconexion, seRinde, contarRechazo, frenaPorRechazo, hayRed, horaCorta, callarRuidoSignal, RECONEXION } from "./lib/reconexion.js";
@@ -90,7 +89,6 @@ async function startBot() {
   };
 
   conexion.client = makeWASocket(connectionOptions);
-  vigilarSinAtender(conexion.client);
 
   conexion.client.ev.on("creds.update", saveCreds);
 
@@ -142,8 +140,8 @@ async function startBot() {
         return;
       }
       const codigo = lastDisconnect?.error?.output?.statusCode || "desconocido";
-      // What WhatsApp said, e.g. "Stream Errored (unknown)" and the tag of the node it came with: since the version of
-      // 01/12 it closes with 500 every 50 minutes during the day, and the logger of Baileys is silent.
+      // What WhatsApp said, e.g. "Stream Errored (ack)" and the node it came with: Baileys' logger is silent, and this
+      // is how the 50-minute closes of 01/12 (the <status> stanza nobody acked) were found.
       const datoCierre = lastDisconnect?.error?.data;
       const motivo = [lastDisconnect?.error?.message, datoCierre?.tag, datoCierre?.attrs && JSON.stringify(datoCierre.attrs)].filter(Boolean).join(" · ");
       // Turned away for its version (lib/version-wa.js): asked again on the way back, not kept for the whole process.
