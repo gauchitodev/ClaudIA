@@ -1,7 +1,7 @@
-import { textoLaburos, buscarOficio, tomarLaburo, renunciar } from "../lib/laburos.js";
+import { textoLaburos, textoRubro, buscarOficio, buscarRubro, tomarLaburo, renunciar } from "../lib/laburos.js";
 import { cobrarConEscena, anotarMensajeDeEscena, elegirEnEscena } from "../lib/escenas.js";
 import { marcarMensajeDeJuego } from "../lib/mensajes-de-juego.js";
-import { jornadaDelPatron, cobrarComoEmpleado, yaCobroComoEmpleado, renunciarAlPuesto } from "../lib/empresas.js";
+import { jornadaDelPatron, cobrarComoEmpleado, yaCobroComoEmpleado, renunciarAlPuesto, EMPRESAS } from "../lib/empresas.js";
 
 const plugin = {};
 plugin.cmd = ["laburos", "laburo", "trabajo", "trabajos", "cobrar", "renunciar", "elegir"];
@@ -57,8 +57,11 @@ plugin.run = async (m, { client, command, args }) => {
     return client.sendText(m.chat, r.ok ? r.mensaje : `❌ ${r.error}`, m);
   }
 
-  // .laburos / .laburo with no name → the list; .laburo <name> → take it
+  // .laburos / .laburo with no name → the list; .laburos <rubro> → that rubro's trades; .laburo <name> → take it. A
+  // word that is both ("oficina") is the rubro with .laburos and the trade with .laburo.
   const clave = buscarOficio(args.join(" "));
+  const rubro = buscarRubro(args.join(" "));
+  if (rubro && (!clave || ["laburos", "trabajos"].includes(cmd))) return client.sendText(m.chat, textoRubro(m.chat, m.sender, rubro, (k) => EMPRESAS[k] || null), m);
   if (!clave) {
     if (args.length > 0) return client.sendText(m.chat, "Ese laburo no existe. Mirá la lista con .laburos", m);
     return client.sendText(m.chat, textoLaburos(m.chat, m.sender), m);

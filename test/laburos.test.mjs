@@ -1,6 +1,6 @@
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
-import { prepararBase, G } from "./helpers.mjs";
+import { prepararBase, G, clienteFalso, ultimoEnviado } from "./helpers.mjs";
 
 let F, L;
 before(async () => {
@@ -31,8 +31,8 @@ test("laburos: el sueldo sube en los oficios con poca gente y nunca baja en los 
   assert.equal(L.sueldoActual("tambero", c), L.OFICIOS.tambero.sueldo);
 
   // Caps: the bonus never exceeds DINAMICO_BONUS_MAX and the crowded one never falls below the base.
-  assert.equal(L.factorSueldo("tambero", conteo({ tambero: 120 })), 1);
-  assert.equal(L.factorSueldo("dj", conteo({ tambero: 120 })), 1 + L.LABURO.DINAMICO_BONUS_MAX);
+  assert.equal(L.factorSueldo("tambero", conteo({ tambero: 200 })), 1);
+  assert.equal(L.factorSueldo("dj", conteo({ tambero: 200 })), 1 + L.LABURO.DINAMICO_BONUS_MAX);
 
   assert.equal(L.textoAjuste("tambero", c), "sueldo base, 3 personas");
   assert.match(L.textoAjuste("camionero", c), /^\+\d+ %, 0 personas$/);
@@ -47,7 +47,8 @@ test("laburos: la gente se cuenta en todos los grupos y una persona cuenta una v
   const r = L.tomarLaburo(G, "c@lid", "dj");
   assert.ok(r.ok && /hoy paga \d+ \(/.test(r.mensaje), "al agarrar un laburo dice cuánto paga hoy");
   assert.deepEqual([L.afiliadosPorOficio().tambero, L.afiliadosPorOficio().dj], [2, 1]);
-  assert.match(L.textoLaburos(G, "a@lid"), /Tambero\* — 25\/día \(sueldo base, 2 personas\)/);
+  assert.match(L.textoLaburos(G, "a@lid"), /🌾 \*Campo\*: 🐄 Tambero 25 · /, ".laburos: una línea por rubro, con lo que paga hoy");
+  assert.match(L.textoRubro(G, "a@lid", "campo"), /Tambero\* — 25\/día \(sueldo base, 2 personas\) · \.laburo tambero/, "y el rubro cuenta cada uno");
   assert.match(L.textoLaburos(G, "a@lid"), /todos los grupos del bot/);
   assert.match(L.textoLaburos(G, "a@lid"), /nunca te baja el sueldo/);
 });
@@ -95,7 +96,7 @@ test("laburos: niveles por cobros, con bonus por nivel y aviso al subir", () => 
 });
 
 test("laburos: los oficios nuevos existen y se pueden nombrar de varias formas", () => {
-  assert.equal(Object.keys(L.OFICIOS).length, 18);
+  assert.equal(Object.keys(L.OFICIOS).length, 25);
   for (const clave of ["mecanico", "mozo", "feriante", "taxista", "enfermero", "maestra", "futbolista", "naranjita", "streamer", "panadero"]) {
     assert.ok(L.OFICIOS[clave], `falta el oficio ${clave}`);
     assert.equal(L.OFICIOS[clave].eventos.length, 3, `${clave} tiene que tener sus tres eventos`);
@@ -106,6 +107,29 @@ test("laburos: los oficios nuevos existen y se pueden nombrar de varias formas",
   assert.equal(L.buscarOficio("Mecánico"), "mecanico");
   assert.equal(L.buscarOficio("uber"), "taxista");
   assert.equal(L.buscarOficio("banana"), null);
+  // The posts of the companies are trades too, by any of their names.
+  assert.deepEqual(["Contadora", "Despachante de aduana", "aduana", "veterinaria", "Quesera", "seguridad", "RRPP", "gerenta", "Peona de estancia", "Maestro"].map(L.buscarOficio), ["contador", "despachante", "despachante", "veterinario", "quesero", "patovica", "rrpp", "gerente", "peon", "maestra"]);
+});
+
+test("laburos: cada oficio en un rubro, con oficios afines que existen; .laburos los muestra de a rubro", () => {
+  for (const [clave, o] of Object.entries(L.OFICIOS)) {
+    assert.ok(L.RUBROS[o.rubro], `${clave}: rubro ${o.rubro}`);
+    assert.ok(o.afines.length >= 2 && o.afines.every((k) => L.OFICIOS[k] && k !== clave), `${clave}: afines`);
+    assert.equal(o.eventos.length, 3, `${clave}: sus tres eventos`);
+    assert.deepEqual(o.eventos.map(([m]) => m), [0.5, 1.5, 2], clave);
+  }
+  for (const r of Object.keys(L.RUBROS)) assert.ok(L.oficiosDelRubro(r).length >= 3, `${r}: con oficios`);
+  assert.deepEqual(["campo", "Noche", "noche y pantalla", "vocación", "transporte", "banana", ""].map(L.buscarRubro), ["campo", "noche", "noche", "vocacion", "ruta", null, null]);
+  const lista = L.textoLaburos(G, "nadie@lid");
+  assert.equal(lista.split("\n").filter((l) => /^\S+ \*[^*]+\*: /.test(l)).length, Object.keys(L.RUBROS).length, "una línea por rubro");
+  for (const o of Object.values(L.OFICIOS)) assert.ok(lista.includes(`${o.emoji} ${o.nombre} `), o.nombre);
+  assert.match(lista, /\.laburos <rubro> cuenta los de un rubro: campo, ruta, barrio, noche, oficina, vocacion\./);
+  const campo = L.textoRubro(G, "nadie@lid", "campo", (k) => (k === "tambero" ? { nombre: "Tambo" } : null));
+  assert.match(campo, /^🌾 \*CAMPO\*\n\n🐄 \*Tambero\* — \d+\/día/);
+  assert.match(campo, /🏭 A nivel 10 funda: tambo\./);
+  assert.match(campo, /🧀 \*Quesero\* — /);
+  assert.doesNotMatch(campo, /Camionero/, "solo los del rubro");
+  assert.match(campo, /_Los demás rubros: \.laburos ruta · /);
 });
 
 test("laburos: renunciar y agarrar otro no deja cobrar dos veces el mismo día", () => {
@@ -155,4 +179,21 @@ test("laburos: qué habla de laburo o de plata, para que Claudia nombre el ofici
   for (const t of no) assert.equal(L.hablaDeLaburoOPlata(t), false, t);
   assert.equal(L.hablaDeLaburoOPlata("claudia, ¿y vos?", "Te quedan 20 UruCoins"), true, "cualquiera de los textos");
   assert.equal(L.hablaDeLaburoOPlata(undefined, "", null, "hola"), false);
+});
+
+test(".laburos <rubro> muestra el rubro; .laburo con una palabra que también es rubro agarra el oficio", async () => {
+  const C = "rubros@g.us";
+  const client = clienteFalso();
+  const plugin = (await import("../plugins/coins-laburos.js")).default;
+  const correr = async (texto, sender = "ru@lid") => {
+    const [command, ...args] = texto.slice(1).split(/\s+/);
+    await plugin.run({ chat: C, sender, isGroup: true, text: texto }, { client, command, args, text: args.join(" ") });
+    return ultimoEnviado().msg.text;
+  };
+  assert.match(await correr(".laburos"), /^💼 \*LABUROS\* — 25 oficios/);
+  assert.match(await correr(".laburos campo"), /^🌾 \*CAMPO\*[^]*🏭 A nivel 10 funda: tambo\./, "con la empresa que funda cada uno");
+  assert.match(await correr(".laburos oficina"), /^🏢 \*OFICINA\*/, "con .laburos, oficina es el rubro");
+  assert.match(await correr(".laburo oficina"), /de ahora en más sos \*oficinista\*/, "con .laburo, el oficio de siempre");
+  assert.match(await correr(".laburos contador", "rv@lid"), /de ahora en más sos \*contador\*/, "un oficio por su nombre se agarra con cualquiera de los dos");
+  assert.match(await correr(".laburo banana", "rw@lid"), /Ese laburo no existe/);
 });
