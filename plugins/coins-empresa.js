@@ -29,7 +29,7 @@ plugin.run = async (m, { client, command, args = [], text, participants }) => {
   if (cmd === "empresas") return client.sendText(m.chat, `${textoEmpresas(m.chat)}${buscan()}`, m);
 
   if (cmd === "fundar") {
-    if (!args.length) return client.sendText(m.chat, textoFundar(), m);
+    if (!args.length) return client.sendText(m.chat, textoFundar(m.chat, m.sender), m);
     return responder(fundar(m.chat, m.sender, args.join(" ")));
   }
 

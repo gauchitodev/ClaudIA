@@ -37,8 +37,10 @@ const ayer = () => E.claveDia(new Date(Date.now() - 24 * 3600e3));
 test("fundar: pide el oficio con empresa, nivel 10, la plata y un nombre; una por persona", () => {
   const G = "fundar@g.us";
   assert.match(E.fundar(G, "nadie@lid", "Algo").error, /primero hay que saber laburar/);
+  laburante(G, "poli@lid", "politico", { coins: 5000 });
+  assert.match(E.fundar(G, "poli@lid", "Fundación").error, /^El político no funda empresa: lo suyo es la intendencia\. Desde el nivel 3 te presentás a las elecciones del pueblo \(\.elecciones\)/);
   laburante(G, "mozo@lid", "mozo", { coins: 5000 });
-  assert.match(E.fundar(G, "mozo@lid", "La Fonda").error, /Todavía no hay empresa para mozo\. Por ahora fundan: camionero \(Transportista\), tambero \(Tambo\), dj \(Boliche\)\./);
+  assert.match(E.fundar(G, "mozo@lid", "").error, /Ponele nombre a la criatura: \.fundar Parrillada El Fogón/, "cada oficio tiene la suya");
   laburante(G, "nuevo@lid", "camionero", { cobros: TOPE() - 1, coins: 5000 });
   assert.match(E.fundar(G, "nuevo@lid", "Fletes").error, /nivel 10 y vos vas por el 9/);
   laburante(G, "pobre@lid", "camionero", { coins: E.EMPRESA.COSTO_FUNDAR - 1 });
@@ -62,7 +64,8 @@ test("fundar: pide el oficio con empresa, nivel 10, la plata y un nombre; una po
 });
 
 test("cada oficio con empresa tiene su bien inicial, bienes para cada categoría y sus textos", () => {
-  assert.deepEqual(Object.keys(E.EMPRESAS).sort(), ["camionero", "dj", "tambero"]);
+  assert.deepEqual(Object.keys(E.EMPRESAS).sort(), Object.keys(L.OFICIOS).filter((k) => k !== "politico").sort(), "todos los oficios fundan, menos el político");
+  assert.deepEqual(Object.keys(E.SIN_EMPRESA), ["politico"]);
   for (const [oficio, def] of Object.entries(E.EMPRESAS)) {
     assert.ok(L.OFICIOS[oficio], `${oficio} es un oficio`);
     assert.equal(def.bienes[def.inicial].categoria, 0, `${oficio}: el bien inicial es de la primera categoría`);
@@ -217,7 +220,7 @@ test("comprar bienes: de la caja, por categoría, con tope, y las mejoras rinden
 
 test("el tablero y la lista de empresas del grupo", () => {
   const G = "tablero@g.us";
-  assert.match(E.textoEmpresas(G), /todavía no hay ni un patrón\. Con nivel 10 de camionero, tambero, dj y 1500 UruCoins/);
+  assert.match(E.textoEmpresas(G), /todavía no hay ni un patrón\. Con nivel 10 de tu oficio y 1500 UruCoins se funda la de tu oficio: \.fundar cuenta cuál es/);
   const a = patron(G, "ana@lid", "dj", "Boliche El Aguante");
   const b = patron(G, "beto@lid", "tambero", "Tambo Beto");
   db.prepare(`UPDATE empresas SET facturado = 2500, caja = 40 WHERE id = ?`).run(b.id);
@@ -621,7 +624,7 @@ test("gerente, contador y los puestos de apoyo: lo que cambian mientras alguien 
   db.prepare(`UPDATE laburos SET cobros = 7 WHERE chat = ? AND usuario = ?`).run(G, "desi@lid");
   otroDia();
   assert.equal(E.cobrarComoEmpleado(G, "beto@lid").monto, 70, "60 × 1,05 (Beto ya es camionero nivel 2) × 1,11");
-  assert.match(E.cobrarComoEmpleado(G, "desi@lid").mensaje, /Jornada de despachante de aduana nv\.3 en \*Fletes Ana\*: Moviste contactos todo el día/);
+  assert.match(E.cobrarComoEmpleado(G, "desi@lid").mensaje, /Jornada de despachante de aduana nv\.3 en \*Fletes Ana\*: Sacaste la carga del puerto sin que se trancara: la empresa factura más con vos\./);
 });
 
 test("los comandos del personal: .contratar, .firmar, .contraoferta, .despedir, y .cobrar y .renunciar de un empleado", async () => {
@@ -793,4 +796,79 @@ test("el caso del DJ que contratan de contador: crece como contador, lo de DJ qu
   assert.match(E.renunciarAlPuesto(G, "dj@lid").mensaje, /nivel 10 de contador\.\nSeguís de contador, que ya es tu oficio; si también lo querés dejar, \.renunciar de nuevo\. Para volver a dj, \.laburo dj: retomás donde lo dejaste\./);
   assert.equal(L.etiquetaLaburo(G, "dj@lid"), "🧮 Contador nv.10");
   assert.equal(L.nivelEn(G, "dj@lid", "dj"), 6);
+});
+
+test("las empresas de todos los oficios: la misma economía que las tres primeras, y cada puesto es un oficio", async () => {
+  const T = await import("../lib/tienda.js");
+  const banda = { 0: [13, 17], 1: [18, 21], 2: [22, 25] }; // what a good costs over what it yields a shift, by category
+  for (const [tipo, def] of Object.entries(E.EMPRESAS)) {
+    const bienes = Object.entries(def.bienes);
+    const deTrabajo = bienes.filter(([, b]) => b.rinde);
+    assert.deepEqual(deTrabajo.map(([, b]) => b.categoria), [0, 1, 2], `${tipo}: un bien de trabajo por categoría, del chico al grande`);
+    for (const [clave, b] of deTrabajo) {
+      const [min, max] = banda[b.categoria];
+      assert.ok(b.precio / b.rinde >= min && b.precio / b.rinde <= max, `${tipo}.${clave}: ${b.precio} / ${b.rinde}`);
+      assert.ok(b.rinde >= 55 && b.rinde <= 200 && b.precio >= 800 && b.precio <= 4800, `${tipo}.${clave}`);
+    }
+    const mejoras = bienes.filter(([, b]) => b.mejora);
+    assert.equal(mejoras.length, 1, `${tipo}: una mejora`);
+    for (const [clave, b] of mejoras) assert.ok(["desgaste", "ingresos"].includes(b.mejora) && b.categoria === 1 && b.precio >= 1400 && b.precio <= 1600, `${tipo}.${clave}`);
+    // .comprar tries the shop first, with the first word and the first two: no good may be taken for one of its items.
+    for (const [clave, b] of bienes) {
+      for (const palabra of [clave, ...(b.alias || []), b.nombre.split(" ")[0], b.nombre.split(" ").slice(0, 2).join("")]) assert.equal(T.buscarItem(palabra), null, `${tipo}.${clave}: «${palabra}» es de la tienda`);
+      for (const nombre of [clave, b.nombre, ...(b.alias || [])]) assert.equal(E.buscarBien(tipo, nombre), clave, `${tipo}: «${nombre}» es ${clave}`);
+      assert.ok(b.desc.length > 20 && b.emoji, `${tipo}.${clave}`);
+    }
+    // The posts: the company's own trade works the goods, and the others are trades too, one of each kind.
+    const puestos = Object.entries(def.puestos);
+    assert.equal(puestos[0][0], tipo, `${tipo}: el primer puesto es su oficio`);
+    assert.deepEqual(puestos.map(([, p]) => p.tipo).sort(), ["ingresos", "operario", "service"], tipo);
+    for (const [clave, p] of puestos) {
+      assert.ok(L.OFICIOS[clave], `${tipo}: el puesto ${clave} es un oficio`);
+      assert.ok(p.sueldo >= 20 && p.sueldo <= 40, `${tipo}.${clave}: sueldo ${p.sueldo}`);
+      if (p.tipo !== "operario") assert.ok(p.jornada && !p.jornada.endsWith("."), `${tipo}.${clave}: lo que es su jornada`);
+      const e = { def, chat: "", tipo };
+      assert.equal(E.buscarPuesto(e, clave), clave);
+      assert.equal(E.buscarPuesto(e, L.OFICIOS[clave].nombre), clave, `${tipo}: ${L.OFICIOS[clave].nombre}`);
+      for (const a of p.alias || []) assert.equal(E.buscarPuesto(e, a), clave, `${tipo}: «${a}»`);
+    }
+    // gerente and contador: in every company, but where the company's own trade is one of them, its operario does it.
+    const todos = Object.keys(E.puestosDe({ def }));
+    for (const comun of ["gerente", "contador"]) assert.equal(todos.filter((k) => k === comun).length, 1, `${tipo}: un ${comun}`);
+    if (E.PUESTOS_COMUNES[tipo]) assert.equal(def.puestos[tipo].tambien, tipo, `${tipo}: su operario hace también lo suyo`);
+    assert.ok(def.hecho.length >= 4 && def.sinBien && def.roto && def.desc === undefined, tipo);
+    assert.ok(def.ejemplo && def.ejemplo.length <= E.EMPRESA.NOMBRE_MAX, `${tipo}: el nombre de ejemplo entra en el cartel`);
+    assert.ok(def.arreglan.length && def.arreglan.every((k) => L.OFICIOS[k]), `${tipo}: quién arregla sus bienes`);
+    assert.ok(def.bienes[def.inicial].categoria === 0 && def.bienes[def.inicial].rinde, tipo);
+  }
+  // The circle closes: every trade works in some company, and can be hired in its own trade's.
+  for (const oficio of Object.keys(L.OFICIOS)) assert.ok(Object.values(E.EMPRESAS).some((d) => d.puestos[oficio]) || E.PUESTOS_COMUNES[oficio], `${oficio} es puesto en alguna empresa`);
+});
+
+test("el estudio contable y la consultora: su oficio hace también lo de contador o gerente", () => {
+  const G = "estudio@g.us";
+  const e = patron(G, "ana@lid", "contador", "Estudio Debe y Haber", 1000);
+  E.depositar(G, "ana@lid", 1000);
+  assert.deepEqual(Object.keys(E.puestosDe(e)), ["contador", "oficinista", "despachante", "gerente"], "el contador del estudio no se repite");
+  assert.match(E.textoPuestos(e), /\*Contador\* — trabaja un bien por día y le factura a la empresa lo que rinde, más con cada nivel\. Hace también lo de contador: la DGI se queda 10 %/);
+  assert.match(E.retirar(G, "ana@lid", 100).mensaje, /\(20 %\)/);
+  contratado(G, "ana@lid", "cont@lid", "contador", 35);
+  assert.match(E.retirar(G, "ana@lid", 100).mensaje, /90 al bolsillo y 10 para la DGI \(10 %\)/, "un contador del estudio también le hace los números a la empresa");
+  const c = patron(G, "beto@lid", "gerente", "Consultora Sinergia", 500);
+  db.prepare(`UPDATE empresas SET visto = ? WHERE id = ?`).run(Date.now() - 3 * DIA, c.id);
+  assert.equal(E.sinPatron(E.empresaDe(G, "beto@lid")), true);
+  contratado(G, "beto@lid", "gere@lid", "gerente", 40);
+  db.prepare(`UPDATE empresas SET visto = ? WHERE id = ?`).run(Date.now() - 3 * DIA, c.id);
+  assert.equal(E.sinPatron(E.empresaDe(G, "beto@lid")), false, "un gerente de la consultora también la gerencia");
+});
+
+test(".fundar sin nombre cuenta la empresa del oficio de cada uno, y cuánto le falta", () => {
+  const G = "fundar-texto@g.us";
+  assert.match(E.textoFundar(G, "nadie@lid"), /Primero un oficio: \.laburos/);
+  laburante(G, "naranja@lid", "naranjita", { cobros: L.cobrosParaNivel(4) });
+  assert.match(E.textoFundar(G, "naranja@lid"), /La tuya, de cuidacoches: 🅿️ estacionamiento, que arranca con la cuadra y crece hasta edificio de cocheras\. Vas por el nivel 4\./);
+  laburante(G, "conta@lid", "contador");
+  assert.match(E.textoFundar(G, "conta@lid"), /Ya tenés el nivel: \.fundar Estudio Debe y Haber/);
+  laburante(G, "poli@lid", "politico");
+  assert.match(E.textoFundar(G, "poli@lid"), /\nEl político no funda empresa: lo suyo es la intendencia/);
 });
