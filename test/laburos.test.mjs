@@ -86,13 +86,52 @@ test("laburos: niveles por cobros, con bonus por nivel y aviso al subir", () => 
   assert.match(r.mensaje, /\(nivel 2, \+5 %\)\. Tenés/);
   assert.match(r.mensaje, /⬆️ Subiste a nivel 3 de tambero: \+10 % de sueldo de ahora en más\./);
   assert.equal(L.etiquetaLaburo(G, "a@lid"), "🐄 Tambero nv.3");
-  assert.match(L.textoLaburos(G, "a@lid"), /Ahora sos tambero, nivel 3 \(\+10 %\); faltan 5 cobros para el nivel 4\. Cambiar cuesta 20, hay 3 días de espera y arrancás de nivel 1\./);
+  assert.match(L.textoLaburos(G, "a@lid"), /Ahora sos tambero, nivel 3 \(\+10 %\); faltan 5 cobros para el nivel 4\. Cambiar cuesta 20 y hay 3 días de espera; lo que aprendiste en cada oficio queda guardado\./);
   assert.match(L.textoLaburos(G, "b@lid"), /cada nivel da \+5 % de sueldo, hasta el nivel 10/);
-  // cambiar de laburo vuelve a nivel 1
+  // a trade never had starts at level 1, and the one left is kept
   globalThis.db.prepare(`UPDATE laburos SET desde = 0 WHERE chat = ? AND usuario = ?`).run(G, "a@lid");
   F.moverCoins(G, "a@lid", 100, "test_carga");
-  assert.match(L.tomarLaburo(G, "a@lid", "dj").mensaje, /Pagaste 20 de trámites y arrancás de nivel 1\./);
+  assert.match(L.tomarLaburo(G, "a@lid", "dj").mensaje, /Pagaste 20 de trámites y arrancás de nivel 1\. Lo de tambero queda guardado \(nivel 3\), por si volvés\./);
   assert.equal(L.etiquetaLaburo(G, "a@lid"), "🎧 DJ");
+});
+
+test("laburos: cada oficio guarda su experiencia; volver es retomar el nivel, y renunciar no la pierde", () => {
+  const C = "experiencia@g.us";
+  const yo = "exp@lid";
+  const aLaEspera = () => globalThis.db.prepare(`UPDATE laburos SET desde = 0 WHERE chat = ? AND usuario = ?`).run(C, yo);
+  F.moverCoins(C, yo, 500, "test_carga");
+  assert.ok(L.tomarLaburo(C, yo, "camionero").ok);
+  globalThis.db.prepare(`UPDATE laburos SET cobros = ? WHERE chat = ? AND usuario = ?`).run(L.cobrosParaNivel(5), C, yo);
+  aLaEspera();
+  assert.ok(L.tomarLaburo(C, yo, "contador").ok);
+  assert.equal(L.laburoDe(C, yo).cobros, 0, "el oficio nuevo arranca de cero");
+  assert.equal(L.experienciaEn(C, yo, "camionero"), L.cobrosParaNivel(5), "y el de antes queda guardado");
+  assert.deepEqual([L.nivelEn(C, yo, "camionero"), L.nivelEn(C, yo, "contador"), L.nivelEn(C, yo, "dj")], [5, 1, 1]);
+  globalThis.db.prepare(`UPDATE laburos SET cobros = ? WHERE chat = ? AND usuario = ?`).run(L.cobrosParaNivel(2), C, yo);
+  assert.deepEqual(L.experienciasDe(C, yo).map((x) => [x.oficio, x.nivel, x.actual]), [["contador", 2, true], ["camionero", 5, false]]);
+  assert.match(L.textoLaburos(C, yo), /🎒 Tenés guardado: camionero nv\.5\. Si volvés a alguno, retomás de ahí\./);
+  assert.match(L.textoRubro(C, yo, "ruta"), /\.laburo camionero · vos: nv\.5\n/);
+  assert.match(L.textoRubro(C, yo, "oficina"), /\.laburo contador · el tuyo: nv\.2\n/);
+
+  // Back to the old one: its level, and the other one kept.
+  aLaEspera();
+  assert.match(L.tomarLaburo(C, yo, "camionero").mensaje, /Pagaste 20 de trámites y retomás donde lo dejaste: nivel 5\. Lo de contador queda guardado \(nivel 2\), por si volvés\./);
+  assert.equal(L.etiquetaLaburo(C, yo), "🚛 Camionero nv.5");
+  assert.equal(L.experienciaEn(C, yo, "contador"), L.cobrosParaNivel(2));
+
+  // Quitting keeps it too; the next one is the one they had.
+  assert.match(L.renunciar(C, yo).mensaje, /Lo que aprendiste queda: si volvés, retomás de nivel 5\./);
+  assert.equal(L.experienciaEn(C, yo, "camionero"), L.cobrosParaNivel(5));
+  aLaEspera();
+  assert.match(L.tomarLaburo(C, yo, "camionero").mensaje, /retomás donde lo dejaste: nivel 5/);
+
+  // pasarAOficio, as a hire does: desde stays (null), and a first one with no row is created.
+  const desde = globalThis.db.prepare(`SELECT desde FROM laburos WHERE chat = ? AND usuario = ?`).get(C, yo).desde;
+  const r = L.pasarAOficio(C, yo, "gerente", { desde: null });
+  assert.deepEqual([r.antes.oficio, r.antes.cobros, r.cobros], ["camionero", L.cobrosParaNivel(5), 0]);
+  assert.equal(globalThis.db.prepare(`SELECT desde FROM laburos WHERE chat = ? AND usuario = ?`).get(C, yo).desde, desde, "contratar no es agarrar un oficio a mano");
+  assert.equal(L.pasarAOficio(C, "nuevo@lid", "rrpp", { desde: null }).antes, null);
+  assert.equal(L.laburoDe(C, "nuevo@lid").laburo, "rrpp");
 });
 
 test("laburos: los oficios nuevos existen y se pueden nombrar de varias formas", () => {

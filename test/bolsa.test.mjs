@@ -15,8 +15,8 @@ before(async () => {
 });
 
 const DIA = 24 * 3600e3;
-const [ANA, BETO, CARLA, DANI, EMA] = ["300000000000081@lid", "300000000000082@lid", "300000000000083@lid", "300000000000084@lid", "300000000000085@lid"];
-const NOMBRES = { [ANA]: "Ana", [BETO]: "Beto", [CARLA]: "Carla", [DANI]: "Dani", [EMA]: "Ema" };
+const [ANA, BETO, CARLA, DANI, EMA, FEDE, GABI] = ["300000000000081@lid", "300000000000082@lid", "300000000000083@lid", "300000000000084@lid", "300000000000085@lid", "300000000000086@lid", "300000000000087@lid"];
+const NOMBRES = { [ANA]: "Ana", [BETO]: "Beto", [CARLA]: "Carla", [DANI]: "Dani", [EMA]: "Ema", [FEDE]: "Fede", [GABI]: "Gabi" };
 
 function gente(G) {
   for (const [quien, nombre] of Object.entries(NOMBRES)) F.initDataDB({ chat: G, sender: quien, senderJid: "", pushName: nombre });
@@ -86,7 +86,7 @@ test(".gente: buscan, libres, empleados y patrones, con oficio y nivel, sin arro
       "",
       "🟢 *Libres* (1)\n• Dani — peón de estancia nv.1",
       "",
-      "👷 *Empleados* (1)\n• Carla — tambero nv.5 · chofer nv.1 en *Fletes Ana*",
+      "👷 *Empleados* (1)\n• Carla — camionero nv.1 en *Fletes Ana*",
       "",
       "🏭 *Patrones* (1)\n• Ana — camionero nv.10 · 🚛 *Fletes Ana* (Changarín)",
       "",
@@ -111,7 +111,12 @@ test("los patrones ven quién busca, con el .contratar listo para copiar", () =>
   B.anotarDisponible(G, CARLA);
   B.anotarDisponible(G, DANI);
   // Carla already did the books somewhere else: the post she has levels in is the one offered.
-  db.prepare(`INSERT INTO empresas_experiencia (chat, usuario, puesto, cobros) VALUES (?, ?, 'contador', ?)`).run(G, CARLA, L.cobrosParaNivel(3));
+  db.prepare(`INSERT INTO laburos_experiencia (chat, usuario, oficio, cobros) VALUES (?, ?, 'contador', ?)`).run(G, CARLA, L.cobrosParaNivel(3));
+  // Fede is a camionero and Gabi a taxista: Fede yields more in the company's own trade, and Gabi, a kindred one, a bit.
+  laburante(G, FEDE, "camionero", { cobros: L.cobrosParaNivel(4) });
+  laburante(G, GABI, "taxista");
+  B.anotarDisponible(G, FEDE);
+  B.anotarDisponible(G, GABI);
   // Dani works for somebody: not hireable, so not shown.
   patron(G, EMA);
   assert.ok(E.ofrecer(G, EMA, DANI, "chofer", 30).ok);
@@ -119,9 +124,15 @@ test("los patrones ven quién busca, con el .contratar listo para copiar", () =>
   B.anotarDisponible(G, DANI);
 
   const t = B.textoBuscanParaPatron(G, ANA);
-  assert.match(t, /^🔎 \*Buscan laburo\* \(2\): copiá la línea/);
-  assert.match(t, /• Beto — mozo nv\.1 · «madrugo»\n {3}\.contratar @300000000000082 chofer 30/);
-  assert.match(t, /• Carla — tambero nv\.1 · ya es contador nv\.3\n {3}\.contratar @300000000000083 contador 35/);
+  assert.match(t, /^🔎 \*Buscan laburo\* \(4\): copiá la línea/);
+  assert.match(t, /• Beto — mozo nv\.1 · «madrugo»\n {3}\.contratar @300000000000082 camionero 30/);
+  assert.match(t, /• Carla — tambero nv\.1 · ya fue contador nv\.3\n {3}\.contratar @300000000000083 contador 35/);
+  assert.match(t, /• Fede — camionero nv\.4 · para camionero, de oficio, \+15 %\n {3}\.contratar @300000000000086 camionero 30/);
+  assert.match(t, /• Gabi — taxista nv\.1 · para camionero, de un oficio afín \(taxista\), \+5 %\n {3}\.contratar @300000000000087 camionero 30/);
+  // And whoever is down as looking is told where their trade is wanted.
+  assert.match(B.anotarDisponible(G, FEDE).mensaje, /\n💡 Con tu oficio rendís más en: \*Fletes Ana\* \(camionero, de oficio, \+15 %\), \*Fletes Ema\* \(camionero, de oficio, \+15 %\)\./);
+  assert.match(B.anotarDisponible(G, GABI).mensaje, /💡 Con tu oficio rendís más en: \*Fletes Ana\* \(camionero, de un oficio afín \(taxista\), \+5 %\)/);
+  assert.doesNotMatch(B.anotarDisponible(G, BETO).mensaje, /💡/, "un mozo no rinde más en una transportista");
   assert.doesNotMatch(t, /Dani/);
   assert.equal(B.textoBuscanParaPatron(G, BETO), "", "eso es para los patrones");
   assert.ok(e);
@@ -252,7 +263,7 @@ test("los comandos: .gente, .disponible, .ofrecerchanga, .agarrar contestando, y
   assert.match((await correr(Bolsa, BETO, ".disponible de noche no")).text, /^📋 Anotado: @300000000000082 busca laburo/);
   assert.match((await correr(Bolsa, CARLA, ".gente")).text, /🔎 \*Buscan laburo\* \(1\)\n• Beto — mozo nv\.1 · «de noche no»/);
   assert.match((await correr(Bolsa, CARLA, ".gente numeros")).text, /• \+?\d*.*mozo nv\.1|• Beto/);
-  assert.match((await correr(Empresa, ANA, ".puestos")).text, /👥 \*Puestos de Fletes Ana\*[^]*\n\n🔎 \*Buscan laburo\* \(1\)[^]*\.contratar @300000000000082 chofer 30$/);
+  assert.match((await correr(Empresa, ANA, ".puestos")).text, /👥 \*Puestos de Fletes Ana\*[^]*\n\n🔎 \*Buscan laburo\* \(1\)[^]*\.contratar @300000000000082 camionero 30$/);
   assert.match((await correr(Empresa, ANA, ".empresas")).text, /🏭 \*Empresas del grupo\*[^]*🔎 \*Buscan laburo\* \(1\)/);
   assert.doesNotMatch((await correr(Empresa, BETO, ".empresas")).text, /Buscan laburo/, "eso lo ven los patrones");
 

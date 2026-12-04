@@ -308,37 +308,40 @@ test("contratar: la oferta, lo que la frena, y firmar", () => {
   const G = "contratar@g.us";
   const e = patron(G, "ana@lid");
   assert.match(E.ofrecer(G, "beto@lid", "ana@lid", "chofer", 30).error, /Para contratar hay que ser patrón/);
-  assert.match(E.ofrecer(G, "ana@lid", "beto@lid", "ordeñador", 30).error, /Ese puesto no existe en \*Transportes Feijó\*\. Los que hay: chofer, mecanico, despachante, gerente, contador/);
+  assert.match(E.ofrecer(G, "ana@lid", "beto@lid", "ordeñador", 30).error, /Ese puesto no existe en \*Transportes Feijó\*\. Los que hay: camionero, mecanico, despachante, gerente, contador/);
   assert.match(E.ofrecer(G, "ana@lid", "ana@lid", "chofer", 30).error, /No te podés contratar/);
-  assert.match(E.ofrecer(G, "ana@lid", "beto@lid", "chofer", null).error, /Falta el sueldo por día: \.contratar @persona chofer 30/);
+  assert.match(E.ofrecer(G, "ana@lid", "beto@lid", "chofer", null).error, /Falta el sueldo por día: \.contratar @persona camionero 30/);
   assert.match(E.ofrecer(G, "ana@lid", "beto@lid", "chofer", 301).error, /se paga hasta 300 por día/);
   patron(G, "otra@lid", "tambero", "Tambo Otra");
   assert.match(E.ofrecer(G, "ana@lid", "otra@lid", "chofer", 30).error, /@otra es patrón de \*Tambo Otra\*: no labura para nadie\./);
 
   assert.match(E.firmar(G, "beto@lid").error, /No tenés ninguna oferta de laburo/);
   const o = E.ofrecer(G, "ana@lid", "beto@lid", "Chofer", 40);
-  assert.match(o.mensaje, /^🤝 @ana le ofrece a @beto el puesto de \*chofer\* en \*Transportes Feijó\*, por 40 UruCoins por día \(el sueldo de plaza anda en 30\)\.\n@beto: \.firmar acepta, \.contraoferta 50 regatea y \.rechazaroferta la tira abajo\. Vale 24 horas\.$/);
+  assert.match(o.mensaje, /^🤝 @ana le ofrece a @beto el puesto de \*camionero\* en \*Transportes Feijó\*, por 40 UruCoins por día \(el sueldo de plaza anda en 30\)\.\n🌱 De camionero arranca de cero, nivel 1\. Aprende con cada jornada\.\n@beto: \.firmar acepta, \.contraoferta 50 regatea y \.rechazaroferta la tira abajo\. Vale 24 horas\.$/);
   assert.deepEqual(o.mentions, ["ana@lid", "beto@lid"]);
   assert.equal(personal(G, "ana@lid").length, 0, "ofrecer no es contratar");
-  assert.match(E.textoEmpresa(E.empresaDe(G, "ana@lid")), /_Ofertas en el aire: Beto \(chofer, le ofrecieron 40\)_/);
-  assert.match(E.textoOfertas(G, "beto@lid"), /📨 \*Te ofrecieron\*\n• \*Transportes Feijó\* \(Ana\): chofer por 40 por día\n/);
-  assert.match(E.textoOfertas(G, "ana@lid"), /📤 \*Ofreciste\*\n• Beto: chofer por 40/);
+  assert.match(E.textoEmpresa(E.empresaDe(G, "ana@lid")), /_Ofertas en el aire: Beto \(camionero, le ofrecieron 40\)_/);
+  assert.match(E.textoOfertas(G, "beto@lid"), /📨 \*Te ofrecieron\*\n• \*Transportes Feijó\* \(Ana\): camionero por 40 por día\n/);
+  assert.match(E.textoOfertas(G, "ana@lid"), /📤 \*Ofreciste\*\n• Beto: camionero por 40/);
   assert.match(E.textoOfertas(G, "nadie@lid"), /No tenés ofertas/);
 
   // Offering again replaces it; signing takes the last one.
   assert.ok(E.ofrecer(G, "ana@lid", "beto@lid", "chofer", 45).ok);
   const f = E.firmar(G, "beto@lid");
-  assert.match(f.mensaje, /^✍️ Firmado: @beto es \*chofer\* de \*Transportes Feijó\* por 45 UruCoins por día\.\nDesde ahora su \.cobrar lo paga la caja de la empresa \(no yo\) y su jornada le factura a @ana\./);
-  assert.deepEqual(personal(G, "ana@lid").map((x) => [x.usuario, x.puesto, x.sueldo, x.npc, x.nivel]), [["beto@lid", "chofer", 45, false, 1]]);
+  assert.match(f.mensaje, /^✍️ Firmado: @beto es \*camionero\* de \*Transportes Feijó\* por 45 UruCoins por día\.\n🔁 Su oficio pasa a ser camionero, y con cada jornada sube de nivel en eso\.\nDesde ahora su \.cobrar lo paga la caja de la empresa \(no yo\) y su jornada le factura a @ana\./);
+  assert.deepEqual(personal(G, "ana@lid").map((x) => [x.usuario, x.puesto, x.sueldo, x.npc, x.nivel]), [["beto@lid", "camionero", 45, false, 1]]);
+  assert.equal(L.laburoDe(G, "beto@lid").laburo, "camionero", "el puesto es su oficio");
   assert.equal(E.empleoDe(G, "beto@lid").empresa.id, e.id);
   assert.equal(E.empleoDe("otro@g.us", "beto@lid"), null);
   assert.match(E.textoOfertas(G, "beto@lid"), /No tenés ofertas/, "firmada, la oferta se va");
 
   // Employed, nobody else takes them, and they can't found.
-  assert.match(E.ofrecer(G, "ana@lid", "beto@lid", "gerente", 40).error, /@beto ya labura para vos, de chofer\./);
+  assert.match(E.ofrecer(G, "ana@lid", "beto@lid", "gerente", 40).error, /@beto ya labura para vos, de camionero\./);
   assert.match(E.ofrecer(G, "otra@lid", "beto@lid", "ordeñador", 40).error, /@beto ya labura en \*Transportes Feijó\*/);
-  laburante(G, "beto@lid", "dj", { coins: 2000 });
-  assert.match(E.fundar(G, "beto@lid", "Boliche").error, /no se puede ser patrón y empleado a la vez/);
+  assert.match(L.tomarLaburo(G, "beto@lid", "dj").error, /^Laburás de camionero en \*Transportes Feijó\*: mientras tengas el puesto, ese es tu oficio\. Para cambiar, primero dejá el puesto con \.renunciar$/);
+  db.prepare(`UPDATE laburos SET cobros = ? WHERE chat = ? AND usuario = ?`).run(TOPE(), G, "beto@lid");
+  F.moverCoins(G, "beto@lid", 2000, "test_carga");
+  assert.match(E.fundar(G, "beto@lid", "Fletes Beto").error, /no se puede ser patrón y empleado a la vez/);
 
   // An offer lapses in 24 hours.
   assert.ok(E.ofrecer(G, "ana@lid", "caro@lid", "chofer", 30).ok);
@@ -349,8 +352,9 @@ test("contratar: la oferta, lo que la frena, y firmar", () => {
 test("puestos: los que da la categoría, y de gerente, contador y los de apoyo, uno solo", () => {
   const G = "puestos@g.us";
   const e = patron(G, "ana@lid", "tambero", "Tambo Ana");
-  assert.deepEqual(Object.keys(E.puestosDe(e)), ["ordenador", "veterinario", "quesero", "gerente", "contador"]);
-  assert.deepEqual(["Ordeñadora", "tambero", "vete", "Contadora", "chofer"].map((t) => E.buscarPuesto(e, t)), ["ordenador", "ordenador", "veterinario", "contador", null]);
+  assert.deepEqual(Object.keys(E.puestosDe(e)), ["tambero", "veterinario", "quesero", "gerente", "contador"]);
+  assert.deepEqual(["Ordeñadora", "tambero", "Tambera", "vete", "Contadora", "chofer"].map((t) => E.buscarPuesto(e, t)), ["tambero", "tambero", "tambero", "veterinario", "contador", null]);
+  assert.deepEqual(Object.entries(E.puestosDe(e)).map(([k, p]) => [k, p.oficio, p.nombre]), [["tambero", "tambero", "Tambero"], ["veterinario", "veterinario", "Veterinario"], ["quesero", "quesero", "Quesero"], ["gerente", "gerente", "Gerente"], ["contador", "contador", "Contador"]], "cada puesto es un oficio, y se llama como él");
   for (const def of Object.values(E.EMPRESAS)) assert.equal(Object.values(def.puestos).filter((p) => p.tipo === "operario").length, 1, "un puesto que trabaja los bienes por empresa");
 
   contratado(G, "ana@lid", "g1@lid", "gerente", 40);
@@ -364,17 +368,17 @@ test("puestos: los que da la categoría, y de gerente, contador y los de apoyo, 
   assert.match(E.contratarNPC(G, "ana@lid", "ordeñador").error, /No hay puestos libres/);
   db.prepare(`UPDATE empresas SET facturado = 2000 WHERE id = ?`).run(e.id);
   assert.ok(E.firmar(G, "o2@lid").ok, "la PyME tiene 4");
-  assert.match(E.textoEmpresa(E.empresaDe(G, "ana@lid")), /👥 \*Personal\* \(3 de 4 puestos\)\n1\. alguien — gerente nv\.1 · 40\/día\n2\. alguien — ordeñador nv\.1 · 26\/día\n3\. /);
+  assert.match(E.textoEmpresa(E.empresaDe(G, "ana@lid")), /👥 \*Personal\* \(3 de 4 puestos\)\n1\. alguien — gerente nv\.1 · 40\/día\n2\. alguien — tambero nv\.1 · 26\/día\n3\. /);
 
   const texto = E.textoPuestos(E.empresaDe(G, "ana@lid"));
   assert.match(texto, /^👥 \*Puestos de Tambo Ana\* \(3 de 4 ocupados, por ser PyME\)/);
-  assert.match(texto, /\*Ordeñador\* — trabaja un bien por día y le factura a la empresa lo que rinde, más con cada nivel\. Sueldo de plaza: 26; de los de Claudia, 34 · \.contratar @persona ordenador 26/);
+  assert.match(texto, /\*Tambero\* — trabaja un bien por día y le factura a la empresa lo que rinde, más con cada nivel\. Sueldo de plaza: 26; de los de Claudia, 34 · \.contratar @persona tambero 26\n_Rinde \+15 % quien viene del oficio, y \+5 % quien viene de peón de estancia, quesero, veterinario\._/);
   assert.match(texto, /\*Contador\* — la DGI se queda 10 % de lo que retirás de la caja, en vez de 20 %\./);
   assert.match(texto, /rinde el 70 %, cobra 30 % más que el sueldo de plaza y no sube de nivel/);
   assert.match(texto, /un sueldo, más uno cada 5 jornadas, hasta 6\./);
 });
 
-test("el empleado cobra de la caja del patrón, le factura a la empresa y sube de nivel en el puesto", () => {
+test("el empleado cobra de la caja del patrón, le factura a la empresa y sube de nivel en el oficio del puesto", () => {
   const G = "sueldo@g.us";
   const e = patron(G, "ana@lid", "camionero", "Fletes Ana", 500);
   E.depositar(G, "ana@lid", 500);
@@ -384,34 +388,33 @@ test("el empleado cobra de la caja del patrón, le factura a la empresa y sube d
 
   const r = E.cobrarComoEmpleado(G, "beto@lid");
   assert.ok(r.ok, r.error);
-  assert.equal(r.mensaje, "🚛 Jornada de chofer en *Fletes Ana*: 🛻 Camión chico hizo un flete de soja a Nueva Palmira (+60).\n🪙 Cobraste *40 UruCoins* de sueldo, de la caja de @ana. Tenés 40.");
+  assert.equal(r.mensaje, "🚛 Jornada de camionero en *Fletes Ana*: 🛻 Camión chico hizo un flete de soja a Nueva Palmira (+60).\n🪙 Cobraste *40 UruCoins* de sueldo, de la caja de @ana. Tenés 40.");
   assert.deepEqual(r.mentions, ["ana@lid"]);
   assert.deepEqual([fila(e).caja, fila(e).facturado], [500 - 40 + 60, 60], "el sueldo sale de la caja y lo facturado entra");
   assert.equal(F.getSaldoCoins(G, "ana@lid"), 0, "al bolsillo del patrón no lo toca nadie");
   assert.equal(db.prepare(`SELECT COUNT(*) AS n FROM urucoins_log WHERE chat = ? AND motivo = 'sueldo_laburo'`).get(G).n, 0, "el bot no pagó ningún sueldo");
-  assert.equal(L.laburoDe(G, "beto@lid").cobros, 0, "la experiencia es del puesto, no del oficio");
-  assert.match(E.cobrarComoEmpleado(G, "beto@lid").error, /Ya cobraste hoy\. El sueldo es una vez por día, chofer\./);
+  assert.deepEqual([L.laburoDe(G, "beto@lid").laburo, L.laburoDe(G, "beto@lid").cobros], ["camionero", 1], "la jornada es experiencia en el oficio del puesto, que es el suyo");
+  assert.match(E.cobrarComoEmpleado(G, "beto@lid").error, /Ya cobraste hoy\. El sueldo es una vez por día, camionero\./);
   assert.match(L.cobrar(G, "beto@lid").error, /Ya cobraste hoy/, "y tampoco cobra el oficio el mismo día");
-  assert.equal(fila(e).novedades, "👷 Beto (chofer) facturó 60 y cobró 40.");
+  assert.equal(fila(e).novedades, "👷 Beto (camionero) facturó 60 y cobró 40.");
 
   // The owner's shift the same day finds the only truck used.
-  assert.match(E.jornadaDelPatron(G, "ana@lid").mensaje, /No había camión libre.*\n💰 Caja: 535\.\n📋 Mientras no estabas:\n👷 Beto \(chofer\) facturó 60 y cobró 40\./);
+  assert.match(E.jornadaDelPatron(G, "ana@lid").mensaje, /No había camión libre.*\n💰 Caja: 535\.\n📋 Mientras no estabas:\n👷 Beto \(camionero\) facturó 60 y cobró 40\./);
 
   // Level 2 at 3 shifts: this one, the third, is still paid as level 1 and announces the level.
   const otroDia = () => {
-    db.prepare(`UPDATE empresas_experiencia SET ultimo_cobro = '' WHERE chat = ?`).run(G);
     db.prepare(`UPDATE laburos SET ultimo_cobro = '' WHERE chat = ?`).run(G);
     db.prepare(`UPDATE empresas_bienes SET usado = '' WHERE empresa = ?`).run(e.id);
   };
-  db.prepare(`UPDATE empresas_experiencia SET cobros = 2 WHERE chat = ? AND usuario = ?`).run(G, "beto@lid");
+  db.prepare(`UPDATE laburos SET cobros = 2 WHERE chat = ? AND usuario = ?`).run(G, "beto@lid");
   otroDia();
   const tercera = E.cobrarComoEmpleado(G, "beto@lid");
   assert.equal(tercera.monto, 60);
-  assert.match(tercera.mensaje, /⬆️ Subiste a nivel 2 de chofer: rendís \+5 %\. Buen momento para pedir aumento\./);
+  assert.match(tercera.mensaje, /⬆️ Subiste a nivel 2 de camionero: rendís \+5 %\. Buen momento para pedir aumento\./);
   otroDia();
   const cuarta = E.cobrarComoEmpleado(G, "beto@lid");
   assert.equal(cuarta.monto, 63, "60 por el +5 % del nivel 2");
-  assert.match(cuarta.mensaje, /^🚛 Jornada de chofer nv\.2 en/);
+  assert.match(cuarta.mensaje, /^🚛 Jornada de camionero nv\.2 en/);
   assert.equal(personal(G, "ana@lid")[0].nivel, 2);
 
   // Without money in the caja for the wage: nothing moves, and the owner gets the news once.
@@ -420,20 +423,21 @@ test("el empleado cobra de la caja del patrón, le factura a la empresa y sube d
   for (let i = 0; i < 2; i++) {
     const sin = E.cobrarComoEmpleado(G, "beto@lid");
     assert.deepEqual([sin.ok, sin.sinCaja, sin.mentions], [false, true, ["ana@lid"]]);
-    assert.match(sin.aviso, /En la caja de \*Fletes Ana\* no hay para tu sueldo de chofer \(40\): @ana, poné plata/);
+    assert.match(sin.aviso, /En la caja de \*Fletes Ana\* no hay para tu sueldo de camionero \(40\): @ana, poné plata/);
   }
   assert.equal(fila(e).caja, 39);
-  assert.equal(fila(e).novedades, "⚠️ Beto (chofer) vino a laburar y no había caja para su sueldo (40).");
+  assert.equal(fila(e).novedades, "⚠️ Beto (camionero) vino a laburar y no había caja para su sueldo (40).");
 
-  // Quitting: no severance, and the level goes with them to the next company.
+  // Quitting: no severance, and the level goes with them: the trade stays theirs, and the next company sees it.
   const renuncia = E.renunciarAlPuesto(G, "beto@lid");
-  assert.match(renuncia.mensaje, /^🚪 @beto renunció a su puesto de chofer en \*Fletes Ana\*\. Indemnización no hay \(te fuiste vos\), pero la experiencia te la llevás: nivel 2 de chofer\./);
+  assert.match(renuncia.mensaje, /^🚪 @beto renunció a su puesto de camionero en \*Fletes Ana\*\. Indemnización no hay \(te fuiste vos\), pero la experiencia te la llevás: nivel 2 de camionero\.\nSeguís de camionero, que ya es tu oficio; si también lo querés dejar, \.renunciar de nuevo\. Para volver a mozo, \.laburo mozo: retomás donde lo dejaste\./);
+  assert.equal(L.laburoDe(G, "beto@lid").laburo, "camionero");
   assert.equal(E.renunciarAlPuesto(G, "beto@lid"), null);
   assert.equal(personal(G, "ana@lid").length, 0);
-  assert.match(fila(e).novedades, /🚪 Beto renunció: ya no es chofer\.$/);
+  assert.match(fila(e).novedades, /🚪 Beto renunció: ya no es camionero\.$/);
   patron(G, "caro@lid", "camionero", "Fletes Caro");
-  assert.match(E.ofrecer(G, "caro@lid", "beto@lid", "chofer", 50).mensaje, /Ya es nivel 2 en eso\./);
-  assert.match(E.firmar(G, "beto@lid").mensaje, /y arranca de nivel 2 por lo que ya traía/);
+  assert.match(E.ofrecer(G, "caro@lid", "beto@lid", "chofer", 50).mensaje, /\n📈 Es camionero de oficio, nivel 2: rinde \+5 % por el nivel y \+15 % por ser del oficio\.\n/);
+  assert.match(E.firmar(G, "beto@lid").mensaje, /y arranca de nivel 2 por lo que ya traía \(de oficio, \+15 %\)\.\nDesde ahora/, "ya era camionero: no cambia de oficio");
 });
 
 test("contraoferta: el empleado pide, el patrón firma, mejora o corta; y rechazar", () => {
@@ -446,22 +450,22 @@ test("contraoferta: el empleado pide, el patrón firma, mejora o corta; y rechaz
   assert.match(E.contraofertar(G, "beto@lid", 40).error, /lo mismo que te ofrecieron/);
   assert.match(E.contraofertar(G, "beto@lid", 5000).error, /se paga hasta 300/);
   const c = E.contraofertar(G, "beto@lid", 60);
-  assert.equal(c.mensaje, "💬 @beto regatea: quiere 60 por día para ser chofer de *Transportes Feijó* (le habían ofrecido 40).\n@ana: .firmar @beto acepta, .contratar @beto chofer 50 le ofrece otra cosa y .rechazaroferta @beto corta la charla.");
+  assert.equal(c.mensaje, "💬 @beto regatea: quiere 60 por día para ser camionero de *Transportes Feijó* (le habían ofrecido 40).\n@ana: .firmar @beto acepta, .contratar @beto camionero 50 le ofrece otra cosa y .rechazaroferta @beto corta la charla.");
   assert.deepEqual(c.mentions, ["beto@lid", "ana@lid"]);
   assert.match(E.firmar(G, "beto@lid").error, /Tu contraoferta a \*Transportes Feijó\* está en manos del patrón: le toca firmar a @ana\./);
-  assert.match(E.textoOfertas(G, "ana@lid"), /• Beto: chofer por 60 — es lo que pide: \.firmar @persona acepta/);
+  assert.match(E.textoOfertas(G, "ana@lid"), /• Beto: camionero por 60 — es lo que pide: \.firmar @persona acepta/);
 
   // The owner answers with another offer, the other one asks again, and the owner signs that.
   assert.ok(E.ofrecer(G, "ana@lid", "beto@lid", "chofer", 50).ok);
   assert.ok(E.contraofertar(G, "beto@lid", 55).ok);
   assert.match(E.firmar(G, "ana@lid", "nadie@lid").error, /No tenés ninguna oferta/);
-  assert.match(E.firmar(G, "ana@lid").mensaje, /@beto es \*chofer\* de \*Transportes Feijó\* por 55 UruCoins por día/);
+  assert.match(E.firmar(G, "ana@lid").mensaje, /@beto es \*camionero\* de \*Transportes Feijó\* por 55 UruCoins por día/);
   assert.equal(personal(G, "ana@lid")[0].sueldo, 55);
 
   // Two offers at once: which one has to be said; hired by one, the other falls.
   assert.ok(E.ofrecer(G, "ana@lid", "dani@lid", "gerente", 40).ok);
   assert.ok(E.ofrecer(G, "caro@lid", "dani@lid", "ordeñador", 30).ok);
-  assert.match(E.firmar(G, "dani@lid").error, /Tenés 2 ofertas, qué momento\. Decime cuál firmás, con \.firmar @patrón:\n• \*Transportes Feijó\* \(@ana\): gerente por 40\n• \*Tambo Caro\* \(@caro\): ordeñador por 30/);
+  assert.match(E.firmar(G, "dani@lid").error, /Tenés 2 ofertas, qué momento\. Decime cuál firmás, con \.firmar @patrón:\n• \*Transportes Feijó\* \(@ana\): gerente por 40\n• \*Tambo Caro\* \(@caro\): tambero por 30/);
   assert.match(E.contraofertar(G, "dani@lid", 45).error, /Tenés 2 ofertas/);
   assert.ok(E.contraofertar(G, "dani@lid", 45, "caro@lid").ok);
   assert.match(E.firmar(G, "dani@lid", "ana@lid").mensaje, /@dani es \*gerente\*/);
@@ -482,23 +486,23 @@ test("los empleados de Claudia: más caros, rinden menos, no suben de nivel y ri
   E.depositar(G, "ana@lid", 5000);
   db.prepare(`UPDATE empresas SET facturado = 2000 WHERE id = ?`).run(e.id);
   assert.match(E.contratarNPC(G, "nadie@lid", "chofer").error, /hay que ser patrón/);
-  assert.match(E.contratarNPC(G, "ana@lid", "").error, /Decime para qué puesto: \.contratar claudia chofer/);
+  assert.match(E.contratarNPC(G, "ana@lid", "").error, /Decime para qué puesto: \.contratar claudia camionero/);
   const r = E.contratarNPC(G, "ana@lid", "chofer");
-  assert.match(r.mensaje, /^🤖 Te mando a el Cacho, de los míos, de \*chofer\* en \*Fletes Ana\*: cobra 39 por día de la caja, rinde el 70 % de una persona, no sube de nivel/);
+  assert.match(r.mensaje, /^🤖 Te mando a el Cacho, de los míos, de \*camionero\* en \*Fletes Ana\*: cobra 39 por día de la caja, rinde el 70 % de una persona, no sube de nivel/);
   assert.ok(E.contratarNPC(G, "ana@lid", "chofer").ok);
   assert.deepEqual(personal(G, "ana@lid").map((x) => [x.como, x.npc, x.sueldo, x.nivel]), [["el Cacho", true, 39, 1], ["la Yoli", true, 39, 1]], "cada uno con su nombre");
   assert.ok(E.comprarBien(G, "ana@lid", "semi").ok);
   const caja = fila(e).caja;
 
   // Hired today: nothing to settle yet.
-  assert.match(E.textoEmpresa(E.empresaDe(G, "ana@lid"), { propio: true }), /1\. 🤖 el Cacho — chofer · 39\/día \(de Claudia\)/);
+  assert.match(E.textoEmpresa(E.empresaDe(G, "ana@lid"), { propio: true }), /1\. 🤖 el Cacho — camionero · 39\/día \(de Claudia\)/);
   assert.deepEqual([fila(e).caja, fila(e).facturado], [caja, 2000]);
 
   // Three days later: yesterday's and the two before are settled, with a truck each (the first one, the worst).
   db.prepare(`UPDATE empresas_empleados SET desde = ? WHERE empresa = ?`).run(Date.now() - 3 * DIA, e.id);
   const texto = E.textoEmpresa(E.empresaDe(G, "ana@lid"), { propio: true });
   // 3 days × (60 × 0,7 = 42) and 3 × (110 × 0,7 = 77), minus 6 wages of 39
-  assert.match(texto, /📋 \*Novedades\*\n🤖 el Cacho \(chofer\): 3 jornadas, facturó 126 y cobró 117\.\n🤖 la Yoli \(chofer\): 3 jornadas, facturó 231 y cobró 117\./);
+  assert.match(texto, /📋 \*Novedades\*\n🤖 el Cacho \(camionero\): 3 jornadas, facturó 126 y cobró 117\.\n🤖 la Yoli \(camionero\): 3 jornadas, facturó 231 y cobró 117\./);
   assert.deepEqual([fila(e).caja, fila(e).facturado], [caja + 357 - 234, 2357]);
   assert.deepEqual(E.bienesDe(e).map((b) => [b.bien, b.estado, b.usado]), [["camion", 88, hace(1)], ["semi", 88, hace(1)]]);
   assert.deepEqual(personal(G, "ana@lid").map((x) => [x.cobros, x.ultimo_cobro, x.nivel]), [[3, hace(1), 1], [3, hace(1), 1]]);
@@ -513,12 +517,12 @@ test("los empleados de Claudia: más caros, rinden menos, no suben de nivel y ri
   db.prepare(`UPDATE empresas_bienes SET usado = ? WHERE empresa = ?`).run(hace(3), e.id);
   const sinCaja = E.textoEmpresa(E.empresaDe(G, "ana@lid"), { propio: true });
   // Day −2: Cacho is paid (40 − 39) and bills 42; Yoli isn't (1 + 42 = 43 ≥ 39: she is). Day −1: 46 + 77 ...
-  assert.match(sinCaja, /🤖 el Cacho \(chofer\): 2 jornadas, facturó 84 y cobró 78\./);
+  assert.match(sinCaja, /🤖 el Cacho \(camionero\): 2 jornadas, facturó 84 y cobró 78\./);
   db.prepare(`UPDATE empresas SET caja = 0 WHERE id = ?`).run(e.id);
   db.prepare(`UPDATE empresas_empleados SET ultimo_cobro = ? WHERE empresa = ?`).run(hace(3), e.id);
   db.prepare(`UPDATE empresas_bienes SET usado = ? WHERE empresa = ?`).run(hace(3), e.id);
   const seco = E.textoEmpresa(E.empresaDe(G, "ana@lid"), { propio: true });
-  assert.match(seco, /🤖 el Cacho \(chofer\) no laburó 2 días: no había caja para su sueldo \(39\)\.\n🤖 la Yoli \(chofer\) no laburó 2 días/);
+  assert.match(seco, /🤖 el Cacho \(camionero\) no laburó 2 días: no había caja para su sueldo \(39\)\.\n🤖 la Yoli \(camionero\) no laburó 2 días/);
   assert.equal(fila(e).caja, 0);
   db.prepare(`UPDATE empresas SET caja = 1000 WHERE id = ?`).run(e.id);
   assert.doesNotMatch(E.textoEmpresa(E.empresaDe(G, "ana@lid"), { propio: true }), /Novedades/, "los días sin caja no se recuperan");
@@ -546,7 +550,7 @@ test("despedir: indemnización por antigüedad, de la caja; a los de Claudia, po
   assert.equal(personal(G, "ana@lid").length, 2);
   E.depositar(G, "ana@lid", 1000);
   const r = E.despedir(G, "ana@lid", { usuario: "beto@lid" });
-  assert.equal(r.mensaje, "📦 @beto, estás despedido: ya no sos chofer de *Fletes Ana*. Te llevás 120 UruCoins de indemnización (por 12 jornadas) y lo que aprendiste. Caja de la empresa: 880.");
+  assert.equal(r.mensaje, "📦 @beto, estás despedido: ya no sos camionero de *Fletes Ana*. Te llevás 120 UruCoins de indemnización (por 12 jornadas) y lo que aprendiste. Caja de la empresa: 880.");
   assert.deepEqual(r.mentions, ["beto@lid"]);
   assert.deepEqual([F.getSaldoCoins(G, "beto@lid"), fila(e).caja], [120, 880]);
   assert.equal(E.empleoDe(G, "beto@lid"), null);
@@ -564,7 +568,6 @@ test("gerente, contador y los puestos de apoyo: lo que cambian mientras alguien 
   laburante(G, "beto@lid", "mozo", { cobros: 0 });
   contratado(G, "ana@lid", "beto@lid", "chofer", 30);
   const otroDia = () => {
-    db.prepare(`UPDATE empresas_experiencia SET ultimo_cobro = '' WHERE chat = ?`).run(G);
     db.prepare(`UPDATE laburos SET ultimo_cobro = '' WHERE chat = ?`).run(G);
     db.prepare(`UPDATE empresas_bienes SET usado = '', estado = 100 WHERE empresa = ?`).run(e.id);
     db.prepare(`UPDATE empresas SET ultima_jornada = '' WHERE id = ?`).run(e.id);
@@ -615,10 +618,10 @@ test("gerente, contador y los puestos de apoyo: lo que cambian mientras alguien 
   otroDia();
   contratado(G, "ana@lid", "desi@lid", "despachante", 32);
   assert.equal(E.cobrarComoEmpleado(G, "beto@lid").monto, 66, "60 × 1,10");
-  db.prepare(`INSERT INTO empresas_experiencia (chat, usuario, puesto, cobros) VALUES (?, ?, 'despachante', 7)`).run(G, "desi@lid");
+  db.prepare(`UPDATE laburos SET cobros = 7 WHERE chat = ? AND usuario = ?`).run(G, "desi@lid");
   otroDia();
-  assert.equal(E.cobrarComoEmpleado(G, "beto@lid").monto, 70, "60 × 1,05 (Beto ya es chofer nivel 2) × 1,11");
-  assert.match(E.cobrarComoEmpleado(G, "desi@lid").mensaje, /Jornada de despachante nv\.3 en \*Fletes Ana\*: Moviste contactos todo el día/);
+  assert.equal(E.cobrarComoEmpleado(G, "beto@lid").monto, 70, "60 × 1,05 (Beto ya es camionero nivel 2) × 1,11");
+  assert.match(E.cobrarComoEmpleado(G, "desi@lid").mensaje, /Jornada de despachante de aduana nv\.3 en \*Fletes Ana\*: Moviste contactos todo el día/);
 });
 
 test("los comandos del personal: .contratar, .firmar, .contraoferta, .despedir, y .cobrar y .renunciar de un empleado", async () => {
@@ -639,39 +642,40 @@ test("los comandos del personal: .contratar, .firmar, .contraoferta, .despedir, 
   E.depositar(G, ANA, 200);
   laburante(G, BETO, "mozo", { cobros: 0 });
 
-  assert.match((await correr(Empleados, ANA, ".contratar")).text, /^Uso: \.contratar @persona chofer 40/);
+  assert.match((await correr(Empleados, ANA, ".contratar")).text, /^Uso: \.contratar @persona camionero 40/);
   const oferta = await correr(Empleados, ANA, `.contratar ${aBeto} chofer 40`, [BETO]);
-  assert.match(oferta.text, /^🤝 .* el puesto de \*chofer\* en \*Fletes Ana\*, por 40 UruCoins por día/);
+  assert.match(oferta.text, /^🤝 .* el puesto de \*camionero\* en \*Fletes Ana\*, por 40 UruCoins por día/);
   assert.deepEqual(oferta.mentions, [ANA, BETO]);
-  assert.match((await correr(Empleados, BETO, ".ofertas")).text, /\*Fletes Ana\* \(Ana\): chofer por 40 por día/);
+  assert.match((await correr(Empleados, BETO, ".ofertas")).text, /\*Fletes Ana\* \(Ana\): camionero por 40 por día/);
   assert.match((await correr(Empleados, BETO, ".contraoferta 1.000")).text, /^❌ Soñar es gratis/);
   assert.match((await correr(Empleados, BETO, ".contraoferta 50")).text, /regatea: quiere 50 por día/);
   assert.match((await correr(Empleados, ANA, `.firmar ${aBeto}`, [BETO])).text, /^✍️ Firmado: .* por 50 UruCoins por día/);
-  assert.match((await correr(Empresa, BETO, ".empresa")).text, /^🚛 \*Fletes Ana\* — transportista de Ana[^]*1\. Beto — chofer nv\.1 · 50\/día[^]*_Laburás acá: \.cobrar cobra el sueldo/);
+  assert.match((await correr(Empresa, BETO, ".empresa")).text, /^🚛 \*Fletes Ana\* — transportista de Ana[^]*1\. Beto — camionero nv\.1 · 50\/día[^]*_Laburás acá: \.cobrar cobra el sueldo/);
   assert.match((await correr(Empresa, BETO, ".puestos")).text, /^👥 \*Puestos de Fletes Ana\*/);
 
   // .cobrar: from the company's caja.
   const cobro = await correr(Laburos, BETO, ".cobrar");
-  assert.match(cobro.text, /^🚛 Jornada de chofer en \*Fletes Ana\*: .*\(\+60\)\.\n🪙 Cobraste \*50 UruCoins\* de sueldo/);
+  assert.match(cobro.text, /^🚛 Jornada de camionero en \*Fletes Ana\*: .*\(\+60\)\.\n🪙 Cobraste \*50 UruCoins\* de sueldo/);
   assert.deepEqual(cobro.mentions, [ANA]);
   assert.equal(fila(e).caja, 210);
-  assert.match((await correr(Laburos, BETO, ".cobrar")).text, /^❌ Ya cobraste hoy\. El sueldo es una vez por día, chofer\./);
+  assert.match((await correr(Laburos, BETO, ".cobrar")).text, /^❌ Ya cobraste hoy\. El sueldo es una vez por día, camionero\./);
 
-  // .renunciar leaves the post and keeps the trade; paid today by the company, the trade's wage waits.
-  assert.match((await correr(Laburos, BETO, ".renunciar")).text, /^🚪 .* renunció a su puesto de chofer/);
-  assert.equal(L.laburoDe(G, BETO).laburo, "mozo");
+  // .renunciar leaves the post and keeps the trade, the post's now; paid today by the company, its wage waits.
+  assert.match((await correr(Laburos, BETO, ".laburo dj")).text, /^❌ Laburás de camionero en \*Fletes Ana\*/, "con puesto no se cambia de oficio");
+  assert.match((await correr(Laburos, BETO, ".renunciar")).text, /^🚪 .* renunció a su puesto de camionero/);
+  assert.equal(L.laburoDe(G, BETO).laburo, "camionero");
   assert.match((await correr(Laburos, BETO, ".cobrar")).text, /^❌ Ya cobraste hoy/);
-  assert.match((await correr(Laburos, BETO, ".renunciar")).text, /^Renunciaste a mozo/);
+  assert.match((await correr(Laburos, BETO, ".renunciar")).text, /^Renunciaste a camionero/);
 
-  // With an empty caja the employee collects their own trade's wage, and the owner is told.
-  db.prepare(`UPDATE empresas_experiencia SET ultimo_cobro = '' WHERE chat = ?`).run(G);
+  // With an empty caja the employee collects their own trade's wage (the post's: they're a camionero again), and the
+  // owner is told.
   db.prepare(`UPDATE laburos SET ultimo_cobro = '', desde = 0 WHERE chat = ?`).run(G);
   laburante(G, BETO, "dj", { cobros: 0 });
   await correr(Empleados, ANA, `.contratar ${aBeto} chofer 40`, [BETO]);
   assert.match((await correr(Empleados, BETO, ".firmar")).text, /^✍️ Firmado/);
   db.prepare(`UPDATE empresas SET caja = 0 WHERE id = ?`).run(e.id);
   const sinCaja = await correr(Laburos, BETO, ".cobrar");
-  assert.match(sinCaja.text, /^😬 En la caja de \*Fletes Ana\* no hay para tu sueldo de chofer \(40\)[^]*\n\n🎧 [^]*Cobraste \*\d+ UruCoins\*/);
+  assert.match(sinCaja.text, /^😬 En la caja de \*Fletes Ana\* no hay para tu sueldo de camionero \(40\)[^]*\n\n🚛 [^]*Cobraste \*\d+ UruCoins\*/);
   assert.deepEqual(sinCaja.mentions, [ANA]);
   assert.equal(fila(e).facturado, 60, "ese día la empresa no facturó");
 
@@ -681,7 +685,7 @@ test("los comandos del personal: .contratar, .firmar, .contraoferta, .despedir, 
   assert.match((await correr(Empleados, ANA, ".despedir")).text, /^❌ No sé a quién/);
   assert.match((await correr(Empleados, ANA, ".despedir 2")).text, /^📦 el Cacho dejó de ser gerente/);
   const despido = await correr(Empleados, ANA, `.despedir ${aBeto}`, [BETO]);
-  assert.match(despido.text, /^📦 .*, estás despedido: ya no sos chofer de \*Fletes Ana\*\. Te llevás 40 UruCoins/);
+  assert.match(despido.text, /^📦 .*, estás despedido: ya no sos camionero de \*Fletes Ana\*\. Te llevás 40 UruCoins/);
   assert.deepEqual(despido.mentions, [BETO]);
   assert.match((await correr(Empleados, BETO, ".rechazaroferta")).text, /^❌ No hay ninguna oferta/);
 });
@@ -742,4 +746,51 @@ test("el manual de Claudia dice las categorías con los números de CATEGORIAS",
   assert.ok(MANUAL.includes(`${pyme.nombre} (${pyme.desde} facturados o ${pyme.valor} de valor, ${pyme.puestos} puestos)`));
   for (const c of [empresa, grupo]) assert.ok(MANUAL.includes(`${c.nombre} (${c.desde} facturados o ${c.valor} de valor, ${c.puestos})`), c.nombre);
   assert.ok(MANUAL.includes(`cuenta para el valor recién a los ${E.EMPRESA.DEPOSITO_DIAS} días`));
+});
+
+test("del oficio rinde más: un camionero de camionero +15 %, un taxista (afín) +5 %, un mozo lo que dé su nivel", () => {
+  const G = "afines@g.us";
+  const e = patron(G, "ana@lid", "camionero", "Fletes Ana", 10000);
+  E.depositar(G, "ana@lid", 10000);
+  db.prepare(`UPDATE empresas SET facturado = 10000 WHERE id = ?`).run(e.id);
+  for (const b of ["semi", "bitren"]) assert.ok(E.comprarBien(G, "ana@lid", b).ok);
+  laburante(G, "came@lid", "camionero", { cobros: 0 });
+  laburante(G, "taxi@lid", "taxista", { cobros: 0 });
+  laburante(G, "mozo@lid", "mozo", { cobros: 0 });
+  assert.match(E.ofrecer(G, "ana@lid", "came@lid", "camionero", 30).mensaje, /\n📈 Es camionero de oficio, nivel 1: rinde \+15 % por ser del oficio\.\n/);
+  assert.match(E.ofrecer(G, "ana@lid", "taxi@lid", "camionero", 30).mensaje, /\n📈 Viene de taxista, un oficio afín: rinde \+5 % por eso\.\n/);
+  assert.match(E.ofrecer(G, "ana@lid", "mozo@lid", "camionero", 30).mensaje, /\n🌱 Viene de mozo: de camionero arranca de cero, nivel 1\. Aprende con cada jornada\.\n/);
+  for (const quien of ["came@lid", "taxi@lid", "mozo@lid"]) assert.ok(E.firmar(G, quien).ok, quien);
+  assert.deepEqual(personal(G, "ana@lid").map((x) => [x.usuario, x.vino_de, x.bonus]), [["came@lid", "camionero", 0.15], ["taxi@lid", "taxista", 0.05], ["mozo@lid", "mozo", 0]]);
+  assert.match(E.textoEmpresa(E.empresaDe(G, "ana@lid")), /1\. alguien — camionero nv\.1 \(de oficio \+15 %\) · 30\/día\n2\. alguien — camionero nv\.1 \(afín \+5 %\) · 30\/día\n3\. alguien — camionero nv\.1 · 30\/día/);
+  // Each one takes the best truck free: bitren (190), semi (110), camión (60).
+  assert.equal(E.cobrarComoEmpleado(G, "came@lid").monto, Math.round(190 * (1 + E.EMPRESA.BONUS_OFICIO)), "190 × 1,15");
+  assert.equal(E.cobrarComoEmpleado(G, "taxi@lid").monto, Math.round(110 * (1 + E.EMPRESA.BONUS_AFIN)), "110 × 1,05");
+  assert.equal(E.cobrarComoEmpleado(G, "mozo@lid").monto, 60);
+  // The kindred bonus goes with what the post does: a contador who comes from the trade saves more of the DGI's.
+  laburante(G, "cont@lid", "contador", { cobros: 0 });
+  assert.match(E.retirar(G, "ana@lid", 100).mensaje, /\(20 %\)/);
+  db.prepare(`UPDATE empresas SET facturado = 40000 WHERE id = ?`).run(e.id);
+  contratado(G, "ana@lid", "cont@lid", "contador", 35);
+  const dgi = Number(E.retirar(G, "ana@lid", 1000).mensaje.match(/ y (\d+) para la DGI \(9 %\)/)[1]);
+  assert.ok(dgi >= 85 && dgi <= 86, `20 % × (1 − 50 % × 1,15) = 8,5 %: ${dgi}`);
+});
+
+test("el caso del DJ que contratan de contador: crece como contador, lo de DJ queda guardado, y con el 10 se va", () => {
+  const G = "ministronegro@g.us";
+  patron(G, "ana@lid", "camionero", "Transportes MinistroNegro", 5000);
+  E.depositar(G, "ana@lid", 5000);
+  laburante(G, "dj@lid", "dj", { cobros: L.cobrosParaNivel(6) });
+  contratado(G, "ana@lid", "dj@lid", "contador", 35);
+  assert.equal(L.laburoDe(G, "dj@lid").laburo, "contador", "ejerce de contador: es contador");
+  assert.equal(L.nivelEn(G, "dj@lid", "dj"), 6, "y lo de DJ lo sigue teniendo");
+  assert.match(L.tomarLaburo(G, "dj@lid", "dj").error, /Laburás de contador en \*Transportes MinistroNegro\*/);
+  // A year as contador in the company.
+  db.prepare(`UPDATE laburos SET cobros = ? WHERE chat = ? AND usuario = ?`).run(L.cobrosParaNivel(10) - 1, G, "dj@lid");
+  const r = E.cobrarComoEmpleado(G, "dj@lid");
+  assert.match(r.mensaje, /⬆️ Subiste a nivel 10 de contador: rendís \+45 %, el máximo\./);
+  assert.equal(L.nivelEn(G, "dj@lid", "contador"), 10);
+  assert.match(E.renunciarAlPuesto(G, "dj@lid").mensaje, /nivel 10 de contador\.\nSeguís de contador, que ya es tu oficio; si también lo querés dejar, \.renunciar de nuevo\. Para volver a dj, \.laburo dj: retomás donde lo dejaste\./);
+  assert.equal(L.etiquetaLaburo(G, "dj@lid"), "🧮 Contador nv.10");
+  assert.equal(L.nivelEn(G, "dj@lid", "dj"), 6);
 });

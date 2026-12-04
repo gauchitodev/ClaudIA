@@ -2,11 +2,11 @@ import { ofrecer, contratarNPC, firmar, contraofertar, rechazarOferta, despedir,
 import { lidMencionadoActual, esElBot } from "../lib/identidad.js";
 import { leerEntero } from "../lib/comandos.js";
 
-// The staff of "modo patrón" (lib/empresas.js). An owner offers a post with .contratar @persona chofer 40 and the
+// The staff of "modo patrón" (lib/empresas.js). An owner offers a post with .contratar @persona camionero 40 and the
 // other one answers: .firmar takes it, .contraoferta 50 asks for another wage (the owner takes that with
 // .firmar @persona) and .rechazaroferta turns it down. .contratar claudia chofer brings one of Claudia's own.
 // .despedir @persona (or .despedir 2, the number on the board) fires with severance pay; .ofertas lists what's on
-// the table. .aceptar and .rechazar are the couples'.
+// the table. .aceptar and .rechazar are the couples'. Each post is a trade (lib/laburos.js).
 const plugin = {};
 plugin.cmd = ["contratar", "despedir", "firmar", "contraoferta", "rechazaroferta", "ofertas"];
 plugin.economia = true;
@@ -30,7 +30,7 @@ plugin.run = async (m, { client, command, args = [], text, participants }) => {
     // One of Claudia's own: by the word, or by naming her.
     const deClaudia = DE_CLAUDIA.includes(sinAcentos(letras[0])) || (who && esElBot(who, client));
     if (deClaudia) return responder(contratarNPC(m.chat, m.sender, letras.filter((a) => !DE_CLAUDIA.includes(sinAcentos(a))).join(" ")));
-    if (!who) return client.sendText(m.chat, "Uso: .contratar @persona chofer 40 (puesto y sueldo por día), o .contratar claudia chofer para uno de los míos. Los puestos están en .puestos", m);
+    if (!who) return client.sendText(m.chat, "Uso: .contratar @persona camionero 40 (puesto y sueldo por día: cada puesto es un oficio), o .contratar claudia camionero para uno de los míos. Los puestos de tu empresa están en .puestos", m);
     return responder(ofrecer(m.chat, m.sender, who, letras.join(" "), monto));
   }
 

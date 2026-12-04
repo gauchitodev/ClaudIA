@@ -178,7 +178,7 @@ export async function simular({ semanas = 8, escenario = "normal", semilla = 7, 
       }
       const rindes = E.bienesDe(h).filter((b) => b.def.rinde).map((b) => b.def.rinde).sort((a, b) => b - a);
       const choferes = rindes.slice(1, 3);
-      const sueldos = choferes.length * Math.ceil(E.EMPRESAS.camionero.puestos.chofer.sueldo * E.EMPRESA.NPC_SUELDO);
+      const sueldos = choferes.length * Math.ceil(E.EMPRESAS.camionero.puestos.camionero.sueldo * E.EMPRESA.NPC_SUELDO);
       const factura = Math.round(((rindes[0] || 0) * 1.45 + choferes.reduce((s, r) => s + r * E.EMPRESA.NPC_RINDE, 0)) * P.modificador(chat, "empresa:camionero", ahora) * esc.ingresos);
       const impuesto = P.cobrarImpuesto(chat, factura);
       db.prepare(`UPDATE empresas SET caja = MAX(0, caja + ? - ?), facturado = facturado + ? WHERE id = ?`).run(factura - impuesto, sueldos, factura, herencia);
