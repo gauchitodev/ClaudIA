@@ -1,7 +1,7 @@
 import { smsg } from "./lib/wa-socket.js";
 import { elegirAlAzar } from "./lib/azar.js";
 import { initDataDB, getUser, getChat, getBotSettings, updateUser, syncUserInfo, isCommandBlacklisted } from "./database-functions.js";
-import { juegosAbiertos, mensajeJuegosCerrados, correspondeAvisar } from "./lib/horario-juegos.js";
+import { juegosAbiertos, enHorarioDeJuegos, mensajeJuegosCerrados, correspondeAvisar } from "./lib/horario-juegos.js";
 import { juegoApagadoPara, correspondeAvisarApagado, textoJuegoApagado } from "./lib/juegos-apagados.js";
 import { CASINO_APAGADO } from "./lib/casino.js";
 import { DIVERSION_APAGADA, CONVERTIDORES_APAGADOS } from "./lib/modo.js";
@@ -335,8 +335,9 @@ export async function handleMessage(nMsg) {
 
       // A question game (plugin.pregunta: trivia, flags, riddles, words) waits after the last one as long as the group's
       // chat asks: with people talking, minutes (lib/charla-grupo.js). Told once per pause, then a ⏳ and nothing more.
-      // Before the per-person cap, so a round held back isn't counted there. Owners don't wait.
-      if (plugin.pregunta && m.isGroup && !isOwner) {
+      // Before the per-person cap, so a round held back isn't counted there. Owners don't wait, nor does anyone in the
+      // group's game hours (.horariojuegos), the time it set apart for playing.
+      if (plugin.pregunta && m.isGroup && !isOwner && !enHorarioDeJuegos(chat)) {
         const pausa = puedeEmpezarPregunta(m.chat, m.sender);
         if (!pausa.ok) {
           rechazar(() => (pausa.avisar ? this.sendText(m.chat, textoPausaCharla(pausa.minutos), m) : m.react("⏳")));

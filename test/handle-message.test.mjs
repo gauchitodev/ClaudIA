@@ -1535,10 +1535,14 @@ test("handle-message contesta por el socket por el que llegó el mensaje, aunque
   }
 });
 
-// The question games (plugin.pregunta) wait between rounds while the group is chatting (lib/charla-grupo.js): the
-// dispatcher holds the next one back, says so once and then only reacts, and the chat it goes by is what the hook
-// noted, leaving out whoever asks.
-test("el despachador: con el grupo charlando, el juego de preguntas que sigue espera; se avisa una vez y después va un ⏳", async () => {
+// Someone chats in GRUPO: stamped 30 seconds ago, as WhatsApp stamps the whole second.
+const CARLA = "300000000000004@lid";
+function charlaEnGrupo(client, quien, texto) {
+  const id = `CHARLA${String(++numero).padStart(6, "0")}`;
+  return handleMessage.call(client, { key: { remoteJid: GRUPO, fromMe: false, id, participant: quien }, message: { conversation: texto }, messageTimestamp: Math.floor(Date.now() / 1000) - 30, pushName: quien === BETO ? "Beto" : "Carla", _upsertType: "notify", _llegada: Date.now() });
+}
+// The dispatcher with the chat's hook and a question game of its own, which notes its round; who it ran for.
+async function conPreguntita(probar) {
   const C = await import("../lib/charla-grupo.js");
   C._reiniciarCharla();
   const corrieron = [];
@@ -1546,18 +1550,24 @@ test("el despachador: con el grupo charlando, el juego de preguntas que sigue es
     "_charla-grupo.js": carpeta["_charla-grupo.js"],
     "preguntas.js": { cmd: ["preguntita"], pregunta: true, run: async (m) => (corrieron.push(m.sender), C.anotarPregunta(m.chat)) },
   };
-  const client = cliente();
-  // The group's history, which the tests before this one filled, out: its thresholds are the minimums.
+  // The group's history, which the tests before these filled, out: its thresholds are the minimums.
   globalThis.db.prepare(`DELETE FROM actividad_horaria WHERE chat = ?`).run(GRUPO);
   assert.equal(C.umbralesDe(GRUPO).charlando, C.CHARLA.CHARLANDO_MINIMO);
-  // Beto and Carla chat a while before: stamped seconds ago, as WhatsApp stamps the whole second.
-  const CARLA = "300000000000004@lid";
-  const charla = (quien, texto) => {
-    const id = `CHARLA${String(++numero).padStart(6, "0")}`;
-    return handleMessage.call(client, { key: { remoteJid: GRUPO, fromMe: false, id, participant: quien }, message: { conversation: texto }, messageTimestamp: Math.floor(Date.now() / 1000) - 30, pushName: quien === BETO ? "Beto" : "Carla", _upsertType: "notify", _llegada: Date.now() });
-  };
   try {
-    for (let i = 0; i < C.CHARLA.CHARLANDO_MINIMO; i++) await charla(i % 2 ? CARLA : BETO, `che, ¿vieron lo de ayer? (${i})`);
+    await probar({ C, client: cliente(), corrieron });
+  } finally {
+    F.updateChat(GRUPO, { horarioJuegos: "" });
+    C._reiniciarCharla();
+  }
+}
+
+// The question games (plugin.pregunta) wait between rounds while the group is chatting (lib/charla-grupo.js): the
+// dispatcher holds the next one back, says so once and then only reacts, and the chat it goes by is what the hook
+// noted, leaving out whoever asks.
+test("el despachador: con el grupo charlando, el juego de preguntas que sigue espera; se avisa una vez y después va un ⏳", async () => {
+  await conPreguntita(async ({ C, client, corrieron }) => {
+    // Beto and Carla chat a while before.
+    for (let i = 0; i < C.CHARLA.CHARLANDO_MINIMO; i++) await charlaEnGrupo(client, i % 2 ? CARLA : BETO, `che, ¿vieron lo de ayer? (${i})`);
     globalThis.enviados = [];
     for (let i = 0; i < 3; i++) await llega(client, ANA, ".preguntita").hecho;
     assert.deepEqual(corrieron, [ANA], "la primera sale; las otras esperan");
@@ -1573,7 +1583,21 @@ test("el despachador: con el grupo charlando, el juego de preguntas que sigue es
     assert.deepEqual(corrieron, [ANA, BETO, DUENO]);
     await llega(client, ANA, ".preguntita").hecho;
     assert.deepEqual(corrieron, [ANA, BETO, DUENO], "los demás, sí");
-  } finally {
-    C._reiniciarCharla();
-  }
+  });
+});
+
+// The group's game hours (.horariojuegos) are the time it set apart for playing: in them the question games don't wait
+// for the chat. Out of them, as in a group without hours.
+test("el despachador: en el horario de juegos del grupo no hay pausa, aunque charlen; fuera de él, sí", async () => {
+  await conPreguntita(async ({ C, client, corrieron }) => {
+    const hora = new Date().getHours();
+    const franja = (desde, hasta) => [desde, hasta].map((h) => `${String((h + 24) % 24).padStart(2, "0")}:00`).join("-");
+    for (let i = 0; i < C.CHARLA.CHARLANDO_MINIMO; i++) await charlaEnGrupo(client, i % 2 ? CARLA : BETO, `che, ¿vieron lo de ayer? (${i})`);
+    F.updateChat(GRUPO, { horarioJuegos: franja(hora - 1, hora + 1) });
+    for (let i = 0; i < 3; i++) await llega(client, ANA, ".preguntita").hecho;
+    assert.deepEqual(corrieron, [ANA, ANA, ANA], "en el horario, una tras otra");
+    F.updateChat(GRUPO, { horarioJuegos: franja(hora + 2, hora + 3) });
+    await llega(client, ANA, ".preguntita").hecho;
+    assert.deepEqual(corrieron, [ANA, ANA, ANA], "fuera del horario, espera");
+  });
 });

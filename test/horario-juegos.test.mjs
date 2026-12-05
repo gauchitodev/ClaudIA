@@ -40,6 +40,21 @@ test("horario de juegos: abiertos y cerrados según la hora, incluso cruzando me
   assert.match(H.mensajeJuegosCerrados(noche, en(12)), /Abren en 10 h 0 min/);
 });
 
+// The question games don't wait for the chat in the group's game hours (lib/charla-grupo.js): only where there are
+// hours, and inside them.
+test("horario de juegos: estar en el horario es tenerlo y estar adentro; sin horario, nunca", () => {
+  const tarde = { horarioJuegos: "20:00-23:00" };
+  assert.equal(H.enHorarioDeJuegos({ horarioJuegos: "" }, en(21)), false, "sin horario no hay un rato apartado para jugar");
+  assert.equal(H.enHorarioDeJuegos({}, en(21)), false);
+  assert.equal(H.enHorarioDeJuegos(null, en(21)), false);
+  assert.equal(H.enHorarioDeJuegos(tarde, en(19, 59)), false);
+  assert.equal(H.enHorarioDeJuegos(tarde, en(20, 0)), true);
+  assert.equal(H.enHorarioDeJuegos(tarde, en(23, 0)), false);
+  const noche = { horarioJuegos: "22:00-01:00" };
+  assert.equal(H.enHorarioDeJuegos(noche, en(0, 30)), true);
+  assert.equal(H.enHorarioDeJuegos(noche, en(12)), false);
+});
+
 test("horario de juegos: se guarda por grupo y el aviso se limita", () => {
   const OTRO = "otro@g.us";
   const msg = { sender: "a@lid", senderJid: "a@s.whatsapp.net" };

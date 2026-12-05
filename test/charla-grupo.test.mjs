@@ -299,6 +299,23 @@ test("relámpago: con el grupo muy activo se corre 15 minutos, hasta 3 veces, y 
   assert.equal(C.puedeEmpezarPregunta(chat, ANA).ok, false);
 });
 
+test("relámpago: en el horario de juegos del grupo no se corre, aunque esté muy activo; fuera de él, sí", async () => {
+  const chat = "relampago-horario@g.us";
+  F.initDataDB({ sender: ANA, senderJid: "", pushName: "Ana", chat });
+  F.updateChat(chat, { triviaRelampago: 1, horarioJuegos: "11:00-13:00" });
+  const client = clienteFalso();
+  const ahora = mediodia();
+  conversan(30, { chat, hasta: ahora.getTime() });
+  globalThis.enviados = [];
+  await R.lanzarTriviaRelampago(client, chat, ahora);
+  assert.match(globalThis.enviados.at(-1)?.msg?.text ?? "", /^⚡ \*TRIVIA RELÁMPAGO\*/, "salió en su horario");
+  assert.deepEqual(pendientesDe(chat), []);
+  Tr.cerrarRonda(chat);
+  F.updateChat(chat, { horarioJuegos: "20:00-23:00" });
+  await R.lanzarTriviaRelampago(client, chat, ahora);
+  assert.deepEqual(pendientesDe(chat), [{ corridas: 1, en: ahora.getTime() + 15 * MIN }], "fuera de él, se corre");
+});
+
 test("relámpago: lo que se corrió sale de los pendientes con su cuenta", async (t) => {
   const chat = "relampago-pendiente@g.us";
   F.initDataDB({ sender: ANA, senderJid: "", pushName: "Ana", chat });
