@@ -138,7 +138,7 @@ test("colmena: .colmena conectar CÓDIGO por privado la conecta, guarda sus cred
   const texto = await colmena("conectar buen c0d1 g0s1");
   assert.equal(
     texto,
-    `🐝 Listo: quedé conectada a la colmena de *colmena.example.org* como «Tablet de Gabriel».\nCada 5 min le mando ${QUE_MANDA}. El primero ya llegó.\n.colmena muestra cómo va, y .colmena salir me saca.`,
+    `🐝 Listo: quedé conectada a la colmena de *colmena.example.org* como «Tablet de Gabriel».\nCada 5 min le mando ${QUE_MANDA}. El primero ya llegó.\n.colmena muestra cómo va, y .colmena salir me saca.\nQuien la lleva todavía no me puede pedir nada: eso se prende con .colmena trust`,
   );
   assert.deepEqual(rutas(), ["POST /v1/nodes/enroll", "POST /v1/nodes/heartbeat"]);
   const [alta, latido] = servidor.pedidos;
@@ -157,7 +157,7 @@ test("colmena: si el primer aviso no llega, queda conectada igual y lo dice, con
   servidor.falla = (ruta) => (ruta.endsWith("/heartbeat") ? sinRespuesta("ECONNRESET") : null);
   assert.equal(
     await colmena(`conectar ${CODIGO}`),
-    `🐝 Listo: quedé conectada a la colmena de *colmena.example.org* como «Tablet de Gabriel».\nCada 2 min le mando ${QUE_MANDA}. El primero no llegó (se cortó la conexión): vuelvo a probar en unos minutos.\n.colmena muestra cómo va, y .colmena salir me saca.`,
+    `🐝 Listo: quedé conectada a la colmena de *colmena.example.org* como «Tablet de Gabriel».\nCada 2 min le mando ${QUE_MANDA}. El primero no llegó (se cortó la conexión): vuelvo a probar en unos minutos.\n.colmena muestra cómo va, y .colmena salir me saca.\nQuien la lleva todavía no me puede pedir nada: eso se prende con .colmena trust`,
   );
   assert.equal(credenciales().nodo, "nodo-1");
   assert.deepEqual(C.estadoDeLaColmena().ultimo, { en: AHORA, ok: false, motivo: "se cortó la conexión", esperaMs: 2 * MIN });

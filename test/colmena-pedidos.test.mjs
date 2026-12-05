@@ -143,6 +143,18 @@ test("pedidos: .colmena debug dice cómo está, lo cambia el owner y la colmena 
   assert.equal(credenciales().debug, "off");
 });
 
+test("pedidos: .colmena trust es .colmena debug todo, contestado en una línea", async () => {
+  servidor.pedidos.length = 0;
+  assert.equal(await colmena("trust"), "🐝 Confío en la colmena de *colmena.example.org*.");
+  assert.deepEqual([C.nivelDeDebug(), credenciales().debug], ["all", "all"]);
+  assert.deepEqual(servidor.pedidos.map((p) => p.cuerpo.debug), ["all"], "la colmena se entera en el momento");
+  assert.match(await colmena(), /\n🔧 Quien lleva la colmena me puede pedir diagnósticos, reiniciarme y actualizarme \(\.colmena debug\)\.\n/);
+  assert.equal(await colmena("Trust"), "🐝 Confío en la colmena de *colmena.example.org*.", "otra vez, lo mismo");
+  C.fijarDebug("off");
+  assert.equal(await colmena("trust cualquiera"), "🐝 No entendí «cualquiera». Va así: .colmena trust");
+  assert.equal(C.nivelDeDebug(), "off", "lo que no se entiende no prende nada");
+});
+
 test("pedidos: conectarse a una colmena de nuevo lo deja apagado, y sin conectar no hay nada que prender", async () => {
   assert.equal(C.fijarDebug("all"), true);
   servidor.codigos.set("0TR0-C0D1-G0S2", "Tablet nueva");
@@ -152,6 +164,8 @@ test("pedidos: conectarse a una colmena de nuevo lo deja apagado, y sin conectar
   await C.salir();
   assert.equal(C.fijarDebug("read"), false);
   assert.match(await colmena("debug todo"), /^🐝 No estoy conectada a la colmena/);
+  assert.match(await colmena("trust"), /^🐝 No estoy conectada a la colmena/);
+  assert.equal(C.nivelDeDebug(), "off");
 });
 
 // ---------- the diagnostics ----------

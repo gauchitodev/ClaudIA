@@ -14,12 +14,14 @@ import { duracion, fechaYHora } from "../lib/tiempo.js";
 // group is its admins' call (.apps, plugins/colmena-apps.js).
 // And how far the hive's operator may go in asking this install for things (lib/colmena-pedidos.js): .colmena debug
 // shows it and what was asked, .colmena debug diagnosticos lets the requests that only read, .colmena debug todo the
-// ones that act too (restart, update), and .colmena debug off none. Off until the owner says otherwise.
+// ones that act too (restart, update), and .colmena debug off none. Off until the owner says otherwise. .colmena trust
+// is .colmena debug todo in a word, answered in a line: what an operator asks each install's owner for.
 //
 // An install may be in several hives (config.toml: [colmena] is "principal", and each [colmenas.<nombre>] one more).
 // With one, everything is typed as above. With several, .colmena shows them all, and what's about one of them takes
-// its name after the order: .colmena conectar <colmena> CÓDIGO, .colmena debug <colmena> todo, .colmena salir
-// <colmena>. Each hive has its own of everything: what the owner lets one's operator do says nothing of another's.
+// its name after the order: .colmena conectar <colmena> CÓDIGO, .colmena debug <colmena> todo, .colmena trust
+// <colmena>, .colmena salir <colmena>. Each hive has its own of everything: what the owner lets one's operator do
+// says nothing of another's.
 const plugin = {};
 plugin.cmd = ["colmena"];
 plugin.onlyOwner = true;
@@ -131,8 +133,9 @@ async function conectarAca(m, client, palabras) {
     const llego = primero?.ok ? "El primero ya llegó." : `El primero no llegó (${primero?.motivo || "no salió"}): vuelvo a probar en unos minutos.`;
     const antes = r.antes !== null ? ` Di de baja la conexión que tenía${r.antes ? `, como «${r.antes}»` : ""}.` : "";
     const cada = duracion(ritmoDe(r.servidor));
-    // With several, said outright: what another hive's operator may ask says nothing of this one's.
-    const sinPedir = varias() ? `\nQuien la lleva todavía no me puede pedir nada: eso se prende con .colmena debug ${r.colmena}` : "";
+    // A new connection lets its operator ask nothing (lib/colmena.js), and with several, what another hive's operator
+    // may ask says nothing of this one's: said outright, with the word that lets it all.
+    const sinPedir = `\nQuien la lleva todavía no me puede pedir nada: eso se prende con .colmena trust${sufijo(r.colmena)}`;
     return client.sendText(m.chat, `🐝 Listo: quedé conectada a ${laColmena(r.colmena, r.servidor)} como «${r.nombre}».${antes}\nCada ${cada} le mando ${QUE_MANDA}. ${llego}\n.colmena muestra cómo va, y .colmena salir${sufijo(r.colmena)} me saca.${sinPedir}${sinCifrar(r.servidor)}`, m);
   }
   if (r.motivo === "cual") return client.sendText(m.chat, `${cual(r.colmenas, ".colmena conectar <colmena> CÓDIGO")}\nEl código no se gastó.`, m);
@@ -191,12 +194,21 @@ function textoDebug(nivel, k) {
   return `${que}${nivel === DEBUG.NO ? "" : lineaDelTimbre(k.servidor)}${lista}\n\n${comoSeCambia(k.nombre)}`;
 }
 
-async function debugDeAca(m, client, palabras) {
+// The connected hive an order is about, from the words after it: the one named, or the only one connected. { texto }
+// to answer instead, when none is connected or the one named isn't; otherwise { conectadas, k, resto }, with k null
+// when there are several and none was named.
+function colmenaDeLaOrden(palabras) {
   const conectadas = estadoDeLasColmenas().colmenas.filter((k) => k.alta);
-  if (!conectadas.length) return client.sendText(m.chat, textoEstado(), m);
+  if (!conectadas.length) return { texto: textoEstado() };
   const [nombre, resto] = conNombre(palabras);
   const k = nombre ? conectadas.find((una) => una.nombre === nombre) : conectadas.length === 1 ? conectadas[0] : null;
-  if (nombre && !k) return client.sendText(m.chat, `🐝 No estoy conectada a la colmena «${nombre}».`, m);
+  if (nombre && !k) return { texto: `🐝 No estoy conectada a la colmena «${nombre}».` };
+  return { conectadas, k, resto };
+}
+
+async function debugDeAca(m, client, palabras) {
+  const { texto, conectadas, k, resto } = colmenaDeLaOrden(palabras);
+  if (texto) return client.sendText(m.chat, texto, m);
   const orden = limpiarPalabra(resto[0]);
   const comoVa = ".colmena debug <colmena> diagnosticos|todo|off";
   if (!k) {
@@ -211,6 +223,20 @@ async function debugDeAca(m, client, palabras) {
   // Said to that hive at once, so its keeper doesn't wait five minutes to ask, nor asks what was just turned off.
   await latir(client, k.servidor);
   return client.sendText(m.chat, textoDebug(nivel, k), m);
+}
+
+// .colmena trust [colmena]: what .colmena debug [colmena] todo does, in a word, and answered in a line. What it lets
+// the operator ask is in .colmena debug, and in the notice the owner gets of each action.
+async function confiarAca(m, client, palabras) {
+  const { texto, conectadas, k, resto } = colmenaDeLaOrden(palabras);
+  if (texto) return client.sendText(m.chat, texto, m);
+  // Several, and none said: never all at once, as with .colmena debug.
+  if (!k) return client.sendText(m.chat, cual(conectadas.map((una) => una.nombre), ".colmena trust <colmena>"), m);
+  const sobra = limpiarPalabra(resto[0]);
+  if (sobra) return client.sendText(m.chat, `🐝 No entendí «${sobra}». Va así: .colmena trust${sufijo(k.nombre)}`, m);
+  if (!fijarDebug(DEBUG.TODO, k.servidor)) return client.sendText(m.chat, textoEstado(), m);
+  await latir(client, k.servidor);
+  return client.sendText(m.chat, `🐝 Confío en ${varias() ? `la colmena «${k.nombre}»` : `la colmena de *${nombreDelServidor(k.servidor)}*`}.`, m);
 }
 
 // ---------- the hives' apps ----------
@@ -298,6 +324,7 @@ plugin.run = async (m, { client, args = [] }) => {
     if (orden === "aprobar") return await aprobarAca(m, client, args.slice(1));
     if (orden === "revocar") return await revocarAca(m, client, args[1]);
     if (orden === "debug") return await debugDeAca(m, client, args.slice(1));
+    if (orden === "trust") return await confiarAca(m, client, args.slice(1));
     return await client.sendText(m.chat, textoEstado(), m);
   } catch (e) {
     console.error("[colmena] ERROR:", e);

@@ -181,7 +181,7 @@ test("varias: una sección con un nombre que no se puede escribir, o repetida no
 test("varias: con una sola, aunque esté en [colmenas.<nombre>], todo se escribe sin nombre", async () => {
   configuracion.colmena = { servidor: "" };
   assert.equal(await colmena(), "🐝 No estoy conectada a la colmena de *otra.example.net*. Pedile un código a quien la lleva y mandámelo por privado: .colmena conectar CÓDIGO");
-  assert.equal(await colmena("conectar C0D1-G0DE-0TRA"), `🐝 Listo: quedé conectada a la colmena de *otra.example.net* como «Tablet en el trabajo».\nCada 5 min le mando ${QUE_MANDA}. El primero ya llegó.\n.colmena muestra cómo va, y .colmena salir me saca.`);
+  assert.equal(await colmena("conectar C0D1-G0DE-0TRA"), `🐝 Listo: quedé conectada a la colmena de *otra.example.net* como «Tablet en el trabajo».\nCada 5 min le mando ${QUE_MANDA}. El primero ya llegó.\n.colmena muestra cómo va, y .colmena salir me saca.\nQuien la lleva todavía no me puede pedir nada: eso se prende con .colmena trust`);
   // The file, as an install with one hive always had it.
   assert.deepEqual(archivo(), { servidor: OTRA, nodo: "nodo-b1", nombre: "Tablet en el trabajo", token: TOKEN.trabajo, desde: AHORA, debug: "off", pedidos: [] });
   assert.match(await colmena("debug todo"), /^🔧 Quien lleva la colmena me puede pedir diagnósticos/);
@@ -202,7 +202,7 @@ test("varias: conectar pide el nombre de la colmena, y sin él no gasta el códi
   assert.equal(await colmena("conectar trabajo"), "🐝 Falta el código: .colmena conectar <colmena> CÓDIGO (te lo pasa quien lleva la colmena).");
   assert.deepEqual(pedidos, []);
   assert.equal(archivo(), null);
-  assert.equal(await colmena("conectar TRABAJO c0d1 g0de 0tra"), `🐝 Listo: quedé conectada a la colmena «trabajo» (*otra.example.net*) como «Tablet en el trabajo».\nCada 5 min le mando ${QUE_MANDA}. El primero ya llegó.\n.colmena muestra cómo va, y .colmena salir trabajo me saca.\nQuien la lleva todavía no me puede pedir nada: eso se prende con .colmena debug trabajo`);
+  assert.equal(await colmena("conectar TRABAJO c0d1 g0de 0tra"), `🐝 Listo: quedé conectada a la colmena «trabajo» (*otra.example.net*) como «Tablet en el trabajo».\nCada 5 min le mando ${QUE_MANDA}. El primero ya llegó.\n.colmena muestra cómo va, y .colmena salir trabajo me saca.\nQuien la lleva todavía no me puede pedir nada: eso se prende con .colmena trust trabajo`);
   assert.deepEqual(viajes(), [`POST ${OTRA}/v1/nodes/enroll`, `POST ${OTRA}/v1/nodes/heartbeat token-b1`], "nada a la otra");
   assert.equal(pedidos[0].cuerpo.code, "c0d1 g0de 0tra", "el código, sin el nombre de la colmena");
   // A code of one hive is no good at the other, and says where.
@@ -365,6 +365,24 @@ test("varias: de una colmena que config.toml ya no nombra se sale por su direcci
 });
 
 // ---------- what each hive's operator may ask ----------
+
+test("varias: .colmena trust se le dice a una por su nombre, y sin nombre solo si hay una conectada", async () => {
+  assert.equal((await C.conectar("C0D1-G0DE-UNA1", "principal")).ok, true);
+  pedidos.length = 0;
+  assert.equal(await colmena("trust trabajo"), "🐝 No estoy conectada a la colmena «trabajo».");
+  assert.equal(await colmena("trust"), "🐝 Confío en la colmena «principal».", "la única conectada");
+  assert.deepEqual(viajes(), [`POST ${UNA}/v1/nodes/heartbeat token-a1`]);
+  assert.equal((await C.conectar("C0D1-G0DE-0TRA", "trabajo")).ok, true);
+  pedidos.length = 0;
+  for (const texto of ["trust", "trust otra"]) assert.equal(await colmena(texto), "🐝 ¿Cuál? Son principal y trabajo. Va así: .colmena trust <colmena>");
+  assert.deepEqual([C.nivelDeDebug(UNA), C.nivelDeDebug(OTRA), pedidos.length], ["all", "off", 0], "a todas a la vez no se prende");
+  assert.equal(await colmena("trust TRABAJO"), "🐝 Confío en la colmena «trabajo».");
+  assert.deepEqual([C.nivelDeDebug(UNA), C.nivelDeDebug(OTRA)], ["all", "all"]);
+  assert.deepEqual(viajes(), [`POST ${OTRA}/v1/nodes/heartbeat token-b1`], "y se entera esa sola");
+  C.fijarDebug("off", OTRA);
+  assert.equal(await colmena("trust trabajo ya"), "🐝 No entendí «ya». Va así: .colmena trust trabajo");
+  assert.equal(C.nivelDeDebug(OTRA), "off", "lo que no se entiende no prende nada");
+});
 
 test("varias: lo que le dejo pedir a una colmena no se lo dejo a la otra", async () => {
   await enLasDos();
