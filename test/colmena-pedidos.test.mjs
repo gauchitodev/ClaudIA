@@ -1,6 +1,7 @@
 import { test, before, beforeEach, afterEach, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import path from "node:path";
 import { prepararBase, clienteFalso } from "./helpers.mjs";
 import { servidorFalso, CODIGO } from "./colmena-falsa.mjs";
 import { configuracion } from "../lib/configuracion.js";
@@ -15,7 +16,7 @@ const VIEJO = "a4fac2e0c1b2d3e4f5a6b7c8d9e0f1a2b3c4d5e6";
 const NUEVO = "c44f3d0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e";
 
 let C, Q, P, R;
-let servidor, avisos, salidas, git;
+let servidor, avisos, salidas, git, npm;
 const consola = { log: console.log, warn: console.warn, error: console.error };
 const depReal = {};
 
@@ -73,7 +74,13 @@ beforeEach(async () => {
   salidas = [];
   // git, answered by what was asked of it: { "rev-parse HEAD": "…" }, a function, or an error to throw.
   git = {};
-  Q._dep.ejecutar = async (bin, args) => {
+  // npm, by what a test says it does with what it's given: (args, opciones) => …. None expected otherwise.
+  npm = null;
+  Q._dep.ejecutar = async (bin, args, opciones) => {
+    if (bin === "npm") {
+      assert.ok(npm, `npm ${args.join(" ")} no se esperaba`);
+      return npm(args, opciones);
+    }
     assert.equal(bin, "git");
     const clave = Object.keys(git).find((k) => args.join(" ").startsWith(k));
     assert.ok(clave !== undefined, `git ${args.join(" ")} no se esperaba`);
@@ -84,6 +91,7 @@ beforeEach(async () => {
   Q._dep.avisar = async (texto, clave, cada) => avisos.push({ texto, clave, cada });
   Q._dep.salir = (codigo) => salidas.push(codigo);
   Q._dep.esperar = async () => {};
+  Q._dep.ahora = depReal.q.ahora;
   Q._dep.disco = () => ({ bavail: 5 * 1024 ** 2, blocks: 20 * 1024 ** 2, bsize: 1024 });
   for (const nivel of ["log", "warn", "error"]) console[nivel] = () => {};
   assert.equal((await C.conectar(CODIGO)).ok, true);
@@ -126,7 +134,7 @@ test("pedidos: .colmena debug dice cómo está, lo cambia el owner y la colmena 
   assert.match(await colmena("debug diagnosticos"), /^🔎 Quien lleva la colmena me puede pedir diagnósticos: .*con las claves y los números tapados; puede traer nombres.*No me puede reiniciar ni actualizar\.\n\nTodavía no pidió nada\./);
   assert.equal(credenciales().debug, "read");
   assert.deepEqual(servidor.pedidos.map((p) => p.cuerpo.debug), ["read"], "un aviso, con el nivel nuevo");
-  assert.match(await colmena("debug todo"), /^🔧 Quien lleva la colmena me puede pedir diagnósticos \(.*\) y también reiniciarme y actualizar mi código \(git pull, solo si no hay que instalar paquetes\)\./);
+  assert.match(await colmena("debug todo"), /^🔧 Quien lleva la colmena me puede pedir diagnósticos \(.*\) y también reiniciarme y actualizar mi código \(git pull, y npm ci si cambian los paquetes\)\./);
   assert.equal(C.nivelDeDebug(), "all");
   assert.match(await colmena(), /\n🔧 Quien lleva la colmena me puede pedir diagnósticos, reiniciarme y actualizarme \(\.colmena debug\)\.\n/);
   assert.equal(await colmena("debug cualquiera"), "🐝 No entendí «cualquiera». Va así: .colmena debug diagnosticos · .colmena debug todo · .colmena debug off");
@@ -281,24 +289,215 @@ test("pedidos: actualizar baja el código nuevo si es un avance limpio, y reinic
   assert.match(avisos[0].texto, /pidió actualizarme\. Vuelvo en un momento\./);
 });
 
-test("pedidos: actualizar no toca nada si ya está al día, si hay cambios a mano o si hay que instalar paquetes", async () => {
+test("pedidos: actualizar no toca nada si ya está al día, si hay cambios a mano o si git falla", async () => {
   C.fijarDebug("all");
   const sinMerge = { "merge --ff-only": () => assert.fail("no tenía que traer nada") };
   git = { ...sinMerge, "rev-parse HEAD": VIEJO, "status --porcelain --untracked-files=no": "", "fetch --quiet": "", "rev-parse @{u}": VIEJO };
   await llegan("update");
   git = { ...sinMerge, "rev-parse HEAD": VIEJO, "status --porcelain --untracked-files=no": " M main.js", "fetch --quiet": () => assert.fail("ni pregunta") };
   await llegan("update");
-  git = { ...sinMerge, "rev-parse HEAD": VIEJO, "status --porcelain --untracked-files=no": "", "fetch --quiet": "", "rev-parse @{u}": NUEVO, "diff --name-only": "package.json\npackage-lock.json" };
-  await llegan("update");
   git = { ...sinMerge, "rev-parse HEAD": VIEJO, "status --porcelain --untracked-files=no": "", "fetch --quiet": Object.assign(new Error("Command failed"), { stderr: "fatal: unable to access 'https://github.com/…': Could not resolve host\n" }) };
   await llegan("update");
   assert.deepEqual(servidor.resultados.map((r) => [r.ok, r.text]), [
     [true, "Ya estaba al día (a4fac2e). No reinicié."],
     [false, "Hay archivos del código cambiados a mano (el pedido «git» dice cuáles): no actualizo encima de eso."],
-    [false, "La actualización (a4fac2e → c44f3d0) cambia package-lock.json: hay que instalar paquetes, y eso lo hace su dueño a mano (git pull --ff-only y npm ci). No toqué nada."],
     [false, "fatal: unable to access 'https://github.com/…': Could not resolve host"],
   ]);
   assert.deepEqual(salidas, [], "ninguna reinicia");
+});
+
+// ---------- an update that brings other packages ----------
+
+// A package-lock.json as npm writes it: the project's version, and its packages.
+const lock = (version, paquetes = {}) =>
+  JSON.stringify({ name: "claudia-bot", version, lockfileVersion: 3, requires: true, packages: { "": { name: "claudia-bot", version, dependencies: { pino: "^10.3.1" } }, "node_modules/pino": { version: "10.3.1" }, ...paquetes } }, null, 2);
+// git for an update whose packages change, as 3.21's did (Baileys 7.0.1).
+const conPaquetesNuevos = () => ({
+  "rev-parse HEAD": VIEJO,
+  "status --porcelain --untracked-files=no": "",
+  "fetch --quiet": "",
+  "rev-parse @{u}": NUEVO,
+  "diff --name-only": "package.json\npackage-lock.json",
+  [`show ${VIEJO}:package-lock.json`]: lock("3.20.1"),
+  [`show ${NUEVO}:package-lock.json`]: lock("3.21.0", { "node_modules/@whiskeysockets/baileys": { version: "7.0.1" } }),
+  [`show ${NUEVO}:package.json`]: JSON.stringify({ name: "claudia-bot", version: "3.21.0", scripts: { start: "node start-process.js", postinstall: "node scripts/parchar-baileys.mjs" }, dependencies: { pino: "^10.3.1" } }),
+  "merge-base --is-ancestor": "",
+});
+// The bot's packages as they are on disk: what node_modules holds.
+const paquetesEnDisco = () => fs.readdirSync("node_modules");
+// These move node_modules around: in the folder prepararBase made, never in the repo's. The bot's packages start as one
+// folder, "de-antes"; npm, when a test lets it, installs "nuevos".
+function enLaCarpetaDePrueba() {
+  assert.match(path.basename(process.cwd()), /^claudia-test-colmena-pedidos-/);
+  fs.rmSync("node_modules", { recursive: true, force: true });
+  fs.rmSync(Q.PEDIDOS.CARPETA_PAQUETES, { recursive: true, force: true });
+  fs.mkdirSync("node_modules/de-antes", { recursive: true });
+}
+const instala = () => {
+  fs.mkdirSync(path.join(Q.PEDIDOS.CARPETA_PAQUETES, "node_modules", "nuevos"), { recursive: true });
+  return { stdout: "", stderr: "" };
+};
+
+test("pedidos: actualizar no instala nada si de package-lock.json solo cambia el número de versión", async () => {
+  C.fijarDebug("all");
+  const corridos = [];
+  git = {
+    ...conPaquetesNuevos(),
+    "diff --name-only": "package.json\npackage-lock.json\nlib/novedades.js",
+    [`show ${VIEJO}:package-lock.json`]: lock("3.22.0"),
+    [`show ${NUEVO}:package-lock.json`]: lock("3.23.0"),
+    "merge --ff-only": (args) => corridos.push(args.join(" ")) && "",
+  };
+  assert.deepEqual(await llegan("update"), [{ nombre: "update", ok: true, reiniciar: true }]);
+  assert.deepEqual(corridos, [`merge --ff-only --quiet ${NUEVO}`]);
+  assert.equal(servidor.resultados[0].text, "Actualicé de a4fac2e a c44f3d0 (3 archivos). Me reinicio ahora.");
+  assert.deepEqual(salidas, [1]);
+});
+
+test("pedidos: si cambian los paquetes, actualizar los instala aparte, los pone en lugar de los de antes y recién ahí trae el código", async () => {
+  C.fijarDebug("all");
+  enLaCarpetaDePrueba();
+  const orden = [];
+  let reloj = AHORA;
+  Q._dep.ahora = () => reloj;
+  git = { ...conPaquetesNuevos(), "merge --ff-only": () => orden.push(`trae el código con ${paquetesEnDisco()}`) && "" };
+  npm = (args, opciones) => {
+    const carpeta = path.resolve(Q.PEDIDOS.CARPETA_PAQUETES);
+    assert.deepEqual(args, ["ci", "--prefix", carpeta, "--no-audit", "--no-fund", "--loglevel=error"]);
+    assert.deepEqual([path.resolve(opciones.cwd), opciones.timeout], [carpeta, Q.PEDIDOS.NPM_MS]);
+    // From the new package-lock.json, and the new package.json without its scripts: the postinstall needs this
+    // checkout's files, and the bot puts the Baileys fix on as it starts.
+    assert.equal(JSON.parse(fs.readFileSync(path.join(carpeta, "package-lock.json"), "utf8")).version, "3.21.0");
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(carpeta, "package.json"), "utf8")), { name: "claudia-bot", version: "3.21.0", dependencies: { pino: "^10.3.1" } });
+    orden.push(`npm con ${paquetesEnDisco()}`);
+    reloj += 4 * 60 * 1000;
+    return instala();
+  };
+  assert.deepEqual(await llegan("update"), [{ nombre: "update", ok: true, reiniciar: true }]);
+  assert.deepEqual(orden, ["npm con de-antes", "trae el código con nuevos"], "los del bot siguen en su lugar mientras npm instala");
+  assert.deepEqual(paquetesEnDisco(), ["nuevos"]);
+  assert.equal(fs.existsSync(Q.PEDIDOS.CARPETA_PAQUETES), false, "los de antes ya no ocupan lugar");
+  assert.equal(servidor.resultados[0].text, "Actualicé de a4fac2e a c44f3d0 (2 archivos) e instalé sus paquetes (npm ci, 4 min). Me reinicio ahora.");
+  assert.deepEqual(salidas, [1]);
+});
+
+// A bot that went down while npm installed (the tablet off, Termux closed) leaves half the new packages behind; one that
+// went down while it took the old ones away, part of those.
+test("pedidos: lo que dejó una actualización cortada a la mitad no estorba a la siguiente", async () => {
+  C.fijarDebug("all");
+  enLaCarpetaDePrueba();
+  fs.mkdirSync(path.join(Q.PEDIDOS.CARPETA_PAQUETES, "node_modules", "a-medias"), { recursive: true });
+  fs.mkdirSync(path.join(Q.PEDIDOS.CARPETA_PAQUETES, "node_modules-de-antes", "algunos"), { recursive: true });
+  git = { ...conPaquetesNuevos(), "merge --ff-only": "" };
+  npm = () => {
+    assert.deepEqual(fs.readdirSync(Q.PEDIDOS.CARPETA_PAQUETES).sort(), ["package-lock.json", "package.json"], "npm empieza en una carpeta sin nada más");
+    return instala();
+  };
+  assert.deepEqual(await llegan("update"), [{ nombre: "update", ok: true, reiniciar: true }]);
+  assert.deepEqual(paquetesEnDisco(), ["nuevos"]);
+  assert.equal(fs.existsSync(Q.PEDIDOS.CARPETA_PAQUETES), false);
+});
+
+test("pedidos: si npm ci falla o no termina, actualizar no cambia nada: ni el código ni los paquetes", async () => {
+  C.fijarDebug("all");
+  enLaCarpetaDePrueba();
+  git = { ...conPaquetesNuevos(), "merge --ff-only": () => assert.fail("no trae el código") };
+  const fallas = [
+    Object.assign(new Error("Command failed: npm ci"), { code: 1, stderr: "npm error code 1\nnpm error path …/better-sqlite3\nnpm error gyp ERR! stack Error: not found: make\n" }),
+    Object.assign(new Error("Command failed: npm ci"), { killed: true, signal: "SIGTERM", stderr: "" }),
+    Object.assign(new Error("spawn npm ENOENT"), { code: "ENOENT" }),
+  ];
+  for (const falla of fallas) {
+    npm = () => {
+      instala();
+      throw falla;
+    };
+    await llegan("update");
+    assert.deepEqual(paquetesEnDisco(), ["de-antes"]);
+    assert.equal(fs.existsSync(Q.PEDIDOS.CARPETA_PAQUETES), false, "lo que instaló a medias no queda");
+  }
+  const intro = "La actualización (a4fac2e → c44f3d0) cambia los paquetes y";
+  const fin = "no cambié nada, sigo con el código y los paquetes de antes.";
+  assert.deepEqual(servidor.resultados.map((r) => [r.ok, r.text]), [
+    [false, `${intro} npm ci falló: ${fin}\nnpm error code 1\nnpm error path …/better-sqlite3\nnpm error gyp ERR! stack Error: not found: make`],
+    [false, `${intro} npm ci no terminó en 20 min: ${fin}`],
+    [false, `${intro} no encontré npm: ${fin}`],
+  ]);
+  assert.deepEqual(salidas, [], "ninguna reinicia");
+});
+
+test("pedidos: si después de instalar no se puede traer el código, vuelven los paquetes de antes", async () => {
+  C.fijarDebug("all");
+  enLaCarpetaDePrueba();
+  git = { ...conPaquetesNuevos(), "merge --ff-only": Object.assign(new Error("Command failed: git merge"), { stderr: "fatal: Not possible to fast-forward, aborting.\n" }) };
+  npm = instala;
+  await llegan("update");
+  assert.deepEqual(servidor.resultados.map((r) => [r.ok, r.text]), [[false, "fatal: Not possible to fast-forward, aborting."]]);
+  assert.deepEqual(paquetesEnDisco(), ["de-antes"]);
+  assert.equal(fs.existsSync(Q.PEDIDOS.CARPETA_PAQUETES), false);
+  assert.deepEqual(salidas, []);
+});
+
+test("pedidos: un código con commits propios no instala nada: no se podría traer el nuevo", async () => {
+  C.fijarDebug("all");
+  enLaCarpetaDePrueba();
+  git = { ...conPaquetesNuevos(), "merge-base --is-ancestor": Object.assign(new Error("Command failed: git merge-base"), { code: 1, stderr: "" }) };
+  await llegan("update");
+  assert.deepEqual(servidor.resultados.map((r) => [r.ok, r.text]), [[false, "La actualización (a4fac2e → c44f3d0) no es un avance limpio: este código tiene commits que su rama no tiene. No toqué nada."]]);
+  assert.deepEqual(paquetesEnDisco(), ["de-antes"]);
+});
+
+test("pedidos: un package-lock.json que no se puede leer cuenta como paquetes nuevos", async () => {
+  C.fijarDebug("all");
+  enLaCarpetaDePrueba();
+  git = { ...conPaquetesNuevos(), [`show ${VIEJO}:package-lock.json`]: Object.assign(new Error("Command failed: git show"), { stderr: "fatal: path 'package-lock.json' does not exist in 'a4fac2e'\n" }), "merge --ff-only": "" };
+  npm = instala;
+  assert.deepEqual(await llegan("update"), [{ nombre: "update", ok: true, reiniciar: true }]);
+  assert.deepEqual(paquetesEnDisco(), ["nuevos"]);
+});
+
+test("pedidos: en Termux, npm ci compila con el GYP_DEFINES del README, salvo que ya haya uno", async () => {
+  C.fijarDebug("all");
+  enLaCarpetaDePrueba();
+  git = { ...conPaquetesNuevos(), "merge --ff-only": () => assert.fail("no trae el código") };
+  const vistos = [];
+  npm = (args, opciones) => {
+    vistos.push(opciones.env.GYP_DEFINES);
+    throw Object.assign(new Error("Command failed: npm ci"), { stderr: "" });
+  };
+  const antes = { PREFIX: process.env.PREFIX, GYP_DEFINES: process.env.GYP_DEFINES };
+  const poner = (clave, valor) => (valor === undefined ? delete process.env[clave] : (process.env[clave] = valor));
+  try {
+    poner("PREFIX", "/data/data/com.termux/files/usr");
+    poner("GYP_DEFINES", undefined);
+    await llegan("update");
+    poner("GYP_DEFINES", "otra=1");
+    await llegan("update");
+    poner("PREFIX", "/usr");
+    poner("GYP_DEFINES", undefined);
+    await llegan("update");
+  } finally {
+    for (const [clave, valor] of Object.entries(antes)) poner(clave, valor);
+  }
+  assert.deepEqual(vistos, ["android_ndk_path=''", "otra=1", process.platform === "android" ? "android_ndk_path=''" : undefined]);
+});
+
+test("pedidos: actualizar tiene su propio tope, más largo que el de los demás pedidos", async () => {
+  C.fijarDebug("all");
+  enLaCarpetaDePrueba();
+  git = { ...conPaquetesNuevos(), "merge --ff-only": "" };
+  npm = async () => {
+    await new Promise((r) => setTimeout(r, 60));
+    return instala();
+  };
+  const tope = Q.PEDIDOS.TIMEOUT_MS;
+  Q.PEDIDOS.TIMEOUT_MS = 20;
+  try {
+    assert.deepEqual(await llegan("update"), [{ nombre: "update", ok: true, reiniciar: true }]);
+  } finally {
+    Q.PEDIDOS.TIMEOUT_MS = tope;
+  }
+  assert.deepEqual(paquetesEnDisco(), ["nuevos"]);
 });
 
 test("pedidos: un pedido que no termina se corta, y se contesta que no terminó", async () => {
