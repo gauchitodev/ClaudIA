@@ -29,6 +29,10 @@ export function servidorFalso(sello = "") {
     falla: null,
     responde: null,
     espera: null,
+    // The doorbells opened on it, the newest last: { token, decir(texto), cerrar(), cerrado }. decir sends the text
+    // down it, as the server's events; cerrar ends it as the server does. sinTimbre: a server older than the doorbell.
+    timbres: [],
+    sinTimbre: false,
   };
   let altas = 0;
   const respuesta = (status, datos) => ({
@@ -43,12 +47,23 @@ export function servidorFalso(sello = "") {
     const { pathname } = new URL(url);
     const cuerpo = opciones.body === undefined ? undefined : JSON.parse(opciones.body);
     const token = /^Bearer (.+)$/.exec(opciones.headers?.authorization || "")?.[1] ?? null;
-    s.pedidos.push({ url, metodo: opciones.method, token, cuerpo, tipo: opciones.headers?.["content-type"], redirect: opciones.redirect, conTope: opciones.signal instanceof AbortSignal });
+    s.pedidos.push({ url, metodo: opciones.method, token, cuerpo, tipo: opciones.headers?.["content-type"], ...(opciones.headers?.accept ? { acepta: opciones.headers.accept } : {}), redirect: opciones.redirect, conTope: opciones.signal instanceof AbortSignal });
     // falla: what fetch throws, or a function that says it for each path.
     const falla = typeof s.falla === "function" ? s.falla(pathname) : s.falla;
     if (falla) throw falla;
-    // espera: for a request that's held at the server until the test lets it go.
-    await s.espera?.(pathname, token);
+    // espera: for a request that's held at the server until the test lets it go. Aborted meanwhile, it fails as fetch
+    // does.
+    const espera = s.espera?.(pathname, token);
+    if (espera) {
+      const { signal } = opciones;
+      signal?.throwIfAborted();
+      let alAbortar;
+      try {
+        await Promise.race([espera, new Promise((_, rechazar) => signal?.addEventListener("abort", (alAbortar = () => rechazar(signal.reason)), { once: true }))]);
+      } finally {
+        signal?.removeEventListener("abort", alAbortar);
+      }
+    }
     if (s.responde) return respuesta(...s.responde);
     if (pathname.endsWith("/v1/nodes/enroll")) {
       const limpio = String(cuerpo.code).toUpperCase().replace(/[^0-9A-Z]/g, "");
@@ -66,6 +81,10 @@ export function servidorFalso(sello = "") {
       nodo.estado = cuerpo;
       const requests = s.pendientes.splice(0);
       return respuesta(200, { ok: true, heartbeat_seconds: s.latidoSegundos, ...(requests.length ? { requests } : {}) });
+    }
+    if (pathname.endsWith("/v1/nodes/events") && opciones.method === "GET") {
+      if (s.sinTimbre) return respuesta(404, { detail: "Not Found" });
+      return timbre(token, opciones.signal);
     }
     const resultado = /\/v1\/nodes\/requests\/([^/]+)\/result$/.exec(pathname);
     if (resultado && opciones.method === "POST") {
@@ -87,6 +106,29 @@ export function servidorFalso(sello = "") {
       return respuesta(200, { text: app.run(cuerpo.command, cuerpo.text) });
     }
     return respuesta(404, { detail: "Not Found" });
+  };
+  // A doorbell as the real server opens one: a body that stays open, with a comment first. Whoever opened it aborting
+  // it ends it with an error, as fetch does.
+  const timbre = (token, signal) => {
+    let cola;
+    const t = { token, cerrado: false };
+    const cuerpo = new ReadableStream({ start: (c) => (cola = c) });
+    t.decir = (texto) => t.cerrado || cola.enqueue(new TextEncoder().encode(texto));
+    t.cerrar = () => {
+      if (!t.cerrado) cola.close();
+      t.cerrado = true;
+    };
+    signal?.addEventListener(
+      "abort",
+      () => {
+        if (!t.cerrado) cola.error(signal.reason);
+        t.cerrado = true;
+      },
+      { once: true },
+    );
+    s.timbres.push(t);
+    t.decir(": abierto\n\n");
+    return new Response(cuerpo, { status: 200, headers: { "content-type": "text/event-stream; charset=utf-8" } });
   };
   return s;
 }

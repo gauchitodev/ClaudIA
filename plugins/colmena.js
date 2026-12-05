@@ -1,4 +1,5 @@
 import { conectar, salir, latir, estadoDeLaColmena, estadoDeLasColmenas, colmenasConfiguradas, nombreDelServidor, ritmoDe, DEBUG, fijarDebug, pedidosAnotados, PRINCIPAL } from "../lib/colmena.js";
+import { estadoDelTimbre } from "../lib/colmena-timbre.js";
 import { CATALOGO } from "../lib/colmena-pedidos.js";
 import { appsDeLaColmena, appsDeCadaColmena, aprobar, revocar } from "../lib/colmena-apps.js";
 import { limpiarPalabra } from "../lib/comandos.js";
@@ -161,6 +162,14 @@ const comoSeCambia = (nombre) => ["diagnosticos", "todo", "off"].map((nivel) => 
 // The level, in a word, for the list of several hives.
 const NIVEL_CORTO = { [DEBUG.NO]: "nada", [DEBUG.LEER]: "🔎 diagnósticos", [DEBUG.TODO]: "🔧 diagnósticos, reiniciarme y actualizarme" };
 
+// Whether what that hive's operator asks gets here at once, in a line, when it's known (lib/colmena-timbre.js).
+function lineaDelTimbre(servidor) {
+  const t = estadoDelTimbre(servidor);
+  if (t?.abierto) return "\n🔔 Lo que pide me llega al instante: tengo abierto el timbre.";
+  if (t?.motivo) return `\n⚠️ El timbre no anda (${t.motivo}): lo que pide me llega con el próximo aviso.`;
+  return "";
+}
+
 // What one hive's operator may ask, and what they asked. k: the hive, as estadoDeLasColmenas gives it.
 function textoDebug(nivel, k) {
   const quien = varias() ? `Quien lleva la colmena «${k.nombre}»` : "Quien lleva la colmena";
@@ -179,7 +188,7 @@ function textoDebug(nivel, k) {
     : nivel === DEBUG.NO
       ? ""
       : "\n\nTodavía no pidió nada.";
-  return `${que}${lista}\n\n${comoSeCambia(k.nombre)}`;
+  return `${que}${nivel === DEBUG.NO ? "" : lineaDelTimbre(k.servidor)}${lista}\n\n${comoSeCambia(k.nombre)}`;
 }
 
 async function debugDeAca(m, client, palabras) {

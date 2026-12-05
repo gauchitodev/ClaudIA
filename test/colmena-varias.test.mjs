@@ -481,6 +481,47 @@ test("varias: dos acciones de dos colmenas no corren a la vez", async () => {
   assert.deepEqual(salidas, []);
 });
 
+// ---------- the doorbell of each ----------
+
+test("varias: el timbre se abre hacia cada colmena que deja pedirle algo, con su token, y lo que suena en una le avisa a esa sola", async () => {
+  await enLasDos();
+  const T = await import("../lib/colmena-timbre.js");
+  const ahoraReal = T._dep.ahora;
+  T._dep.ahora = () => reloj.ahora;
+  T._olvidar();
+  // A ring's heartbeat is the bot's own doing: waited for a few seconds at most, so a regression fails instead of hanging.
+  let tope;
+  const aTiempo = (promesa) => Promise.race([promesa, new Promise((_, rechazar) => (tope = setTimeout(() => rechazar(new Error("el aviso no salió")), 3000)))]);
+  try {
+    assert.equal(C.fijarDebug("read", OTRA), true);
+    await T.revisarTimbres();
+    assert.deepEqual(viajes(), [`GET ${OTRA}/v1/nodes/events token-b1`], "a la que deja pedir, y solo a esa");
+    assert.deepEqual([T.estadoDelTimbre(UNA), T.estadoDelTimbre(OTRA)?.abierto], [null, true]);
+    const antes = colmenas.principal.pedidos.length;
+    let llego;
+    const salio = new Promise((resolver) => (llego = resolver));
+    colmenas.trabajo.espera = (ruta) => ruta.endsWith("/heartbeat") && llego();
+    colmenas.trabajo.timbres[0].decir('event: requests\ndata: {"waiting": 1}\n\n');
+    await aTiempo(salio);
+    assert.equal(colmenas.trabajo.pedidos.at(-1).token, TOKEN.trabajo);
+    assert.equal(colmenas.principal.pedidos.length, antes, "a la otra no le avisa");
+    // The other one too, with its own token: each its own doorbell.
+    assert.equal(C.fijarDebug("all", UNA), true);
+    await T.revisarTimbres();
+    assert.deepEqual([colmenas.principal.timbres.length, colmenas.trabajo.timbres.length], [1, 1]);
+    assert.equal(colmenas.principal.timbres[0].token, TOKEN.principal);
+    // Off in one, closed in that one alone.
+    C.fijarDebug("off", OTRA);
+    await T.revisarTimbres();
+    await T._fin(OTRA);
+    assert.deepEqual([colmenas.principal.timbres[0].cerrado, colmenas.trabajo.timbres[0].cerrado], [false, true]);
+  } finally {
+    clearTimeout(tope);
+    T._olvidar();
+    T._dep.ahora = ahoraReal;
+  }
+});
+
 // ---------- the apps of each ----------
 
 const FALTA = () => appFalsa("falta", { nombre: "Cuánto falta", run: (comando, texto) => `de la principal: ${texto}` });
