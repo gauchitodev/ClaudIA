@@ -67,6 +67,22 @@ test("trivia: entiende la letra de muchas formas y el texto de la opción", () =
   for (const t of ["a ver claudia", "A ver claudia, ¿qué opinás?", "a qué hora es", "d nada", "...a ver"]) assert.equal(Tr.parsearRespuesta(t, ops), null, JSON.stringify(t));
 });
 
+// What a wrong answer or a second try brings for its reaction (plugins/_trivia.js, which doesn't send it once the round
+// closed): whether the round it answered is still the open one. Not once it closed, nor with another one in its place.
+test("trivia: la respuesta equivocada sabe si su ronda sigue abierta", () => {
+  const chat = "sigue-abierta@g.us";
+  const client = clienteFalso();
+  Tr.abrirRonda(chat, { tipo: "trivia", pregunta: PREGUNTA, mensajeId: "SIGUE-1", segundos: 30, client });
+  const mal = Tr.responderTrivia({ chat, sender: "a@lid", text: "a" });
+  const otraVez = Tr.responderTrivia({ chat, sender: "a@lid", text: "b" });
+  assert.deepEqual([mal.reaccion, mal.sigueAbierta(), otraVez.reaccion, otraVez.sigueAbierta()], ["❌", true, "🙅", true]);
+  Tr.cerrarRonda(chat);
+  assert.deepEqual([mal.sigueAbierta(), otraVez.sigueAbierta()], [false, false], "cerrada, ya no");
+  Tr.abrirRonda(chat, { tipo: "trivia", pregunta: PREGUNTA, mensajeId: "SIGUE-2", segundos: 30, client });
+  assert.equal(mal.sigueAbierta(), false, "ni con otra abierta en su lugar");
+  Tr.cerrarRonda(chat);
+});
+
 test("trivia: ronda con un intento por persona, respuesta suelta o citando, y cierre al acertar", async () => {
   const client = clienteFalso();
   const premios = [];

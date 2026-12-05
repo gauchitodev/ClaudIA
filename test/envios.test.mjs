@@ -18,16 +18,18 @@ before(async () => {
   E = await import("../lib/envios.js");
   A = await import("../lib/actividad.js");
   R.RITMO.MIN_ENTRE_MENSAJES_MS = 40;
+  // What turns Baileys' message into the bot's m, once: a second time it can't redefine what the first one did.
+  (await import("../lib/wa-socket.js")).serialize();
 });
 
-// A client whose sendMessage (what Baileys provides) writes down what went out and when. Wrapped the way
-// lib/wa-socket.js wraps the real one.
+// A client whose sendMessage (what Baileys provides) writes down what went out, with the options Baileys got, and
+// when. Wrapped the way lib/wa-socket.js wraps the real one.
 function clienteEnvuelto({ falla = null } = {}) {
   const salidas = [];
   const client = {
-    sendMessage: async (jid, contenido) => {
+    sendMessage: async (jid, contenido, opciones) => {
       if (falla && falla(jid, contenido)) throw new Error("WhatsApp dijo que no");
-      salidas.push({ jid, contenido, cuando: Date.now() });
+      salidas.push({ jid, contenido, opciones, cuando: Date.now() });
       return { key: { id: `MSG${salidas.length}` } };
     },
   };
@@ -163,6 +165,105 @@ test("envíos: una ráfaga de reacciones se espacia, las tardías no salen y los
     assert.deepEqual(contados(G1), { reaccion: 3, texto: 1 }, "solo cuenta lo que salió");
   } finally {
     R.RITMO.REACCION_ESPERA_MAX_MS = limiteReal;
+  }
+});
+
+// Whoever sends a reaction may ask for another turn (opciones.turno, turnoDeReaccion in lib/envios.js), and Baileys
+// never sees it: the messages' turn, where nothing is dropped, for one that goes with a message (the trivia's ✅ with its
+// announcement); a shorter wait for one worth less (its 🙅); and a last check, once its turn comes, for one that may
+// have stopped meaning anything meanwhile (the ❌ of a round already closed).
+test("envíos: una reacción puede pedir otro turno: el de los mensajes, una espera más corta o seguir vigente", async () => {
+  const { client, salidas } = clienteEnvuelto();
+  const reaccion = (chat, text, id, opciones) => client.sendMessage(chat, { react: { text, key: { id } } }, opciones);
+  const limiteReal = R.RITMO.REACCION_ESPERA_MAX_MS;
+  R.RITMO.REACCION_ESPERA_MAX_MS = 100;
+  try {
+    const antes = E.reaccionesDescartadas();
+    // With the reactions' queue full (turns at 0, 40 and 80 ms; a fourth would wait 120), the ✅ goes all the same, in
+    // the messages' turn: after the announcement asked for with it, and as far from it as two messages.
+    const LLENA = "turno-mensajes@g.us";
+    const opcionesGana = { turno: { fila: "mensajes" }, ephemeralExpiration: 86400 };
+    const pedidoEn = Date.now();
+    const pedidas = aLaVez(() => [
+      ...[1, 2, 3, 4].map((i) => reaccion(LLENA, "❌", `M${i}`)),
+      client.sendMessage(LLENA, { text: "✅ ¡Acertó!" }),
+      reaccion(LLENA, "✅", "GANA", opcionesGana),
+    ]);
+    const resultados = await Promise.all(pedidas);
+    assert.deepEqual(
+      resultados.map((r) => r !== undefined),
+      [true, true, true, false, true, true],
+      "las tres primeras ❌ entran; la cuarta llegaría tarde; el ✅ sale igual",
+    );
+    // Measured from before asking, and by order, not from when the announcement went out (see the queue's test above).
+    const gana = salidas.find((s) => s.contenido.react?.key?.id === "GANA");
+    assert.ok(salidas.findIndex((s) => s.contenido.text === "✅ ¡Acertó!") < salidas.indexOf(gana), "el ✅ sale detrás del anuncio");
+    assert.ok(gana.cuando - pedidoEn >= 35, `y espera su turno de mensaje (salió a los ${gana.cuando - pedidoEn} ms)`);
+    // The turn is the wrapper's: Baileys gets the rest of the options, and the caller's own are left as they were.
+    assert.deepEqual(gana.opciones, { ephemeralExpiration: 86400 });
+    assert.deepEqual(opcionesGana.turno, { fila: "mensajes" });
+
+    // A 🙅 that may not wait: with the queue taken it doesn't go out; with it free, it goes.
+    const CORTA = "turno-corta@g.us";
+    const [primera, segundoIntento] = await Promise.all(aLaVez(() => [reaccion(CORTA, "❌", "C1"), reaccion(CORTA, "🙅", "C2", { turno: { descartarSiPasa: 0 } })]));
+    assert.deepEqual([primera !== undefined, segundoIntento], [true, undefined], "con la fila ocupada, el 🙅 no espera");
+    assert.ok(await reaccion("turno-libre@g.us", "🙅", "L1", { turno: { descartarSiPasa: 0 } }), "con la fila libre, sale");
+
+    // Whether it still means anything is asked when its turn comes, not when it's asked for.
+    const VIGENTE = "turno-vigente@g.us";
+    let abierta = true;
+    const turno = { vigente: () => abierta };
+    const [v1, v2] = aLaVez(() => [reaccion(VIGENTE, "❌", "V1", { turno }), reaccion(VIGENTE, "❌", "V2", { turno })]);
+    assert.ok(await v1, "vigente cuando le tocó, salió");
+    abierta = false; // the round closed while the second one waited its turn
+    assert.equal(await v2, undefined, "ya no, cuando le tocó: no salió");
+    assert.equal(E.reaccionesDescartadas() - antes, 3, "la ❌ tardía, el 🙅 y la que dejó de valer");
+  } finally {
+    R.RITMO.REACCION_ESPERA_MAX_MS = limiteReal;
+  }
+});
+
+// The trivia on all this (plugins/_trivia.js), through the real message (lib/wa-socket.js). Before, every reaction took
+// its turn in the reactions' queue: a second try's 🙅 took the turn of someone else's answer, the ❌ still waiting went
+// out after the announcement, and the ✅ of whoever got it right came last, seconds late, or was dropped.
+test("envíos y trivia: en una ronda movida el ✅ sale con el anuncio, el 🙅 no le quita el turno a nadie y lo que esperaba de la ronda cerrada no sale", async () => {
+  const { smsg } = await import("../lib/wa-socket.js");
+  const Tr = await import("../lib/trivia.js");
+  const hook = (await import("../plugins/_trivia.js")).default;
+  const { client, salidas } = clienteEnvuelto();
+  client.user = { lid: "bot@lid", id: "bot@s.whatsapp.net", jid: "bot@s.whatsapp.net" };
+  const chat = "trivia-movida@g.us";
+  // Turns 200 ms apart, and a reaction may wait 300 at most: what's said here of each turn holds under load too.
+  const [entreReal, limiteReal] = [R.RITMO.MIN_ENTRE_MENSAJES_MS, R.RITMO.REACCION_ESPERA_MAX_MS];
+  Object.assign(R.RITMO, { MIN_ENTRE_MENSAJES_MS: 200, REACCION_ESPERA_MAX_MS: 300 });
+  let n = 0;
+  const contesta = (quien, texto) => {
+    const m = smsg(client, { key: { remoteJid: chat, fromMe: false, id: `RESP${++n}`, participant: `${quien}@lid` }, message: { conversation: texto } });
+    hook.before(m, { client });
+    return m.key.id;
+  };
+  const dormir = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  try {
+    const pregunta = { pregunta: "¿Capital de Japón?", opciones: ["Osaka", "Kioto", "Tokio", "Nara"], correcta: "c" };
+    Tr.abrirRonda(chat, { tipo: "trivia", pregunta, mensajeId: "TRIVIA-MOVIDA", segundos: 30, client });
+    // Ana gets it wrong and fires one more letter, and Beto gets it wrong, all at once: Ana's 🙅 doesn't take Beto's
+    // turn, behind which his ❌ would have waited 400 ms and been dropped.
+    const [ana, anaOtraVez, beto] = aLaVez(() => [contesta("ana", "a"), contesta("ana", "b"), contesta("beto", "b")]);
+    await dormir(700); // Beto's ❌ is out, and the queue free again
+    // Carla and Dani get it wrong at once, and Eva gets it right while Dani's ❌ waits its turn.
+    const [carla, dani] = aLaVez(() => [contesta("carla", "d"), contesta("dani", "a")]);
+    await new Promise((resolve) => setImmediate(resolve)); // Carla's ❌, whose turn was then, is out
+    const eva = aLaVez(() => contesta("eva", "c"));
+    await dormir(500);
+
+    const reaccionA = (id) => salidas.find((s) => s.contenido.react?.key?.id === id)?.contenido.react.text ?? null;
+    assert.deepEqual([ana, anaOtraVez, beto, carla, dani, eva].map(reaccionA), ["❌", null, "❌", "❌", null, "✅"]);
+    // The ✅ right after the announcement: behind Dani's ❌, in the reactions' queue, it would have waited 400 ms, and
+    // been dropped.
+    assert.deepEqual(salidas.map((s) => s.contenido.react?.text ?? s.contenido.text), ["❌", "❌", "❌", "✅ ¡Acertó @eva! Era *C) Tokio*.", "✅"]);
+  } finally {
+    Object.assign(R.RITMO, { MIN_ENTRE_MENSAJES_MS: entreReal, REACCION_ESPERA_MAX_MS: limiteReal });
+    Tr.cerrarRonda(chat);
   }
 });
 
@@ -553,8 +654,7 @@ test("envíos: si su memoria falla, el mensaje igual se da por mandado", async (
 
 // The anti-delete shows the group again what someone deleted, and what's deleted is forgotten: that one send stays out.
 test("envíos: lo que vuelve a mostrar el anti-borrado no entra en la memoria de Claudia", async () => {
-  const { serialize, smsg, mensajeGuardado } = await import("../lib/wa-socket.js");
-  serialize();
+  const { smsg, mensajeGuardado } = await import("../lib/wa-socket.js");
   const AntiBorrado = (await import("../plugins/_anti-delete-messages.js")).default;
   const CC = await import("../lib/contexto-chat.js");
   const chat = "antiborrado@g.us";
