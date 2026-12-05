@@ -34,8 +34,19 @@ function charlan(quien, n, { chat = G, hasta = T } = {}) {
   for (let i = n - 1; i >= 0; i--) assert.equal(C.anotarCharla(mensaje(quien, `mensaje ${i}`, { chat, cuando: hasta - i * S }), hasta - i * S), true);
 }
 
+// "n" messages of chat between Beto and Caro, up to "hasta": a conversation of two.
+function conversan(n, opciones = {}) {
+  charlan(BETO, Math.ceil(n / 2), opciones);
+  charlan(CARO, Math.floor(n / 2), opciones);
+}
 // "escribe(chat)(en)": Beto writes in that chat at "en", noted then; whether it counted as chat.
 const escribe = (chat) => (en) => C.anotarCharla(mensaje(BETO, "uh, ni idea", { chat, cuando: en }), en);
+// The group's history as plugins/_actividad-horaria.js keeps it: "mensajes" in each of "horas" on each of "dias"
+// (0 is the day of "ahora", 1 the day before).
+function historia(chat, { dias, horas, mensajes, ahora = T }) {
+  const fila = globalThis.db.prepare(`INSERT INTO actividad_horaria (chat, fecha, hora, mensajes) VALUES (?, ?, ?, ?) ON CONFLICT(chat, fecha, hora) DO UPDATE SET mensajes = excluded.mensajes`);
+  for (const d of dias) for (const h of horas) fila.run(chat, A.claveDia(new Date(ahora - d * 24 * 60 * MIN)), h, mensajes);
+}
 
 // ---------- what counts as chat ----------
 
@@ -60,7 +71,8 @@ test("charla: cuenta lo que se ve como mensaje de alguien, y no los comandos, la
   ]) {
     assert.equal(cuenta(m), false, por);
   }
-  assert.deepEqual(C.nivelDeCharla(G, { ahora: T }), { mensajes: 2, personas: 1, nivel: "tranquilo" });
+  const { mensajes, personas, nivel } = C.nivelDeCharla(G, { ahora: T });
+  assert.deepEqual({ mensajes, personas, nivel }, { mensajes: 2, personas: 1, nivel: "tranquilo" });
 });
 
 test("charla: lo que se escribe mientras la pregunta está abierta, y hasta 15 segundos después, es jugar, desde el segundo en que salió", () => {
@@ -91,35 +103,56 @@ test("charla: cuenta los últimos 10 minutos, por cuándo se mandó cada mensaje
 
 // ---------- how lively ----------
 
-test("niveles: tranquilo, charlando desde 6 mensajes de otros, y muy activo con 20 o con 3 personas", () => {
+test("niveles: sin historia, charlando desde 15 mensajes y muy activo desde 30, de dos personas al menos", () => {
   const nivel = (sin = null) => C.nivelDeCharla(G, { sin, ahora: T }).nivel;
-  charlan(BETO, 5);
-  assert.equal(nivel(), "tranquilo");
-  charlan(BETO, 1);
-  assert.equal(nivel(), "charlando", "6 mensajes, aunque sea de uno");
+  assert.deepEqual(C.umbralesDe(G, T), { charlando: 15, muyActivo: 30 });
+  charlan(BETO, 40);
+  assert.equal(nivel(), "tranquilo", "uno solo no es una charla, aunque escriba 40");
+  C._reiniciarCharla();
+  charlan(BETO, 8);
+  charlan(CARO, 6);
+  assert.equal(nivel(), "tranquilo", "14");
   charlan(CARO, 1);
-  assert.equal(nivel(), "charlando", "dos personas no alcanzan");
+  assert.equal(nivel(), "charlando", "15, de dos");
+  charlan(DANI, 14);
+  assert.equal(nivel(), "charlando", "29");
   charlan(DANI, 1);
-  assert.equal(nivel(), "muy_activo", "tres personas hablando");
+  assert.equal(nivel(), "muy_activo", "30");
   assert.equal(nivel(DANI), "charlando", "lo de quien pregunta no cuenta");
-  C._reiniciarCharla();
-  charlan(BETO, 10);
-  charlan(CARO, 9);
-  assert.equal(nivel(), "charlando");
-  charlan(CARO, 1);
-  assert.equal(nivel(), "muy_activo", "20 mensajes, aunque sean de dos");
   assert.equal(C.nivelDeCharla("otro@g.us", { ahora: T }).nivel, "tranquilo", "cada grupo es aparte");
-  C._reiniciarCharla();
-  charlan(BETO, 3);
-  charlan(CARO, 1);
-  charlan(DANI, 1);
-  assert.equal(nivel(), "tranquilo", "tres personas con 5 mensajes: todavía no charlan");
+});
+
+test("niveles: con historia, cuenta contra lo que el grupo escribe en sus horas pico: una vez y media charlan, el triple es muy activo", () => {
+  const grande = "grande@g.us";
+  // Its three busiest hours, 240 messages each every day of the week (40 every 10 minutes); the quieter ones don't count.
+  historia(grande, { dias: [0, 1, 2, 3, 4, 5, 6], horas: [20, 21, 22], mensajes: 240 });
+  historia(grande, { dias: [0, 1, 2, 3, 4, 5, 6], horas: [9, 10, 11, 12], mensajes: 30 });
+  historia(grande, { dias: [7, 8], horas: [20], mensajes: 5000 }); // more than a week ago
+  assert.equal(C.ritmoPico(grande, T), 40);
+  assert.deepEqual(C.umbralesDe(grande, T), { charlando: 60, muyActivo: 120 });
+  const nivel = () => C.nivelDeCharla(grande, { ahora: T }).nivel;
+  conversan(59, { chat: grande });
+  assert.equal(nivel(), "tranquilo", "59 mensajes en 10 minutos son lo de siempre ahí");
+  conversan(1, { chat: grande });
+  assert.equal(nivel(), "charlando");
+  conversan(59, { chat: grande });
+  assert.equal(nivel(), "charlando");
+  conversan(1, { chat: grande });
+  assert.equal(nivel(), "muy_activo");
+  // A group the bot joined yesterday: its pace is over the two days counted, not seven (245 messages at its peak
+  // hour, 20.4 every 10 minutes), and the thresholds go up to the whole message.
+  historia("nuevo@g.us", { dias: [0], horas: [21], mensajes: 125 });
+  historia("nuevo@g.us", { dias: [1], horas: [21], mensajes: 120 });
+  assert.deepEqual(C.umbralesDe("nuevo@g.us", T), { charlando: 31, muyActivo: 62 });
+  // A small one keeps the minimums.
+  historia("chico@g.us", { dias: [1, 2, 3], horas: [21], mensajes: 30 });
+  assert.deepEqual(C.umbralesDe("chico@g.us", T), { charlando: 15, muyActivo: 30 });
 });
 
 // ---------- the pause ----------
 
 test("pausa: sin ronda antes no espera nadie; con el grupo tranquilo tampoco", () => {
-  charlan(BETO, 30);
+  conversan(30);
   assert.deepEqual(C.puedeEmpezarPregunta(G, ANA, T), { ok: true }, "la primera ronda sale aunque estén charlando");
   C._reiniciarCharla();
   C.anotarPregunta(G, { ahora: T });
@@ -128,35 +161,34 @@ test("pausa: sin ronda antes no espera nadie; con el grupo tranquilo tampoco", (
 });
 
 test("pausa: charlando, 3 minutos desde la ronda anterior; se avisa una vez, y otra si la charla la alarga", () => {
-  charlan(BETO, 6, { hasta: T - MIN });
+  conversan(15, { hasta: T - MIN });
   C.anotarPregunta(G, { ahora: T });
   assert.deepEqual(C.puedeEmpezarPregunta(G, ANA, T + 30 * S), { ok: false, avisar: true, minutos: 3 });
   assert.deepEqual(C.puedeEmpezarPregunta(G, ANA, T + 100 * S), { ok: false, avisar: false, minutos: 2 }, "el aviso va una vez, y el minuto empezado cuenta");
-  assert.deepEqual(C.puedeEmpezarPregunta(G, CARO, T + 2 * MIN), { ok: false, avisar: false, minutos: 1 }, "y no de nuevo a otro");
+  assert.deepEqual(C.puedeEmpezarPregunta(G, DANI, T + 2 * MIN), { ok: false, avisar: false, minutos: 1 }, "y no de nuevo a otro");
   // The talk got livelier: the pause grew to 10 minutes, and that is told.
-  charlan(CARO, 1, { hasta: T + 2 * MIN });
-  charlan(DANI, 1, { hasta: T + 2 * MIN });
+  conversan(15, { hasta: T + 2 * MIN });
   assert.deepEqual(C.puedeEmpezarPregunta(G, ANA, T + 2 * MIN), { ok: false, avisar: true, minutos: 8 });
   assert.deepEqual(C.puedeEmpezarPregunta(G, ANA, T + 3 * MIN), { ok: false, avisar: false, minutos: 7 });
   assert.deepEqual(C.puedeEmpezarPregunta(G, ANA, T + 10 * MIN), { ok: true });
   // A new round, a new pause, told again.
   C.anotarPregunta(G, { ahora: T + 10 * MIN });
-  charlan(BETO, 6, { hasta: T + 10 * MIN - S });
   assert.equal(C.puedeEmpezarPregunta(G, ANA, T + 10 * MIN + S).avisar, true);
 });
 
 test("pausa: lo que charla quien pide la ronda no lo frena a él, sí a los demás", () => {
-  charlan(ANA, 12, { hasta: T - MIN });
+  charlan(ANA, 8, { hasta: T - MIN });
+  charlan(CARO, 7, { hasta: T - MIN });
   C.anotarPregunta(G, { ahora: T });
-  assert.deepEqual(C.puedeEmpezarPregunta(G, ANA, T + S), { ok: true });
+  assert.deepEqual(C.puedeEmpezarPregunta(G, ANA, T + S), { ok: true }, "sin lo suyo, Caro sola no es una charla");
   assert.equal(C.puedeEmpezarPregunta(G, BETO, T + S).ok, false);
 });
 
 test("pausa: es una sola por grupo, y otro grupo no la comparte", () => {
-  charlan(BETO, 6, { hasta: T - MIN });
+  conversan(15, { hasta: T - MIN });
   C.anotarPregunta(G, { ahora: T });
   assert.equal(C.puedeEmpezarPregunta(G, ANA, T + S).ok, false);
-  charlan(BETO, 6, { chat: "otro@g.us", hasta: T - MIN });
+  conversan(15, { chat: "otro@g.us", hasta: T - MIN });
   assert.deepEqual(C.puedeEmpezarPregunta("otro@g.us", ANA, T + S), { ok: true }, "allá no hubo ronda");
 });
 
@@ -174,8 +206,7 @@ test("podar: un grupo que se calló no guarda nada, y una ronda sigue frenando m
   assert.equal(C.nivelDeCharla(G, { ahora: T }).mensajes, 0, "se fue todo, también para quien mire más atrás");
   // A round in a lively group: pruned while its pause lasts, it still holds the next one back.
   C.anotarPregunta(G, { ahora: T + 20 * MIN });
-  charlan(BETO, 10, { hasta: T + 29 * MIN });
-  charlan(CARO, 10, { hasta: T + 29 * MIN });
+  conversan(30, { hasta: T + 29 * MIN });
   C.podarCharla(T + 30 * MIN - S);
   assert.equal(C.puedeEmpezarPregunta(G, ANA, T + 30 * MIN - S).ok, false);
   assert.equal(C.puedeEmpezarPregunta(G, ANA, T + 30 * MIN).ok, true);
@@ -200,7 +231,7 @@ test("los juegos de preguntas anotan su pregunta cuando ya salió, y si no sale 
     ["banderas, acertijo, ordenar", () => abrirJuego(juegos, chat, { juego: {}, enviar: () => roto.sendText(), alVencer: () => {} }), () => abrirJuego(juegos, chat, { juego: {}, enviar: async () => ({ key: { id: "Q1" } }), alVencer: () => {}, ms: 1 })],
   ]) {
     C._reiniciarCharla();
-    charlan(BETO, 6, { chat, hasta: Date.now() - 2 * S });
+    conversan(15, { chat, hasta: Date.now() - 2 * S });
     await assert.rejects(falla(), undefined, nombre);
     assert.equal(C.puedeEmpezarPregunta(chat, ANA).ok, true, `${nombre}: no salió, no hay pausa`);
     await sale();
@@ -243,8 +274,7 @@ test("relámpago: con el grupo muy activo se corre 15 minutos, hasta 3 veces, y 
   F.updateChat(chat, { triviaRelampago: 1 });
   const client = clienteFalso();
   const ahora = mediodia();
-  charlan(BETO, 10, { chat, hasta: ahora.getTime() });
-  charlan(CARO, 10, { chat, hasta: ahora.getTime() });
+  conversan(30, { chat, hasta: ahora.getTime() });
   await R.lanzarTriviaRelampago(client, chat, ahora);
   assert.equal(globalThis.enviados.length, 0, "no cortó la charla");
   assert.deepEqual(pendientesDe(chat), [{ corridas: 1, en: ahora.getTime() + 15 * MIN }]);
@@ -255,7 +285,7 @@ test("relámpago: con el grupo muy activo se corre 15 minutos, hasta 3 veces, y 
   assert.equal(globalThis.enviados.length, 0);
   // Only chatting (not lively), it goes out.
   C._reiniciarCharla();
-  charlan(BETO, 8, { chat, hasta: ahora.getTime() });
+  conversan(16, { chat, hasta: ahora.getTime() });
   await R.lanzarTriviaRelampago(client, chat, ahora, { corridas: 1 });
   assert.match(globalThis.enviados.at(-1).msg.text, /^⚡ \*TRIVIA RELÁMPAGO\*/);
   const salio = Date.now();
@@ -265,7 +295,7 @@ test("relámpago: con el grupo muy activo se corre 15 minutos, hasta 3 veces, y 
   assert.equal(escribe(chat)(salio + (segundos + 14) * S), false);
   assert.equal(escribe(chat)(salio + (segundos + 16) * S), true);
   // It counts as a round: with the group chatting now, the next one waits.
-  charlan(BETO, 6, { chat, hasta: Date.now() - 2 * S });
+  conversan(15, { chat, hasta: Date.now() - 2 * S });
   assert.equal(C.puedeEmpezarPregunta(chat, ANA).ok, false);
 });
 
@@ -276,8 +306,7 @@ test("relámpago: lo que se corrió sale de los pendientes con su cuenta", async
   const ahora = mediodia();
   t.mock.timers.enable({ apis: ["Date"], now: ahora.getTime() });
   t.after(() => t.mock.timers.reset());
-  charlan(BETO, 10, { chat, hasta: ahora.getTime() });
-  charlan(CARO, 10, { chat, hasta: ahora.getTime() });
+  conversan(30, { chat, hasta: ahora.getTime() });
   F.crearPendiente(chat, "bot", "trivia_relampago", { corridas: 3 }, ahora.getTime() - S);
   globalThis.enviados = [];
   await P.procesarPendientes(conexion.client);
@@ -294,12 +323,16 @@ test("consistencia: el manual de Claudia dice los números del código, y pregun
   const { MANUAL, conocimientoPara } = await import("../lib/manual-claudia.js");
   const { CHARLA } = C;
   const minutos = (ms) => ms / MIN;
-  assert.ok(
-    MANUAL.includes(
-      `si en los últimos ${minutos(CHARLA.VENTANA_MS)} minutos otros escribieron ${CHARLA.CHARLANDO} mensajes o más (sin contar comandos ni respuestas a juegos), la siguiente ronda espera ${minutos(CHARLA.PAUSA_MS.charlando)} minutos desde la anterior, y con el grupo muy activo (${CHARLA.MUY_ACTIVO} mensajes, o ${CHARLA.PERSONAS_MUY_ACTIVO} personas hablando) espera ${minutos(CHARLA.PAUSA_MS.muy_activo)}.`,
-    ),
-  );
+  // What the manual says in words, for the values it has now: another value has no words here, and fails.
+  const veces = { 1.5: "una vez y media", 2: "el doble", 3: "el triple", 4: "el cuádruple" };
+  const horas = { 2: "dos", 3: "tres", 4: "cuatro" };
+  for (const dicho of [
+    `Se mira lo que se escribió en los últimos ${minutos(CHARLA.VENTANA_MS)} minutos (sin comandos ni respuestas a juegos, y sin contar a quien pide la ronda) contra lo que el grupo escribe en ${minutos(CHARLA.VENTANA_MS)} minutos en sus horas pico (las ${horas[CHARLA.PICO_HORAS]} horas más movidas de los últimos ${CHARLA.PICO_DIAS} días, las que muestra .actividad).`,
+    `Si escribieron ${veces[CHARLA.CHARLANDO_VECES]} eso (${CHARLA.CHARLANDO_MINIMO} mensajes como mínimo, para los grupos chicos) y hablan al menos ${CHARLA.PERSONAS} personas, la siguiente ronda espera ${minutos(CHARLA.PAUSA_MS.charlando)} minutos desde la anterior; con ${veces[CHARLA.MUY_ACTIVO_VECES]} (${CHARLA.MUY_ACTIVO_MINIMO} como mínimo), espera ${minutos(CHARLA.PAUSA_MS.muy_activo)}.`,
+    `se corre ${minutos(CHARLA.RELAMPAGO_CORRER_MS)} minutos, hasta ${CHARLA.RELAMPAGO_CORRIDAS} veces,`,
+  ]) {
+    assert.ok(MANUAL.includes(dicho), dicho);
+  }
   assert.equal(CHARLA.PAUSA_MS.tranquilo, 0, "el manual dice que con el grupo tranquilo salen como siempre");
-  assert.ok(MANUAL.includes(`se corre ${minutos(CHARLA.RELAMPAGO_CORRER_MS)} minutos, hasta ${CHARLA.RELAMPAGO_CORRIDAS} veces,`));
   for (const pregunta of ["claudia, ¿por qué no me sale la trivia?", "che, ¿por qué no anda el juego de las banderas?"]) assert.ok(conocimientoPara(pregunta).includes(MANUAL), pregunta);
 });

@@ -1547,19 +1547,23 @@ test("el despachador: con el grupo charlando, el juego de preguntas que sigue es
     "preguntas.js": { cmd: ["preguntita"], pregunta: true, run: async (m) => (corrieron.push(m.sender), C.anotarPregunta(m.chat)) },
   };
   const client = cliente();
-  // Beto chats a while before: stamped seconds ago, as WhatsApp stamps the whole second.
-  const charla = (texto) => {
+  // The group's history, which the tests before this one filled, out: its thresholds are the minimums.
+  globalThis.db.prepare(`DELETE FROM actividad_horaria WHERE chat = ?`).run(GRUPO);
+  assert.equal(C.umbralesDe(GRUPO).charlando, C.CHARLA.CHARLANDO_MINIMO);
+  // Beto and Carla chat a while before: stamped seconds ago, as WhatsApp stamps the whole second.
+  const CARLA = "300000000000004@lid";
+  const charla = (quien, texto) => {
     const id = `CHARLA${String(++numero).padStart(6, "0")}`;
-    return handleMessage.call(client, { key: { remoteJid: GRUPO, fromMe: false, id, participant: BETO }, message: { conversation: texto }, messageTimestamp: Math.floor(Date.now() / 1000) - 30, pushName: "Beto", _upsertType: "notify", _llegada: Date.now() });
+    return handleMessage.call(client, { key: { remoteJid: GRUPO, fromMe: false, id, participant: quien }, message: { conversation: texto }, messageTimestamp: Math.floor(Date.now() / 1000) - 30, pushName: quien === BETO ? "Beto" : "Carla", _upsertType: "notify", _llegada: Date.now() });
   };
   try {
-    for (let i = 0; i < C.CHARLA.CHARLANDO; i++) await charla(`che, ¿vieron lo de ayer? (${i})`);
+    for (let i = 0; i < C.CHARLA.CHARLANDO_MINIMO; i++) await charla(i % 2 ? CARLA : BETO, `che, ¿vieron lo de ayer? (${i})`);
     globalThis.enviados = [];
     for (let i = 0; i < 3; i++) await llega(client, ANA, ".preguntita").hecho;
     assert.deepEqual(corrieron, [ANA], "la primera sale; las otras esperan");
     assert.deepEqual(globalThis.enviados.filter((e) => e.msg?.text).map((e) => e.msg.text), [C.textoPausaCharla(3)], "el aviso va una vez");
     assert.deepEqual(globalThis.enviados.filter((e) => e.msg?.react).map((e) => e.msg.react.text), ["⏳"], "y después, una reacción");
-    // What Beto chatted doesn't hold him back.
+    // What Beto chatted doesn't hold him back: without it, Carla alone isn't a conversation.
     await llega(client, BETO, ".preguntita").hecho;
     assert.deepEqual(corrieron, [ANA, BETO]);
     // Nor does the pause hold back the bot's owner (their message carries their number, as in .id's test).
