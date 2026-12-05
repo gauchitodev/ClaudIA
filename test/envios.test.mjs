@@ -747,13 +747,20 @@ test("difusión: el intervalo entre grupos sale al azar entre 15 y 40 segundos",
   }
 });
 
+// Measured from before asking, each one a turn after the one before: the turns are taken up front (esperarTurnoDifusion),
+// so a timer that fires late takes from the gap after it, not from when the next one goes. Measured between sends, on
+// GitHub (Node 22) the second came 64 ms late and the gap after it was 62.
 test("difusión: dos grupos salen espaciados, y dos tareas a la vez no salen juntas", async () => {
   await conIntervalo(120, async (D) => {
     const { client, salidas } = clienteEnvuelto();
+    const antes = Date.now();
     await D.enDifusion(() => Promise.all([client.sendMessage("dif1@g.us", { text: "pregunta del día" }), client.sendMessage("dif2@g.us", { text: "pregunta del día" }), client.sendMessage("dif3@g.us", { text: "pregunta del día" })]));
-    const huecos = salidas.slice(1).map((s, i) => s.cuando - salidas[i].cuando);
     assert.deepEqual(salidas.map((s) => s.jid), ["dif1@g.us", "dif2@g.us", "dif3@g.us"]);
-    assert.ok(Math.min(...huecos) >= 110, `salieron juntas: ${huecos.join(", ")} ms`);
+    const desdeElPedido = salidas.map((s) => s.cuando - antes);
+    assert.ok(
+      desdeElPedido.every((ms, i) => ms >= i * 120 - 10),
+      `salieron juntas: a los ${desdeElPedido.join(", ")} ms de pedirlas`,
+    );
   });
 });
 
@@ -764,7 +771,8 @@ test("difusión: el mismo grupo dos veces no espera de más, y sale en orden", a
     await D.enDifusion(() => Promise.all([client.sendMessage("dif4@g.us", { text: "tarjeta" }), client.sendMessage("dif4@g.us", { text: "aviso" })]));
     assert.deepEqual(salidas.map((s) => s.contenido.text), ["tarjeta", "aviso"]);
     assert.ok(salidas[1].cuando - antes < 300, `esperó el intervalo entre grupos: ${salidas[1].cuando - antes} ms`);
-    assert.ok(salidas[1].cuando - salidas[0].cuando >= 35, "pero sí su turno en el chat");
+    // From before asking too: the chat's turn is also taken up front, and "tarjeta" noted late shrank the gap.
+    assert.ok(salidas[1].cuando - antes >= 35, `pero sí su turno en el chat: salió a los ${salidas[1].cuando - antes} ms`);
   });
 });
 
