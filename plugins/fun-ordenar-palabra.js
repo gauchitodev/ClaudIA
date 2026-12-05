@@ -8,6 +8,7 @@ const plugin = {};
 plugin.cmd = ["ordenapalabra", "ordenarpalabra", "ordenar"];
 plugin.juego = true;
 plugin.ronda = true; // a quick round: counts for the per-person cap (lib/tope-juegos.js)
+plugin.pregunta = true; // a question round: waits longer between rounds while the group is chatting (lib/charla-grupo.js)
 plugin.botAdmin = true;
 
 // The words, spelled as they're written (the answer is compared without accents, lib/juego-rapido.js: "arbol" and

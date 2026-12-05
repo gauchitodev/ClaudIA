@@ -8,6 +8,7 @@ const plugin = {};
 plugin.cmd = ["adivinabandera", "bandera", "banderas"];
 plugin.juego = true;
 plugin.ronda = true; // a quick round: counts for the per-person cap (lib/tope-juegos.js)
+plugin.pregunta = true; // a question round: waits longer between rounds while the group is chatting (lib/charla-grupo.js)
 plugin.botAdmin = true;
 
 // Each country with its capital, which the game tells along with the answer: people learn the flags playing, and the

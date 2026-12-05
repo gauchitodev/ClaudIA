@@ -108,7 +108,8 @@ test("orden: los hooks reales tienen su marca, y handle-message corre cada uno p
   assert.deepEqual(marcados.trasModeracion, ["_memoria-corta.js"]);
   // The games played with plain messages take their moves before the rest: one message, one game.
   assert.deepEqual(marcados.jugadas.sort(), ["_fun-ttt.js", "fun-4enlinea.js", "fun-ahorcado.js"]);
-  assert.deepEqual(marcados.alFinal, ["_auto-ia.js"]);
+  // Last, once the games marked their answers: Claudia's chat, and what counts the group's chat (lib/charla-grupo.js).
+  assert.deepEqual(marcados.alFinal.sort(), ["_auto-ia.js", "_charla-grupo.js"]);
   // A hook that throws takes only itself down; the greeting goes once the moderation has run, and only if it deleted
   // nothing; and what it deleted reaches no other hook but the short-term memory.
   const fuente = fs.readFileSync(path.join(RAIZ, "handle-message.js"), "utf8");

@@ -1534,3 +1534,42 @@ test("handle-message contesta por el socket por el que llegó el mensaje, aunque
     conexion.client = client;
   }
 });
+
+// The question games (plugin.pregunta) wait between rounds while the group is chatting (lib/charla-grupo.js): the
+// dispatcher holds the next one back, says so once and then only reacts, and the chat it goes by is what the hook
+// noted, leaving out whoever asks.
+test("el despachador: con el grupo charlando, el juego de preguntas que sigue espera; se avisa una vez y después va un ⏳", async () => {
+  const C = await import("../lib/charla-grupo.js");
+  C._reiniciarCharla();
+  const corrieron = [];
+  cargados.plugins = {
+    "_charla-grupo.js": carpeta["_charla-grupo.js"],
+    "preguntas.js": { cmd: ["preguntita"], pregunta: true, run: async (m) => (corrieron.push(m.sender), C.anotarPregunta(m.chat)) },
+  };
+  const client = cliente();
+  // Beto chats a while before: stamped seconds ago, as WhatsApp stamps the whole second.
+  const charla = (texto) => {
+    const id = `CHARLA${String(++numero).padStart(6, "0")}`;
+    return handleMessage.call(client, { key: { remoteJid: GRUPO, fromMe: false, id, participant: BETO }, message: { conversation: texto }, messageTimestamp: Math.floor(Date.now() / 1000) - 30, pushName: "Beto", _upsertType: "notify", _llegada: Date.now() });
+  };
+  try {
+    for (let i = 0; i < C.CHARLA.CHARLANDO; i++) await charla(`che, ¿vieron lo de ayer? (${i})`);
+    globalThis.enviados = [];
+    for (let i = 0; i < 3; i++) await llega(client, ANA, ".preguntita").hecho;
+    assert.deepEqual(corrieron, [ANA], "la primera sale; las otras esperan");
+    assert.deepEqual(globalThis.enviados.filter((e) => e.msg?.text).map((e) => e.msg.text), [C.textoPausaCharla(3)], "el aviso va una vez");
+    assert.deepEqual(globalThis.enviados.filter((e) => e.msg?.react).map((e) => e.msg.react.text), ["⏳"], "y después, una reacción");
+    // What Beto chatted doesn't hold him back.
+    await llega(client, BETO, ".preguntita").hecho;
+    assert.deepEqual(corrieron, [ANA, BETO]);
+    // Nor does the pause hold back the bot's owner (their message carries their number, as in .id's test).
+    const DUENO = "300000000000007@lid";
+    const key = { remoteJid: GRUPO, fromMe: false, id: `ABCDEF${String(++numero).padStart(6, "0")}`, participant: DUENO, participantAlt: "59899111222@s.whatsapp.net" };
+    await handleMessage.call(client, { key, message: { conversation: ".preguntita" }, messageTimestamp: Math.floor(Date.now() / 1000), pushName: "Dueño", _upsertType: "notify", _llegada: Date.now() });
+    assert.deepEqual(corrieron, [ANA, BETO, DUENO]);
+    await llega(client, ANA, ".preguntita").hecho;
+    assert.deepEqual(corrieron, [ANA, BETO, DUENO], "los demás, sí");
+  } finally {
+    C._reiniciarCharla();
+  }
+});

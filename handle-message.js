@@ -22,6 +22,7 @@ import { fueraDelGrupo } from "./lib/apagado.js";
 import { conPermisoDeEnvio } from "./lib/envios.js";
 import { tocaSaludar, RESPUESTAS_SALUDO } from "./lib/saludos.js";
 import { puedeJugar, textoTope } from "./lib/tope-juegos.js";
+import { puedeEmpezarPregunta, textoPausaCharla } from "./lib/charla-grupo.js";
 import { pluginDeLaColmena, correEn } from "./lib/colmena-apps.js";
 
 // The greeting back to a hello that breaks a silence, with its rules in lib/saludos.js. Turned off per group with
@@ -328,6 +329,17 @@ export async function handleMessage(nMsg) {
         const apagado = juegoApagadoPara(chat, command, args);
         if (apagado) {
           rechazar(() => (correspondeAvisarApagado(m.chat, apagado.clave) ? this.sendText(m.chat, textoJuegoApagado(apagado, usedPrefix), m) : m.react("⛔")));
+          continue;
+        }
+      }
+
+      // A question game (plugin.pregunta: trivia, flags, riddles, words) waits after the last one as long as the group's
+      // chat asks: with people talking, minutes (lib/charla-grupo.js). Told once per pause, then a ⏳ and nothing more.
+      // Before the per-person cap, so a round held back isn't counted there. Owners don't wait.
+      if (plugin.pregunta && m.isGroup && !isOwner) {
+        const pausa = puedeEmpezarPregunta(m.chat, m.sender);
+        if (!pausa.ok) {
+          rechazar(() => (pausa.avisar ? this.sendText(m.chat, textoPausaCharla(pausa.minutos), m) : m.react("⏳")));
           continue;
         }
       }

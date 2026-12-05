@@ -12,6 +12,7 @@ const plugin = {};
 plugin.cmd = ["acertijo", "acertijos"];
 plugin.juego = true;
 plugin.ronda = true; // a quick round: counts for the per-person cap (lib/tope-juegos.js)
+plugin.pregunta = true; // a question round: waits longer between rounds while the group is chatting (lib/charla-grupo.js)
 plugin.botAdmin = true;
 
 // chat -> the riddle in play, kept where a reload of this file doesn't lose it (lib/estado-de-plugins.js)
