@@ -16,6 +16,7 @@ const COMMIT = "a4fac2e0c1b2d3e4f5a6b7c8d9e0f1a2b3c4d5e6";
 const AHORA = new Date(2026, 10, 30, 12, 0, 0).getTime();
 const MIN = 60 * 1000;
 const SIN_DEBUG = "Quien lleva la colmena no me puede pedir nada (.colmena debug).";
+const NINGUNA = "🐝 No estoy en ninguna colmena. Para conectarme, mandame por privado su dirección y el código que te pase quien la lleva: .colmena conectar <dirección> CÓDIGO";
 const QUE_MANDA = "lo que muestra .estado, en qué versión del código estoy y cuánto se usa por día, en totales; nada de lo que se dice, ni de quién, ni en qué grupo";
 
 let C, P, B;
@@ -94,8 +95,9 @@ test("colmena: sin servidor en config.toml no sale nada, y .colmena dice cómo s
   for (const vacio of ["", "   ", undefined]) {
     configuracion.colmena = { servidor: vacio };
     assert.equal(await C.latir(), null);
-    assert.equal(await colmena(), "🐝 No hay ninguna colmena configurada. Su dirección va en config.toml, en [colmena] servidor. Después reiniciame y mandame por privado .colmena conectar CÓDIGO, con el código que te pase quien la lleva.");
+    assert.equal(await colmena(), NINGUNA);
     assert.equal(await colmena(`conectar ${CODIGO}`), await colmena(), "sin dirección no hay a quién darle el código");
+    assert.equal(await colmena("conectar"), "🐝 Falta el código: .colmena conectar <dirección> CÓDIGO (te lo pasa quien lleva la colmena).");
     assert.equal(await colmena("salir"), "🐝 No estoy en ninguna colmena.");
   }
   delete configuracion.colmena;
@@ -328,6 +330,101 @@ test("colmena: con una dirección http, conectar y .colmena avisan que viaja sin
   assert.ok((await colmena()).endsWith(aviso));
   configuracion.colmena = { servidor: SERVIDOR };
   assert.ok(!(await colmena()).includes("sin cifrar"));
+});
+
+// ---------- connecting by its address, with no config.toml ----------
+
+const LISTO = `🐝 Listo: quedé conectada a la colmena de *colmena.example.org* como «Tablet de Gabriel».\nCada 5 min le mando ${QUE_MANDA}. El primero ya llegó.\n.colmena muestra cómo va, y .colmena salir me saca.\nQuien la lleva todavía no me puede pedir nada: eso se prende con .colmena trust`;
+
+test("colmena: con su dirección, .colmena conectar la conecta sin tocar config.toml, y sigue conectada al reiniciar", async () => {
+  configuracion.colmena = { servidor: "" };
+  assert.equal(await colmena(`conectar colmena.example.org ${CODIGO}`), LISTO);
+  // To the address typed, with https: what's written without it.
+  assert.deepEqual(rutas(), ["POST /v1/nodes/enroll", "POST /v1/nodes/heartbeat"]);
+  assert.ok(servidor.pedidos.every((p) => p.url.startsWith(`${SERVIDOR}/`)));
+  const token = "token-1-de-cuarenta-y-tres-caracteres-o-mas";
+  assert.deepEqual(credenciales(), { servidor: SERVIDOR, nodo: "nodo-1", nombre: "Tablet de Gabriel", token, desde: AHORA, debug: "off", pedidos: [], agregada: true });
+  // As after restarting: what there is of that hive is the file, and config.toml still names none.
+  C._olvidar();
+  assert.deepEqual(C.servidoresVigentes(), [SERVIDOR]);
+  assert.deepEqual(C.colmenasConocidas().colmenas, [{ nombre: "colmena.example.org", escrito: SERVIDOR, servidor: SERVIDOR, agregada: true }]);
+  assert.match(await colmena(), /^🐝 Conectada a la colmena de \*colmena\.example\.org\* como «Tablet de Gabriel», desde el /);
+  servidor.pedidos.length = 0;
+  assert.equal((await C.latir()).ok, true);
+  assert.deepEqual(servidor.pedidos.map((p) => [p.url, p.token]), [[`${SERVIDOR}/v1/nodes/heartbeat`, token]]);
+  assert.equal(await colmena("trust"), "Trusted.");
+  assert.equal(credenciales().debug, "all");
+  // Leaving takes it whole: there's no config.toml to keep it by.
+  assert.equal(await colmena("salir"), "🐝 Listo: salí de la colmena de *colmena.example.org* y borré mis credenciales. No le mando nada más.");
+  assert.equal(credenciales(), null);
+  assert.deepEqual(C.servidoresVigentes(), []);
+  assert.equal(await colmena(), NINGUNA);
+});
+
+test("colmena: la dirección se escribe con https:// o sin él, con mayúsculas, su ruta o la barra del final, y http:// avisa", async () => {
+  configuracion.colmena = { servidor: "" };
+  const de_nuevo = () => {
+    C._olvidar();
+    fs.rmSync(C.COLMENA.ARCHIVO, { force: true });
+    servidor = servidorFalso();
+  };
+  for (const escrita of ["colmena.example.org", "https://colmena.example.org/", "HTTPS://Colmena.Example.ORG", "colmena.example.org//"]) {
+    de_nuevo();
+    assert.equal(await colmena(`conectar ${escrita} ${CODIGO}`), LISTO, escrita);
+    assert.equal(servidor.pedidos[0].url, `${SERVIDOR}/v1/nodes/enroll`, escrita);
+    assert.equal(credenciales().servidor, SERVIDOR, escrita);
+  }
+  de_nuevo();
+  assert.match(await colmena(`conectar example.org/colmena/ ${CODIGO}`), /^🐝 Listo: quedé conectada a la colmena de \*example\.org\/colmena\* como /);
+  assert.equal(servidor.pedidos[0].url, "https://example.org/colmena/v1/nodes/enroll");
+  // http only when it's written: then it says so, as with one in config.toml.
+  de_nuevo();
+  const texto = await colmena(`conectar http://10.0.0.5:31950 ${CODIGO}`);
+  assert.ok(texto.startsWith("🐝 Listo: quedé conectada a la colmena de *10.0.0.5:31950* como «Tablet de Gabriel»."));
+  assert.ok(texto.endsWith("\n⚠️ Esa dirección es http: lo que le mando viaja sin cifrar."));
+  assert.equal(servidor.pedidos[0].url, "http://10.0.0.5:31950/v1/nodes/enroll");
+  assert.ok((await colmena()).endsWith("viaja sin cifrar."));
+});
+
+test("colmena: una dirección que no sirve no gasta el código, y sin código lo pide con esa dirección", async () => {
+  configuracion.colmena = { servidor: "" };
+  for (const mala of ["ftp://colmena.example.org", "colmena.example.org:puerto", "https://usuario:clave@colmena.example.org", "colmena.example.org/?a=1"]) {
+    assert.equal(await colmena(`conectar ${mala} ${CODIGO}`), `🐝 «${mala}» no es una dirección que pueda usar: va como colmena.example.org, o con su https:// adelante. El código no se gastó.`);
+  }
+  assert.equal(await colmena("conectar colmena.example.org"), "🐝 Falta el código: .colmena conectar colmena.example.org CÓDIGO (te lo pasa quien lleva la colmena).");
+  // A code alone is never taken for an address: it has no dot, colon or slash.
+  assert.equal(C.pareceDireccion(CODIGO), false);
+  assert.equal(C.pareceDireccion("principal"), false);
+  assert.deepEqual(servidor.pedidos, []);
+  assert.equal(credenciales(), null);
+});
+
+test("colmena: escribir la dirección de la colmena de config.toml es conectarse a esa", async () => {
+  assert.equal(await colmena(`conectar https://Colmena.example.org/ ${CODIGO}`), LISTO);
+  assert.equal(credenciales().agregada, undefined, "es la de config.toml: no se guarda aparte");
+  assert.deepEqual(C.colmenasConocidas().colmenas.map((k) => k.nombre), ["principal"]);
+  // And so is reconnecting by it: the same hive, with the new credentials.
+  servidor.codigos.set("0TR0-C0D1-G0S2", "De nuevo");
+  assert.match(await colmena("conectar colmena.example.org 0TR0-C0D1-G0S2"), /^🐝 Listo: quedé conectada a la colmena de \*colmena\.example\.org\* como «De nuevo»\. Di de baja la conexión que tenía, como «Tablet de Gabriel»\./);
+  assert.equal(credenciales().agregada, undefined);
+});
+
+test("colmena: con una dirección escrita, lo que falla se dice sin mandar a config.toml, y no se guarda nada", async () => {
+  configuracion.colmena = { servidor: "" };
+  const OTRA = "otra.example.net";
+  servidor.falla = sinRespuesta("ENOTFOUND");
+  assert.equal(await colmena(`conectar ${OTRA} ${CODIGO}`), `🐝 No pude hablar con la colmena de *${OTRA}*: esa dirección no existe. Probá de nuevo en un rato; si el código deja de servir, pedí otro.`);
+  servidor.falla = Object.assign(new TypeError("fetch failed"), { cause: new Error("unexpected redirect") });
+  assert.equal(await colmena(`conectar ${OTRA} ${CODIGO}`), `🐝 *${OTRA}* redirige a otra dirección, y yo no la sigo: mis credenciales van solo a la que me dan. Pedile la definitiva a quien lleva la colmena (si escribiste http://, probá con https://). El código no se gastó.`);
+  servidor.falla = null;
+  servidor.responde = [404, undefined];
+  assert.equal(await colmena(`conectar ${OTRA} ${CODIGO}`), `🐝 En *${OTRA}* no me contestó una colmena (respondió 404). Fijate que la dirección esté bien.`);
+  servidor.responde = null;
+  assert.equal(await colmena(`conectar ${OTRA} MALO-MALO-MALO`), "🐝 Ese código no sirve: está mal escrito, ya se usó o venció. Pedí otro.");
+  assert.ok(servidor.pedidos.every((p) => p.url === `https://${OTRA}/v1/nodes/enroll` && p.redirect === "error"));
+  assert.equal(credenciales(), null);
+  assert.deepEqual(C.colmenasConocidas().colmenas, [], "una que no se pudo conectar no queda");
+  assert.equal(await colmena(), NINGUNA);
 });
 
 // ---------- the heartbeat ----------

@@ -52,13 +52,30 @@ async function enLasDos() {
 
 // One heartbeat to one hive that brings what its operator asked, and the requests done.
 async function llegan(nombre, ...lista) {
-  const servidor = colmenas[nombre];
+  return lleganA(nombre === "principal" ? UNA : OTRA, colmenas[nombre], ...lista);
+}
+
+// One more hive, to connect by its address: its fake answers there, and what goes to it is in pedidos too.
+function sumar(direccion, sello, codigos) {
+  const falso = servidorFalso(sello);
+  falso.codigos = new Map(codigos);
+  const antes = C._dep.fetch;
+  C._dep.fetch = async (url, opciones) => {
+    if (!url.startsWith(`${direccion}/`)) return antes(url, opciones);
+    const r = await falso.fetch(url, opciones);
+    pedidos.push(falso.pedidos.at(-1));
+    return r;
+  };
+  return falso;
+}
+
+async function lleganA(direccion, servidor, ...lista) {
   servidor.pendientes.push(...lista.map((p, i) => (typeof p === "string" ? { id: `pedido-${servidor.resultados.length + i + 1}`, name: p } : p)));
   let atendido = Promise.resolve([]);
   const atender = C._dep.atender;
   C._dep.atender = (...a) => (atendido = atender(...a));
   try {
-    assert.equal((await C.latir(client(), nombre === "principal" ? UNA : OTRA)).ok, true);
+    assert.equal((await C.latir(client(), direccion)).ok, true);
     return await atendido;
   } finally {
     C._dep.atender = atender;
@@ -207,6 +224,124 @@ test("varias: conectar pide el nombre de la colmena, y sin él no gasta el códi
   assert.equal(pedidos[0].cuerpo.code, "c0d1 g0de 0tra", "el código, sin el nombre de la colmena");
   // A code of one hive is no good at the other, and says where.
   assert.equal(await colmena("conectar principal C0D1-G0DE-0TRA"), "🐝 Ese código no sirve en la colmena «principal»: está mal escrito, ya se usó o venció. Pedí otro.");
+  // After a name, what follows is the code, even if it looks like an address.
+  assert.match(await colmena("conectar principal C0D1.G0DE.UNA1"), /^🐝 Listo: quedé conectada a la colmena «principal» \(\*colmena\.example\.org\*\) como «Tablet en la principal»\./);
+});
+
+const TERCERA = "https://tercera.example.com";
+
+test("varias: una colmena conectada por su dirección es una más, que se nombra por esa dirección y no toca a las otras", async () => {
+  const tercera = sumar(TERCERA, "c", [
+    ["C0D1-G0DE-TRES", "Tablet en la tercera"],
+    ["0TR0-C0D1-TRES", "De nuevo en la tercera"],
+  ]);
+  await enLasDos();
+  // A code it doesn't take is said of it by its address.
+  assert.equal(await colmena("conectar https://tercera.example.com/ MAL0-C0D1-G000"), "🐝 Ese código no sirve en la colmena «tercera.example.com»: está mal escrito, ya se usó o venció. Pedí otro.");
+  assert.equal(archivo().conexiones.length, 2);
+  pedidos.length = 0;
+  const texto = await colmena("conectar tercera.example.com C0D1-G0DE-TRES");
+  assert.equal(
+    texto,
+    `🐝 Listo: quedé conectada a la colmena de *tercera.example.com* como «Tablet en la tercera».\nCada 5 min le mando ${QUE_MANDA}. El primero ya llegó.\n.colmena muestra cómo va, y .colmena salir tercera.example.com me saca.\nQuien la lleva todavía no me puede pedir nada: eso se prende con .colmena trust tercera.example.com`,
+  );
+  // Connecting to a third gave up neither of the other two.
+  assert.deepEqual(viajes(), [`POST ${TERCERA}/v1/nodes/enroll`, `POST ${TERCERA}/v1/nodes/heartbeat token-c1`]);
+  assert.deepEqual(C.servidoresVigentes(), [UNA, OTRA, TERCERA]);
+  assert.deepEqual(C.colmenasConocidas().colmenas.map((k) => k.nombre), ["principal", "trabajo", "tercera.example.com"]);
+  assert.deepEqual(archivo().conexiones.map((c) => [c.servidor, c.agregada]), [[UNA, undefined], [OTRA, undefined], [TERCERA, true]]);
+  // In .colmena it's one more, said by its address once.
+  assert.match(await colmena(), /\n\n\*tercera\.example\.com\*\nConectada como «Tablet en la tercera», desde el /);
+  // Named by its address, as any other by its name.
+  assert.equal(await colmena("trust"), "🐝 ¿Cuál? Son principal, trabajo y tercera.example.com. Va así: .colmena trust <colmena>");
+  assert.equal(await colmena("trust Tercera.Example.com"), "Trusted.");
+  assert.deepEqual([UNA, OTRA, TERCERA].map((s) => C.nivelDeDebug(s)), ["off", "off", "all"]);
+  // What it asks is told to the owner by its address once, and seen with its name.
+  await lleganA(TERCERA, tercera, "versions");
+  assert.deepEqual(tercera.resultados.map((r) => [r.id, r.token.slice(0, 8), r.ok]), [["pedido-1", "token-c1", true]]);
+  assert.deepEqual(avisos.map((a) => a.clave), ["colmena-diagnostico-tercera.example.com"]);
+  assert.equal(avisos[0].texto, "🐝 La colmena de tercera.example.com me pidió las versiones. Se lo mandé.\nTodo lo que pidió se ve con .colmena debug tercera.example.com (de los diagnósticos te aviso como mucho una vez por hora).");
+  assert.match(await colmena("debug tercera.example.com"), /Lo último que pidió:\n• .* · las versiones\n/);
+  // Connected again by its address, it keeps being the one connected by it.
+  assert.match(await colmena("conectar tercera.example.com 0TR0-C0D1-TRES"), /^🐝 Listo: quedé conectada a la colmena de \*tercera\.example\.com\* como «De nuevo en la tercera»\. Di de baja la conexión que tenía, como «Tablet en la tercera»\./);
+  assert.equal(archivo().conexiones.find((c) => c.servidor === TERCERA).agregada, true);
+  // Leaving it takes it out of the list, and the other two stay.
+  pedidos.length = 0;
+  assert.equal(await colmena("salir tercera.example.com"), "🐝 Listo: salí de la colmena de *tercera.example.com* y borré mis credenciales de ahí. No le mando nada más.");
+  assert.deepEqual(viajes(), [`DELETE ${TERCERA}/v1/nodes/me token-c2`]);
+  assert.deepEqual(C.colmenasConocidas().colmenas.map((k) => k.nombre), ["principal", "trabajo"]);
+  assert.deepEqual(C.servidoresVigentes(), [UNA, OTRA]);
+});
+
+test("varias: una conectada por su dirección se nombra por ella en minúsculas, o entera si otra ya se llama así", () => {
+  fs.mkdirSync("./database", { recursive: true });
+  const sumada = (servidor, nodo) => ({ servidor, nodo, nombre: "", token: `token-${nodo}`, desde: AHORA, debug: "off", pedidos: [], agregada: true });
+  const conexiones = [
+    sumada("https://trabajo", "t1"),
+    sumada("http://tercera.example.com/Colmena", "t2"),
+    sumada("https://tercera.example.com/Colmena", "t3"),
+    sumada(OTRA, "t4"),
+  ];
+  fs.writeFileSync(C.COLMENA.ARCHIVO, JSON.stringify({ conexiones }));
+  C._olvidar();
+  // The last one is config.toml's «trabajo», connected by its address: that one is «trabajo», once.
+  assert.deepEqual(
+    C.colmenasConocidas().colmenas.map((k) => [k.nombre, k.servidor, k.agregada]),
+    [
+      ["principal", UNA, undefined],
+      ["trabajo", OTRA, undefined],
+      ["https://trabajo", "https://trabajo", true],
+      ["tercera.example.com/colmena", "http://tercera.example.com/Colmena", true],
+      ["https://tercera.example.com/colmena", "https://tercera.example.com/Colmena", true],
+    ],
+  );
+  assert.deepEqual(C.servidoresVigentes(), [OTRA, "https://trabajo", "http://tercera.example.com/Colmena", "https://tercera.example.com/Colmena"]);
+  // Each is found by its name however it's typed.
+  assert.equal(C.colmenaPorNombre("Tercera.Example.com/COLMENA").colmena.servidor, "http://tercera.example.com/Colmena");
+  assert.equal(C.colmenaPorNombre("HTTPS://tercera.example.com/colmena").colmena.servidor, "https://tercera.example.com/Colmena");
+  // Gone from config.toml, it is still one connected by its address, and not one to leave.
+  configuracion.colmenas.trabajo.servidor = "https://otra-mas.example.net";
+  assert.deepEqual(C.colmenasConocidas().colmenas.map((k) => k.nombre), ["principal", "trabajo", "https://trabajo", "tercera.example.com/colmena", "https://tercera.example.com/colmena", "otra.example.net"]);
+  assert.deepEqual(C.estadoDeLasColmenas().huerfanas, []);
+});
+
+test("varias: una conectada por su dirección que se llamaría como otra lo dice desde el código", async () => {
+  sumar("https://trabajo", "d", [["C0D1-G0DE-DDDD", "Tablet en la de nombre corto"]]);
+  assert.equal(await colmena("conectar https://trabajo MAL0-C0D1-G000"), "🐝 Ese código no sirve en la colmena «https://trabajo»: está mal escrito, ya se usó o venció. Pedí otro.");
+  const texto = await colmena("conectar https://trabajo C0D1-G0DE-DDDD");
+  assert.match(texto, /^🐝 Listo: quedé conectada a la colmena «https:\/\/trabajo» \(\*trabajo\*\) como «Tablet en la de nombre corto»\.\n.*\.colmena salir https:\/\/trabajo me saca\./s);
+  assert.equal(await colmena("salir https://trabajo"), "🐝 Listo: salí de la colmena «https://trabajo» (*trabajo*) y borré mis credenciales de ahí. No le mando nada más.");
+  assert.deepEqual(C.colmenasConocidas().colmenas.map((k) => k.nombre), ["principal", "trabajo"]);
+});
+
+test("varias: conectarse de nuevo a una conectada por su dirección la deja donde estaba, con su nombre", async () => {
+  configuracion.colmenas = {};
+  sumar("http://x.example.com", "x", [["C0D1-G0DE-X001", "Por http"], ["C0D1-G0DE-X002", "Por http, de nuevo"]]);
+  sumar("https://x.example.com", "y", [["C0D1-G0DE-Y001", "Por https"]]);
+  await colmena("conectar http://x.example.com C0D1-G0DE-X001");
+  await colmena("conectar https://x.example.com C0D1-G0DE-Y001");
+  const lista = () => C.colmenasConocidas().colmenas.map((k) => [k.nombre, k.servidor]);
+  const antes = [["principal", UNA], ["x.example.com", "http://x.example.com"], ["https://x.example.com", "https://x.example.com"]];
+  assert.deepEqual(lista(), antes);
+  const texto = await colmena("conectar x.example.com C0D1-G0DE-X002");
+  assert.match(texto, /^🐝 Listo: quedé conectada a la colmena de \*x\.example\.com\* como «Por http, de nuevo»\. Di de baja la conexión que tenía, como «Por http»\./);
+  assert.deepEqual(lista(), antes);
+});
+
+test("varias: con una en config.toml, otra conectada por su dirección ya las hace varias", async () => {
+  configuracion.colmenas = {};
+  sumar(TERCERA, "c", [["C0D1-G0DE-TRES", "Tablet en la tercera"]]);
+  assert.match(await colmena("conectar C0D1-G0DE-UNA1"), /^🐝 Listo: quedé conectada a la colmena de \*colmena\.example\.org\* como «Tablet en la principal»\.\n/);
+  assert.match(await colmena("conectar tercera.example.com C0D1-G0DE-TRES"), /^🐝 Listo: quedé conectada a la colmena de \*tercera\.example\.com\* como «Tablet en la tercera»\.\n.*\.colmena salir tercera\.example\.com me saca\./s);
+  // Now a command says which: the one in config.toml by its name, the other by its address.
+  assert.equal(await colmena("trust"), "🐝 ¿Cuál? Son principal y tercera.example.com. Va así: .colmena trust <colmena>");
+  assert.equal(await colmena("trust principal"), "Trusted.");
+  await llegan("principal", "versions");
+  assert.equal(avisos[0].texto, "🐝 La colmena «principal» (colmena.example.org) me pidió las versiones. Se lo mandé.\nTodo lo que pidió se ve con .colmena debug principal (de los diagnósticos te aviso como mucho una vez por hora).");
+  assert.equal(await colmena("apps tercera.example.com"), "🐝 Todavía no hay apps en la colmena de *tercera.example.com*.");
+  // With it gone, the one left needs no name again.
+  assert.match(await colmena("salir tercera.example.com"), /^🐝 Listo: salí de la colmena de \*tercera\.example\.com\* y borré mis credenciales/);
+  assert.equal(await colmena("trust"), "Trusted.");
 });
 
 test("varias: cada conexión guarda lo suyo, y la que ya tenía una Claudia de una sola colmena sigue valiendo", async () => {

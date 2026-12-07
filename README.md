@@ -202,16 +202,14 @@ El arreglo frena el problema, pero no repara las sesiones que ya quedaron rotas.
 
 Una colmena es un servidor que lleva la lista de instalaciones de Claudia y cómo anda cada una, para quien ayuda a mantener varias. Cada Claudia sigue andando sola: conectarla es decisión de su owner, y viene apagada.
 
-Para conectarla:
+Para conectarla, mandale al bot por privado la dirección de la colmena y el código que te pase quien la lleva: `.colmena conectar colmena.example.org ABCD-EFGH-JKMN`. El código sirve una sola vez. La dirección va sin `https://` o con él, y con `http://` solo si no hay otra (entonces lo que le manda viaja sin cifrar, y lo avisa). No hace falta tocar `config.toml` ni reiniciar: la colmena queda guardada con sus credenciales.
 
-1. Poné en `config.toml` la dirección que te pase quien lleva la colmena, y reiniciá el bot:
+La dirección también puede ir en `config.toml`, y entonces alcanza con `.colmena conectar ABCD-EFGH-JKMN`:
 
-   ```toml
-   [colmena]
-   servidor = "https://colmena.example.org"
-   ```
-
-2. Mandale al bot, por privado, el código que te dieron: `.colmena conectar ABCD-EFGH-JKMN`. Sirve una sola vez.
+```toml
+[colmena]
+servidor = "https://colmena.example.org"
+```
 
 Conectada, cada cinco minutos le manda a ese servidor lo que muestra `.estado` (versión, Baileys, cuánto hace que está encendida y conectada, cuántos grupos, usuarios y plugins, batería, reenvíos que no pudo hacer, memoria) y en qué commit está el código. También cuánto se usó en cada uno de los últimos siete días: cuántos mensajes hubo en sus grupos, cuántos mandó ella y de qué tipo, cuántos comandos se corrieron y cuáles fueron los diez más usados. Son totales de toda la instalación. No manda nada de lo que se dice ni de quién: ni nombres, ni números, ni mensajes, ni qué grupos son. El servidor solo contesta, y lo único que le dice al bot es cada cuánto avisar (y, si el owner lo prende, los pedidos de abajo).
 
@@ -231,7 +229,9 @@ Una Claudia puede estar en más de una colmena, cada una llevada por otra person
 servidor = "https://otra.example.net"
 ```
 
-Con una sola, todo se escribe como arriba. Con varias, `.colmena` las muestra todas, y lo que es de una lleva su nombre después de la orden: `.colmena conectar trabajo CÓDIGO`, `.colmena debug trabajo todo`, `.colmena trust trabajo`, `.colmena salir trabajo`. Cada colmena tiene lo suyo por separado:
+Otra colmena también se suma con su dirección, sin tocar `config.toml`: `.colmena conectar otra.example.net CÓDIGO`. Esa se nombra por su dirección.
+
+Con una sola, todo se escribe como arriba. Con varias, `.colmena` las muestra todas, y lo que es de una lleva su nombre después de la orden: `.colmena conectar trabajo CÓDIGO`, `.colmena debug trabajo todo`, `.colmena trust trabajo`, `.colmena salir trabajo` (o `.colmena trust otra.example.net`, para una conectada por su dirección). Cada colmena tiene lo suyo por separado:
 
 - Su token va solo a ella, y a cada una se le avisa a su ritmo. A ninguna se le cuenta nada de las otras: ni que existen, ni sus apps (tampoco entre los comandos más usados).
 - Lo que el owner le deja pedir a quien lleva una no vale para las demás: una colmena nueva arranca con `debug` apagado, y nunca se prende para todas a la vez. Las acciones corren de a una, las pida quien las pida, y si dos piden reiniciar al mismo tiempo se reinicia una sola vez.

@@ -1,4 +1,4 @@
-import { conectar, salir, latir, estadoDeLaColmena, estadoDeLasColmenas, colmenasConfiguradas, nombreDelServidor, ritmoDe, DEBUG, fijarDebug, pedidosAnotados, PRINCIPAL } from "../lib/colmena.js";
+import { conectar, salir, latir, estadoDeLaColmena, estadoDeLasColmenas, colmenasConocidas, pareceDireccion, nombreDelServidor, seLlamaComoSuDireccion, ritmoDe, DEBUG, fijarDebug, pedidosAnotados, PRINCIPAL } from "../lib/colmena.js";
 import { estadoDelTimbre } from "../lib/colmena-timbre.js";
 import { CATALOGO } from "../lib/colmena-pedidos.js";
 import { appsDeLaColmena, appsDeCadaColmena, aprobar, revocar } from "../lib/colmena-apps.js";
@@ -7,8 +7,9 @@ import { duracion, fechaYHora } from "../lib/tiempo.js";
 
 // .colmena: this install and the hive (lib/colmena.js), a server that keeps the list of installs and how each one is
 // doing. Only an owner: connecting sends the bot's state to a server someone else keeps, and that's the owner's call.
-// .colmena conectar CÓDIGO connects it, in private alone (a code said in a group is a code the group has), .colmena
-// shows how it's going, and .colmena salir takes it out and forgets its credentials.
+// .colmena conectar <dirección> CÓDIGO connects it, in private alone (a code said in a group is a code the group has),
+// with no config.toml to edit; .colmena conectar CÓDIGO, to the one config.toml names. .colmena shows how it's going,
+// and .colmena salir takes it out and forgets its credentials.
 // And the hive's apps (lib/colmena-apps.js), which are the owner's to let in: .colmena apps shows the ones the hive
 // offers, .colmena aprobar <app> lets one run here, and .colmena revocar <app> takes that back. Where one runs in a
 // group is its admins' call (.apps, plugins/colmena-apps.js).
@@ -17,11 +18,11 @@ import { duracion, fechaYHora } from "../lib/tiempo.js";
 // ones that act too (restart, update), and .colmena debug off none. Off until the owner says otherwise. .colmena trust
 // is .colmena debug todo in a word, answered in a line: what an operator asks each install's owner for.
 //
-// An install may be in several hives (config.toml: [colmena] is "principal", and each [colmenas.<nombre>] one more).
-// With one, everything is typed as above. With several, .colmena shows them all, and what's about one of them takes
-// its name after the order: .colmena conectar <colmena> CÓDIGO, .colmena debug <colmena> todo, .colmena trust
-// <colmena>, .colmena salir <colmena>. Each hive has its own of everything: what the owner lets one's operator do
-// says nothing of another's.
+// An install may be in several hives (config.toml: [colmena] is "principal", and each [colmenas.<nombre>] one more;
+// one connected by its address goes by that address). With one, everything is typed as above. With several, .colmena
+// shows them all, and what's about one of them takes its name after the order: .colmena conectar <colmena> CÓDIGO,
+// .colmena debug <colmena> todo, .colmena trust <colmena>, .colmena salir <colmena>. Each hive has its own of
+// everything: what the owner lets one's operator do says nothing of another's.
 const plugin = {};
 plugin.cmd = ["colmena"];
 plugin.onlyOwner = true;
@@ -37,13 +38,15 @@ const enLista = (cosas) => (cosas.length < 2 ? cosas.join("") : `${cosas.slice(0
 
 // Where config.toml has a hive's address, as it's said to whoever has to fix it.
 const seccion = (nombre) => (!nombre || nombre === PRINCIPAL ? "[colmena] servidor" : `[colmenas.${nombre}] servidor`);
-// The names of the hives config.toml names. With more than one, a hive is said by its name.
-const nombres = () => colmenasConfiguradas().colmenas.map((k) => k.nombre);
+// The names of the hives it knows. With more than one, a hive is said by its name.
+const nombres = () => colmenasConocidas().colmenas.map((k) => k.nombre);
 const varias = () => nombres().length > 1;
 // " <nombre>" after an order, when there are several: how the owner types what's about that one.
 const sufijo = (nombre) => (varias() && nombre ? ` ${nombre}` : "");
-// A hive as it's said: by its address with one, by its name too with several.
-const laColmena = (nombre, servidor) => (varias() && nombre ? `la colmena «${nombre}» (*${nombreDelServidor(servidor)}*)` : `la colmena de *${nombreDelServidor(servidor)}*`);
+// A hive as it's said: by its address with one, by its name too with several (one connected by its address goes by
+// that address: it's said once).
+const laColmena = (nombre, servidor) =>
+  varias() && nombre && !seLlamaComoSuDireccion(nombre, servidor) ? `la colmena «${nombre}» (*${nombreDelServidor(servidor)}*)` : `la colmena de *${nombreDelServidor(servidor)}*`;
 
 // The words after an order, with the hive's name taken off their start when that's what the first one is:
 // [nombre or null, the rest]. A name is typed as config.toml has it, whatever its case.
@@ -96,12 +99,13 @@ function textoDeUna() {
   }
   if (e.servidor) return `🐝 No estoy conectada a ${colmena}. Pedile un código a quien la lleva y mandámelo por privado: .colmena conectar CÓDIGO`;
   if (e.configurado) return `🐝 La dirección de la colmena que está en config.toml (${seccion(k?.nombre)}) no es una dirección web: tiene que empezar con https://`;
-  return "🐝 No hay ninguna colmena configurada. Su dirección va en config.toml, en [colmena] servidor. Después reiniciame y mandame por privado .colmena conectar CÓDIGO, con el código que te pase quien la lleva.";
+  return "🐝 No estoy en ninguna colmena. Para conectarme, mandame por privado su dirección y el código que te pase quien la lleva: .colmena conectar <dirección> CÓDIGO";
 }
 
 // One hive among several, in a few lines.
 function bloqueDeColmena(k, ahora) {
-  const titulo = `*${k.nombre}*${k.servidor ? ` · ${nombreDelServidor(k.servidor)}` : ""}`;
+  // One connected by its address is called by it: said once.
+  const titulo = `*${k.nombre}*${k.servidor && !k.agregada ? ` · ${nombreDelServidor(k.servidor)}` : ""}`;
   if (!k.servidor) return `${titulo}\n⚠️ Su dirección en config.toml (${seccion(k.nombre)}) no es una dirección web: tiene que empezar con https://`;
   if (!k.alta) return `${titulo}\nSin conectar. Pedile un código a quien la lleva y mandámelo por privado: .colmena conectar ${k.nombre} CÓDIGO`;
   return `${titulo}\nConectada como «${k.alta.nombre}», desde el ${fechaCorta(k.alta.desde)}.\n${lineaDelUltimo(k, ahora)}\n${lineaDeDebug(k.debug, k.nombre)}${sinCifrar(k.servidor)}`;
@@ -123,11 +127,18 @@ const cual = (colmenas, comoVa) => `🐝 ¿Cuál? ${colmenas.length === 1 ? `Es 
 
 async function conectarAca(m, client, palabras) {
   if (m.isGroup) return client.sendText(m.chat, "🐝 Eso va por privado. Y pedí otro código: ese ya quedó a la vista del grupo.", m);
-  const [nombre, resto] = conNombre(palabras);
+  let [destino, resto] = conNombre(palabras);
+  // Or the address of a hive it doesn't know yet, before the code: .colmena conectar colmena.example.org CÓDIGO. A
+  // code has no dot, colon or slash.
+  const direccion = !destino && pareceDireccion(resto[0]);
+  if (direccion) [destino, resto] = [resto[0], resto.slice(1)];
   // As it was typed, spaces and all: the server reads it without them.
   const codigo = resto.join(" ").trim();
-  if (!codigo) return client.sendText(m.chat, `🐝 Falta el código: .colmena conectar${varias() ? " <colmena>" : ""} CÓDIGO (te lo pasa quien lleva la colmena).`, m);
-  const r = await conectar(codigo, nombre);
+  if (!codigo) {
+    const comoVa = direccion ? `.colmena conectar ${destino} CÓDIGO` : nombres().length ? `.colmena conectar${varias() ? " <colmena>" : ""} CÓDIGO` : ".colmena conectar <dirección> CÓDIGO";
+    return client.sendText(m.chat, `🐝 Falta el código: ${comoVa} (te lo pasa quien lleva la colmena).`, m);
+  }
+  const r = await conectar(codigo, destino);
   if (r.ok) {
     const primero = await latir(client, r.servidor);
     const llego = primero?.ok ? "El primero ya llegó." : `El primero no llegó (${primero?.motivo || "no salió"}): vuelvo a probar en unos minutos.`;
@@ -140,11 +151,15 @@ async function conectarAca(m, client, palabras) {
   }
   if (r.motivo === "cual") return client.sendText(m.chat, `${cual(r.colmenas, ".colmena conectar <colmena> CÓDIGO")}\nEl código no se gastó.`, m);
   if (r.motivo === "sin_servidor") return client.sendText(m.chat, textoEstado(), m);
+  if (r.motivo === "direccion") return client.sendText(m.chat, `🐝 «${r.detalle}» no es una dirección que pueda usar: va como colmena.example.org, o con su https:// adelante. El código no se gastó.`, m);
   const colmena = laColmena(r.colmena, r.servidor);
   if (r.motivo === "codigo") return client.sendText(m.chat, `🐝 Ese código no sirve${varias() ? ` en la colmena «${r.colmena}»` : ""}: está mal escrito, ya se usó o venció. Pedí otro.`, m);
+  // An address the owner typed is fixed by typing it again; one config.toml names, there.
+  if (r.motivo === "redirige" && r.agregada) return client.sendText(m.chat, `🐝 *${nombreDelServidor(r.servidor)}* redirige a otra dirección, y yo no la sigo: mis credenciales van solo a la que me dan. Pedile la definitiva a quien lleva la colmena (si escribiste http://, probá con https://). El código no se gastó.`, m);
   if (r.motivo === "redirige") return client.sendText(m.chat, `🐝 La dirección que está en config.toml (${seccion(r.colmena)}) redirige a otra, y yo no la sigo: mis credenciales van solo a la dirección que está escrita. Poné la definitiva (si empieza con http://, probá con https://) y reiniciame. El código no se gastó.`, m);
   if (r.motivo === "red") return client.sendText(m.chat, `🐝 No pude hablar con ${colmena}: ${r.detalle}. Probá de nuevo en un rato; si el código deja de servir, pedí otro.`, m);
   if (r.motivo === "archivo") return client.sendText(m.chat, `🐝 Me aceptó ${colmena}, pero no pude guardar mis credenciales (${r.detalle}), así que me di de baja ahí. El código ya se gastó: cuando eso esté resuelto, pedí otro.`, m);
+  if (r.agregada) return client.sendText(m.chat, `🐝 En *${nombreDelServidor(r.servidor)}* no me contestó una colmena (${r.detalle}). Fijate que la dirección esté bien.`, m);
   return client.sendText(m.chat, `🐝 En esa dirección no me contestó una colmena (${r.detalle}). Fijate que la de config.toml (${seccion(r.colmena)}) esté bien: ahora dice ${nombreDelServidor(r.servidor)}.`, m);
 }
 
