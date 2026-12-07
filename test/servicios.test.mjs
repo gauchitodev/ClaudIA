@@ -159,6 +159,25 @@ test("servicios: si nadie cierra a tiempo va al del pueblo, salvo que ya lo haya
   assert.equal(EM.empresaDe(chat, ANA).caja, caja);
 });
 
+test("servicios: sin camino elegido no vuelve herido, aunque el encargo salga mal: no jugar no se castiga", () => {
+  const chat = "herido-sin-camino@g.us";
+  grupo(chat);
+  oficio(chat, ANA, "camionero", 0);
+  oficio(chat, DANI, "enfermero", 12);
+  // It goes wrong by the worst way, the one for not answering, and the town's dice would say hurt.
+  const clave = EN.todasLasClaves()[0];
+  const id = Number(db.prepare(`INSERT INTO encargos (chat, usuario, clave, creada, vence) VALUES (?, ?, ?, ?, ?)`).run(chat, ANA, clave, Date.now() - 3600000, Date.now() - 1).lastInsertRowid);
+  EN._dep.azar = () => 99;
+  S._dep.azar = () => 0;
+  const r = EN.vencerEncargo(id);
+  assert.equal(r.salioBien, false);
+  assert.match(r.texto, /No eligió camino a tiempo/);
+  assert.doesNotMatch(r.texto, /tobillo|enfermero/);
+  assert.deepEqual(r.mentions, [ANA]);
+  assert.equal(P.estaHerido(chat, ANA), false);
+  assert.equal(S.servicioDe(chat, ANA), null, "no se le ofrece a nadie");
+});
+
 test("servicios: herido en un encargo, cobra la mitad hasta que lo curan", async () => {
   const chat = "herido@g.us";
   grupo(chat);

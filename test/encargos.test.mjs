@@ -7,7 +7,7 @@ import { conexion } from "../lib/conexion.js";
 // The urgent errands (lib/encargos.js, plugins/coins-encargos.js, coins-encargos-apuesta.js and _encargos.js): who
 // gets one and which, choosing the way, the group's help, sabotage and bets, the deadline, and that nobody gets the
 // same one twice until they've had all of their trade's. And what it must never do: go out where nobody asked for it.
-let F, E, B, A, M, Cache, Plugin, Apuesta, Hook, client;
+let F, E, B, A, M, Ch, Cache, Plugin, Apuesta, Hook, client;
 const ANA = "300000000000041@lid";
 const BETO = "300000000000042@lid";
 const CARLA = "300000000000043@lid";
@@ -22,6 +22,7 @@ before(async () => {
   B = await import("../lib/encargos-banco.js");
   A = await import("../lib/actividad.js");
   M = await import("../lib/mercados.js");
+  Ch = await import("../lib/charla-grupo.js");
   Cache = await import("../lib/cache-grupos.js");
   Plugin = (await import("../plugins/coins-encargos.js")).default;
   Apuesta = (await import("../plugins/coins-encargos-apuesta.js")).default;
@@ -82,6 +83,18 @@ async function comando(chat, quien, texto, { isAdmin = false } = {}) {
   return ultimo();
 }
 const SOBRE = () => B.ENCARGOS.camionero[0];
+const horaDe = (ms) => new Date(ms).toLocaleTimeString("es-UY", { hour: "2-digit", minute: "2-digit", hour12: false });
+// "n" messages of chat between Beto and Carla, one a second up to "hasta", as plugins/_charla-grupo.js notes them.
+let charlados = 0;
+function charlan(chat, n, hasta) {
+  for (let i = n - 1; i >= 0; i--) {
+    const cuando = hasta - i * 1000;
+    const m = { chat, sender: i % 2 ? BETO : CARLA, isGroup: true, key: { id: `CH${++charlados}` }, message: { conversation: "che" }, mtype: "conversation", text: "che", messageTimestamp: Math.floor(cuando / 1000) };
+    assert.equal(Ch.anotarCharla(m, cuando), true);
+  }
+}
+// The errand put off for later in that group: how many times, and when it's due.
+const corridos = (chat) => db.prepare(`SELECT datos, ejecutar_en FROM pendientes WHERE chat = ? AND tipo = 'encargo_urgente' AND estado = 'pendiente' ORDER BY id`).all(chat).map((p) => ({ ...JSON.parse(p.datos), en: p.ejecutar_en }));
 
 test("vienen apagados, y no sale ninguno donde no corresponde: sin el interruptor, sin economía, fuera de hora, con el grupo callado o sin nadie charlando", async () => {
   const G = "apagado@g.us";
@@ -133,8 +146,9 @@ test("el encargo sale para alguien que está charlando, de SU oficio, etiquetado
   assert.deepEqual(anuncio.msg.mentions, [ANA]);
   const texto = anuncio.msg.text;
   assert.ok(texto.startsWith(`🚨 *ENCARGO URGENTE* para @300000000000041 (camionero) — 🚛 ${encargo.titulo}\n\n${encargo.texto}\n\n1️⃣ ${encargo.caminos[0].nombre} — _${encargo.caminos[0].chance} % · paga ${encargo.caminos[0].premio}_\n2️⃣ `), texto);
-  assert.match(texto, /Elegí camino con el número \(o \.ruta 2\); si no elegís, vas por el peor y con el premio más chico/);
-  assert.match(texto, /\.apuesto si 50 o \.apuesto no 50 a que llega o no · \.ayudo 30 .* · \.saboteo 30/);
+  // Then one line with what to do: the rest is in .encargo, and each command says how it goes if it's sent bare.
+  assert.ok(texto.endsWith(`_\n\n⏳ Hasta las *${horaDe(e.vence)}*: elegí con el número; si no, vas por el peor. Los demás: .apuesto · .ayudo · .saboteo · .encargo explica todo.`), texto);
+  assert.equal(texto.split("\n").length, 9, "título, situación, una línea por camino y la de qué hacer");
   assert.match(e.mensaje_id, /^MSG\d+$/);
 
   // Its bets are a market of two options that closes at the deadline, with no closing notice of its own.
@@ -335,7 +349,7 @@ test("con el casino apagado el encargo sale igual, sin apuestas", async () => {
   assert.ok(await E.lanzarEncargo(client, G, new Date()));
   const e = E.encargoAbierto(G);
   assert.equal(e.mercado, 0);
-  assert.doesNotMatch(enviados()[0].msg.text, /apuesto/);
+  assert.ok(enviados()[0].msg.text.endsWith(". Los demás: .ayudo · .saboteo · .encargo explica todo."), "sin .apuesto");
   fijarSaldo(F, G, BETO, 100);
   assert.equal(E.apostarAlEncargo(G, [BETO], true, 50).error, "En este encargo no hay apuestas: salió con el casino apagado.");
   dados(0);
@@ -455,6 +469,125 @@ test("por el trabajo pendiente: a la hora agendada sale, y al cumplirse el plazo
   assert.equal(db.prepare(`SELECT COUNT(*) AS n FROM pendientes WHERE chat = ? AND estado = 'pendiente'`).get(G).n, 0);
 });
 
+test("con el grupo en plena charla se corre 15 minutos, hasta 3 veces, y si sigue así ese día no sale; en su horario de juegos sale igual", async () => {
+  const { CHARLA } = Ch;
+  const G = "en-plena-charla@g.us";
+  const ahora = aLas(15);
+  grupo(G, { ahora });
+  oficio(G, ANA, "camionero");
+  charlan(G, 30, ahora.getTime());
+  assert.equal(Ch.nivelDeCharla(G, { ahora: ahora.getTime() }).nivel, "muy_activo");
+  dados();
+  assert.equal(await E.lanzarEncargo(client, G, ahora), null);
+  assert.equal(enviados().length, 0, "no cortó la charla");
+  assert.deepEqual(corridos(G), [{ corridas: 1, en: ahora.getTime() + CHARLA.CORRER_MS }]);
+  await E.lanzarEncargo(client, G, ahora, { corridas: 2 });
+  assert.deepEqual(corridos(G).at(-1), { corridas: 3, en: ahora.getTime() + CHARLA.CORRER_MS });
+  await E.lanzarEncargo(client, G, ahora, { corridas: CHARLA.CORRIDAS });
+  assert.equal(corridos(G).length, 2, "era la última: ese día no sale");
+  assert.equal(enviados().length, 0);
+  assert.equal(E.encargoAbierto(G), null);
+
+  // In the group's game hours it goes out all the same: that time is for playing.
+  F.updateChat(G, { horarioJuegos: "14:00-16:00" });
+  assert.ok(await E.lanzarEncargo(client, G, ahora), "en su horario de juegos");
+  assert.match(ultimo().msg.text, /^🚨 \*ENCARGO URGENTE\* para @300000000000041/);
+  db.prepare(`DELETE FROM pendientes WHERE chat = ?`).run(G);
+
+  // Chatting, but not in the thick of it: it goes out.
+  const H = "solo-charlando@g.us";
+  grupo(H, { ahora });
+  charlan(H, 20, ahora.getTime());
+  assert.equal(Ch.nivelDeCharla(H, { ahora: ahora.getTime() }).nivel, "charlando");
+  dados();
+  assert.ok(await E.lanzarEncargo(client, H, ahora), "con el grupo charlando, sale");
+  assert.deepEqual(corridos(H), []);
+
+  const { MANUAL } = await import("../lib/manual-claudia.js");
+  const dicho = `el encargo se corre ${CHARLA.CORRER_MS / MIN} minutos, hasta ${CHARLA.CORRIDAS} veces, y si sigue así ese día no sale; en el horario de juegos del grupo (.horariojuegos) no se corre.`;
+  assert.ok(MANUAL.includes(dicho), dicho);
+});
+
+test("el que se corrió sale de los pendientes con su cuenta", async () => {
+  const P = await import("../lib/pendientes.js");
+  const G = "corrido@g.us";
+  const ahora = new Date();
+  grupo(G, { ahora });
+  charlan(G, 30, ahora.getTime());
+  F.crearPendiente(G, "bot", "encargo_urgente", { corridas: 1 }, ahora.getTime() - 1000);
+  dados();
+  await P.procesarPendientes(client);
+  assert.equal(enviados().length, 0);
+  const [corrido, ...otros] = corridos(G);
+  assert.deepEqual([corrido.corridas, otros], [2, []]);
+  assert.ok(corrido.en >= ahora.getTime() + Ch.CHARLA.CORRER_MS);
+  db.prepare(`DELETE FROM pendientes WHERE chat = ?`).run(G);
+});
+
+test("a quien dejó pasar su último encargo sin elegir camino no le toca otro hasta que juegue en el de alguien más", async () => {
+  const ayer = Date.now() - 24 * 60 * MIN;
+  // An errand of the day before: played (camino) or let go by (0), and how it ended.
+  const hubo = (chat, quien, { camino = 0, estado = "fallido" } = {}) =>
+    Number(db.prepare(`INSERT INTO encargos (chat, usuario, usuario_jid, clave, camino, estado, creada, vence) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(chat, quien, num(quien), `general/${B.ENCARGOS_GENERALES[0].id}`, camino, estado, ayer, ayer + 60 * MIN).lastInsertRowid);
+  const dePasados = (chat) => {
+    grupo(chat, { gente: [ANA, BETO] });
+    for (const quien of [ANA, BETO]) fijarSaldo(F, chat, quien, 300);
+  };
+
+  // Ana let hers go by, and Beto played his after it: with the dice at 0 it would be Ana's, since Beto had the last.
+  const G = "dejo-pasar@g.us";
+  dePasados(G);
+  hubo(G, ANA);
+  hubo(G, BETO, { camino: 1, estado: "cumplido" });
+  dados();
+  assert.ok(await E.lanzarEncargo(client, G, new Date()));
+  const deBeto = E.encargoAbierto(G);
+  assert.equal(deBeto.usuario, BETO, "a Ana no: dejó pasar el suyo");
+  // She helps in his: she played, and the next can be hers.
+  await comando(G, ANA, "ayudo 10");
+  dados(0);
+  E.vencerEncargo(deBeto.id, deBeto.vence + 1);
+  dados();
+  assert.ok(await E.lanzarEncargo(client, G, new Date()), "ayudó en el de Beto");
+  assert.equal(E.encargoAbierto(G).usuario, ANA);
+
+  // A bet in somebody else's is playing too.
+  const G2 = "dejo-pasar-apuesta@g.us";
+  dePasados(G2);
+  hubo(G2, ANA);
+  dados();
+  assert.ok(await E.lanzarEncargo(client, G2, new Date()));
+  const otro = E.encargoAbierto(G2);
+  assert.equal(otro.usuario, BETO);
+  assert.match((await comando(G2, ANA, "apuesto si 20")).msg.text, /^✅ Apostaste/);
+  dados(0);
+  E.vencerEncargo(otro.id, otro.vence + 1);
+  dados();
+  assert.ok(await E.lanzarEncargo(client, G2, new Date()), "apostó en el de Beto");
+  assert.equal(E.encargoAbierto(G2).usuario, ANA);
+
+  // Alone and let hers go by: nobody to hand it to, and nothing goes out. What she did before hers doesn't count.
+  const S = "dejo-pasar-sola@g.us";
+  grupo(S, { gente: [ANA] });
+  const antes = hubo(S, BETO, { camino: 1, estado: "cumplido" });
+  db.prepare(`INSERT INTO encargos_aportes (encargo, usuario, tipo, cantidad) VALUES (?, ?, 'ayuda', 10)`).run(antes, ANA);
+  db.prepare(`UPDATE encargos SET mercado = 990001 WHERE id = ?`).run(antes);
+  db.prepare(`INSERT INTO apuestas_mercado (mercado_id, usuario, opcion, cantidad, fecha) VALUES (990001, ?, 0, 20, ?)`).run(ANA, ayer);
+  hubo(S, ANA);
+  const enviadosAntes = enviados().length;
+  dados();
+  assert.equal(await E.lanzarEncargo(client, S, new Date()), null);
+  assert.equal(enviados().length, enviadosAntes);
+
+  // What counts is her last one: played after one let go by, she gets the next. And one voided wasn't her doing.
+  for (const [chat, ...suyos] of [["dejo-pasar-y-jugo@g.us", { camino: 0 }, { camino: 2 }], ["dejo-pasar-anulado@g.us", { estado: "anulado" }]]) {
+    grupo(chat, { gente: [ANA] });
+    for (const suyo of suyos) hubo(chat, ANA, suyo);
+    dados();
+    assert.ok(await E.lanzarEncargo(client, chat, new Date()), chat);
+  }
+});
+
 test("la multa es lo que tenga, si es menos; y la chance no pasa de 95 ni baja de 5", async () => {
   const G = "topes@g.us";
   const e = await abierto(G);
@@ -484,6 +617,7 @@ test(".encargos: el estado y las reglas; on y off son de admins, y al apagar se 
   grupo(G, { prendido: 0 });
   let r = await comando(G, BETO, "encargos");
   assert.match(r.msg.text, /^🚨 Ahora no hay ningún encargo corriendo\.\n\nLos encargos urgentes están \*apagados\*\. Un admin los prende con \.encargos on \(hasta 2 por día, de 0 a 24 y solo si el grupo está charlando\)\.\n\nCómo va: /);
+  assert.match(r.msg.text, /Elige con el número o con \.ruta 2; si no elige, va por el peor y con el premio más chico, y no le tiro otro hasta que juegue en el de alguien más\.\n/);
   await comando(G, BETO, "encargos on");
   assert.equal(F.getChat(G).encargos, 0, "no es admin");
   r = await comando(G, BETO, "encargos on", { isAdmin: true });

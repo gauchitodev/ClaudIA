@@ -346,7 +346,7 @@ test("consistencia: el manual de Claudia dice los números del código, y pregun
   for (const dicho of [
     `Se mira lo que se escribió en los últimos ${minutos(CHARLA.VENTANA_MS)} minutos (sin comandos ni respuestas a juegos, y sin contar a quien pide la ronda) contra lo que el grupo escribe en ${minutos(CHARLA.VENTANA_MS)} minutos en sus horas pico (las ${horas[CHARLA.PICO_HORAS]} horas más movidas de los últimos ${CHARLA.PICO_DIAS} días, las que muestra .actividad).`,
     `Si escribieron ${veces[CHARLA.CHARLANDO_VECES]} eso (${CHARLA.CHARLANDO_MINIMO} mensajes como mínimo, para los grupos chicos) y hablan al menos ${CHARLA.PERSONAS} personas, la siguiente ronda espera ${minutos(CHARLA.PAUSA_MS.charlando)} minutos desde la anterior; con ${veces[CHARLA.MUY_ACTIVO_VECES]} (${CHARLA.MUY_ACTIVO_MINIMO} como mínimo), espera ${minutos(CHARLA.PAUSA_MS.muy_activo)}.`,
-    `se corre ${minutos(CHARLA.RELAMPAGO_CORRER_MS)} minutos, hasta ${CHARLA.RELAMPAGO_CORRIDAS} veces,`,
+    `se corre ${minutos(CHARLA.CORRER_MS)} minutos, hasta ${CHARLA.CORRIDAS} veces,`,
   ]) {
     assert.ok(MANUAL.includes(dicho), dicho);
   }
