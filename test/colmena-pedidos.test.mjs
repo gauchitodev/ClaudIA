@@ -145,11 +145,11 @@ test("pedidos: .colmena debug dice cómo está, lo cambia el owner y la colmena 
 
 test("pedidos: .colmena trust es .colmena debug todo, contestado en una línea", async () => {
   servidor.pedidos.length = 0;
-  assert.equal(await colmena("trust"), "🐝 Confío en la colmena de *colmena.example.org*.");
+  assert.equal(await colmena("trust"), "Trusted.");
   assert.deepEqual([C.nivelDeDebug(), credenciales().debug], ["all", "all"]);
   assert.deepEqual(servidor.pedidos.map((p) => p.cuerpo.debug), ["all"], "la colmena se entera en el momento");
   assert.match(await colmena(), /\n🔧 Quien lleva la colmena me puede pedir diagnósticos, reiniciarme y actualizarme \(\.colmena debug\)\.\n/);
-  assert.equal(await colmena("Trust"), "🐝 Confío en la colmena de *colmena.example.org*.", "otra vez, lo mismo");
+  assert.equal(await colmena("Trust"), "Trusted.", "otra vez, lo mismo");
   C.fijarDebug("off");
   assert.equal(await colmena("trust cualquiera"), "🐝 No entendí «cualquiera». Va así: .colmena trust");
   assert.equal(C.nivelDeDebug(), "off", "lo que no se entiende no prende nada");

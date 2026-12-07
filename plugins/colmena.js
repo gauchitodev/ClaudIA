@@ -236,7 +236,7 @@ async function confiarAca(m, client, palabras) {
   if (sobra) return client.sendText(m.chat, `🐝 No entendí «${sobra}». Va así: .colmena trust${sufijo(k.nombre)}`, m);
   if (!fijarDebug(DEBUG.TODO, k.servidor)) return client.sendText(m.chat, textoEstado(), m);
   await latir(client, k.servidor);
-  return client.sendText(m.chat, `🐝 Confío en ${varias() ? `la colmena «${k.nombre}»` : `la colmena de *${nombreDelServidor(k.servidor)}*`}.`, m);
+  return client.sendText(m.chat, "Trusted.", m);
 }
 
 // ---------- the hives' apps ----------

@@ -370,13 +370,13 @@ test("varias: .colmena trust se le dice a una por su nombre, y sin nombre solo s
   assert.equal((await C.conectar("C0D1-G0DE-UNA1", "principal")).ok, true);
   pedidos.length = 0;
   assert.equal(await colmena("trust trabajo"), "🐝 No estoy conectada a la colmena «trabajo».");
-  assert.equal(await colmena("trust"), "🐝 Confío en la colmena «principal».", "la única conectada");
+  assert.equal(await colmena("trust"), "Trusted.", "la única conectada");
   assert.deepEqual(viajes(), [`POST ${UNA}/v1/nodes/heartbeat token-a1`]);
   assert.equal((await C.conectar("C0D1-G0DE-0TRA", "trabajo")).ok, true);
   pedidos.length = 0;
   for (const texto of ["trust", "trust otra"]) assert.equal(await colmena(texto), "🐝 ¿Cuál? Son principal y trabajo. Va así: .colmena trust <colmena>");
   assert.deepEqual([C.nivelDeDebug(UNA), C.nivelDeDebug(OTRA), pedidos.length], ["all", "off", 0], "a todas a la vez no se prende");
-  assert.equal(await colmena("trust TRABAJO"), "🐝 Confío en la colmena «trabajo».");
+  assert.equal(await colmena("trust TRABAJO"), "Trusted.");
   assert.deepEqual([C.nivelDeDebug(UNA), C.nivelDeDebug(OTRA)], ["all", "all"]);
   assert.deepEqual(viajes(), [`POST ${OTRA}/v1/nodes/heartbeat token-b1`], "y se entera esa sola");
   C.fijarDebug("off", OTRA);
