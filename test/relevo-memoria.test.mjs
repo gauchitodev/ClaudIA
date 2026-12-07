@@ -5,7 +5,7 @@ import os from "os";
 import path from "path";
 import { spawnSync } from "child_process";
 import { fileURLToPath } from "url";
-import { nodosQue } from "./helpers.mjs";
+import { nodosQue, copiarSupervisor } from "./helpers.mjs";
 
 // The memory outlives a restart of main.js (lib/relevo-memoria.js): start-process.js keeps a copy, main.js tells it
 // every change and asks for it back as it starts. Here the channel between the two is a fake that serializes what
@@ -182,12 +182,7 @@ test("relevo: con start-process.js de verdad, lo que guardó un main.js que se c
   // dies, and the second time writes down what it got back.
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "claudia-test-relevo-"));
   try {
-    fs.mkdirSync(path.join(dir, "lib"));
-    // What start-process.js loads, and nothing else: a new import there, and this copy of the supervisor doesn't start.
-    for (const archivo of ["start-process.js", "lib/reinicio.js", "lib/relevo-memoria.js", "lib/contexto-chat.js", "lib/comandos.js", "lib/plugins-cargados.js"]) {
-      fs.copyFileSync(path.join(RAIZ, archivo), path.join(dir, archivo));
-    }
-    fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ type: "module" }));
+    copiarSupervisor(dir);
     fs.writeFileSync(
       path.join(dir, "main.js"),
       `import fs from "fs";

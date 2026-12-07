@@ -9,7 +9,8 @@ import { instalarRegistro } from "./lib/registro.js";
 // the tablet's environment handed Node. Setting it at runtime resets Node's time zone cache (since v13).
 process.env.TZ ||= "America/Montevideo";
 
-// The last lines of the console are kept in memory from here on (lib/registro.js), so they hold the start-up too.
+// The console is kept in memory from here on (lib/registro.js), so the log holds the start-up too, and what the main.js
+// before this one wrote comes back from start-process.js, to go before it. Not waited for: nothing is lost meanwhile.
 instalarRegistro();
 
 // config.toml and the version, into lib/configuracion.js, which each file that needs a setting imports. They were

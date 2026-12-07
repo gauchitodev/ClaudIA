@@ -58,6 +58,17 @@ export async function prepararBase(nombre = "prueba") {
 
 export const ultimoEnviado = () => globalThis.enviados[globalThis.enviados.length - 1];
 
+// A copy of start-process.js in dir, with what it loads and nothing else: a new import there, and this copy of the
+// supervisor doesn't start. The tests that run it give it a main.js of their own.
+export function copiarSupervisor(dir) {
+  const raiz = path.join(import.meta.dirname, "..");
+  fs.mkdirSync(path.join(dir, "lib"), { recursive: true });
+  for (const archivo of ["start-process.js", "lib/reinicio.js", "lib/relevo-memoria.js", "lib/relevo-registro.js", "lib/contexto-chat.js", "lib/comandos.js", "lib/plugins-cargados.js"]) {
+    fs.copyFileSync(path.join(raiz, archivo), path.join(dir, archivo));
+  }
+  fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ type: "module" }));
+}
+
 // The nodes of some code's syntax tree, as ESLint parses it, that match a selector (the language of
 // no-restricted-syntax, eslint.config.js), each with its parent. For what the tests check of main.js, which no test can
 // run (it connects to WhatsApp): read as text, a call commented out still matched, and a variable renamed broke the

@@ -26,6 +26,10 @@ export function servidorFalso(sello = "") {
     // does. And what came back of each: { id, token, ok, text }.
     pendientes: [],
     resultados: [],
+    // antigua: how many characters of a result's text a hive from before the log went whole took (16000 the last one),
+    // with a body of 64 KiB: past them it answered 422 and 413. What it turned away: { id, status }.
+    antigua: null,
+    rechazados: [],
     falla: null,
     responde: null,
     espera: null,
@@ -88,7 +92,13 @@ export function servidorFalso(sello = "") {
     }
     const resultado = /\/v1\/nodes\/requests\/([^/]+)\/result$/.exec(pathname);
     if (resultado && opciones.method === "POST") {
-      s.resultados.push({ id: decodeURIComponent(resultado[1]), token, ok: cuerpo.ok, text: cuerpo.text });
+      const id = decodeURIComponent(resultado[1]);
+      const status = s.antigua === null ? 204 : Buffer.byteLength(opciones.body) > 64 * 1024 ? 413 : [...cuerpo.text].length > s.antigua ? 422 : 204;
+      if (status !== 204) {
+        s.rechazados.push({ id, status });
+        return respuesta(status, { detail: status === 413 ? "Request Entity Too Large" : [{ type: "string_too_long" }] });
+      }
+      s.resultados.push({ id, token, ok: cuerpo.ok, text: cuerpo.text });
       return respuesta(204);
     }
     if (pathname.endsWith("/v1/nodes/me") && opciones.method === "DELETE") {

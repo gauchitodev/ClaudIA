@@ -6,6 +6,7 @@ import { prepararBase, clienteFalso } from "./helpers.mjs";
 import { servidorFalso, CODIGO } from "./colmena-falsa.mjs";
 import { configuracion } from "../lib/configuracion.js";
 import { conexion } from "../lib/conexion.js";
+import { RELEVO_REGISTRO } from "../lib/relevo-registro.js";
 
 // What the hive's operator may ask of an install (lib/colmena-pedidos.js): names off a closed list, that come in a
 // heartbeat's answer and only as far as the install's owner allowed with .colmena debug (plugins/colmena.js). The
@@ -312,16 +313,106 @@ test("pedidos: la lista de grupos, sin WhatsApp no se puede, y si no entra va ha
   assert.ok(listados > 50 && listados < 300, `${listados} listados`);
 });
 
-test("pedidos: una respuesta larga se corta por el principio, y el registro guarda las últimas líneas", async () => {
+test("pedidos: el registro va entero, todo lo que guarda y cada línea completa, que es lo que la colmena toma", async () => {
   C.fijarDebug("read");
-  for (let i = 1; i <= R.REGISTRO.LINEAS + 50; i++) R.anotarEnRegistro(" ", [`línea ${i} ${"x".repeat(200)}`]);
-  assert.equal(R.ultimasLineas().length, R.REGISTRO.LINEAS);
-  R.anotarEnRegistro(" ", ["y".repeat(R.REGISTRO.LARGO + 100)]);
-  assert.ok(R.ultimasLineas(1)[0].endsWith(`${"y".repeat(R.REGISTRO.LARGO)}…`), "una línea larga, cortada");
+  // More than it keeps, with what weighs more than a letter.
+  for (let i = 1; i <= 3000; i++) R.anotarEnRegistro(" ", [`línea ${i} ${"x".repeat(150)} «ñandú» 🐝 "comillas"`]);
+  const guardadas = R.ultimasLineas();
+  assert.ok(guardadas.length > 1000 && guardadas.length < 3000, `${guardadas.length} líneas`);
+  assert.match(guardadas.at(-1), /línea 3000 /);
   await llegan("log");
-  const [{ text }] = servidor.resultados;
+  const [{ ok, text }] = servidor.resultados;
+  assert.equal(ok, true);
+  assert.equal(text, guardadas.join("\n"), "entero, desde la primera línea que guarda");
+  const pesa = Buffer.byteLength(JSON.stringify(text));
+  assert.ok(pesa <= RELEVO_REGISTRO.BYTES && pesa > RELEVO_REGISTRO.BYTES - 300, `${pesa} bytes`);
+  assert.equal(servidor.pedidos.filter((p) => p.url.endsWith("/result")).length, 1, "una sola vez");
+});
+
+test("pedidos: de lo demás, lo que no entra se corta por el principio, desde la primera línea entera", async () => {
+  C.fijarDebug("read");
+  // git, failing with more than goes back: what it said last is what's kept.
+  const dijo = Array.from({ length: 400 }, (_, i) => `fatal: algo pasó en el paso ${i + 1} ${"z".repeat(40)}`).join("\n");
+  git = { "rev-parse --abbrev-ref HEAD": Object.assign(new Error("Command failed"), { stderr: dijo }) };
+  await llegan("git");
+  const { ok, text } = servidor.resultados.at(-1);
+  assert.equal(ok, false);
   assert.ok(text.length <= Q.PEDIDOS.MAX_TEXTO, `${text.length} caracteres`);
-  assert.ok(text.startsWith("…\n") && text.endsWith("…"), "queda lo último");
+  const lineas = text.split("\n");
+  assert.equal(lineas[0], "…");
+  assert.match(lineas[1], /^fatal: algo pasó en el paso \d+ z{40}$/, "una línea entera");
+  assert.equal(lineas.at(-1), `fatal: algo pasó en el paso 400 ${"z".repeat(40)}`);
+  // One long line is cut where it fits, and not through an emoji: half of one, the hive couldn't store.
+  git = { "rev-parse --abbrev-ref HEAD": Object.assign(new Error("Command failed"), { stderr: `x${"🐝".repeat(7999)}y` }) };
+  await llegan("git");
+  const sola = servidor.resultados.at(-1).text;
+  assert.equal(sola.length, Q.PEDIDOS.MAX_TEXTO);
+  assert.ok(sola.isWellFormed());
+  assert.ok(sola.startsWith(`…\n${String.fromCharCode(0xfffd)}🐝`) && sola.endsWith("🐝y"));
+});
+
+test("pedidos: a una colmena de antes, que no toma el registro entero, le vuelve a mandar el final, como antes", async () => {
+  C.fijarDebug("read");
+  servidor.antigua = 16000;
+  const escribir = (desde, hasta) => {
+    for (let i = desde; i <= hasta; i++) R.anotarEnRegistro(" ", [`línea ${i} ${"x".repeat(100)}`]);
+  };
+  // Past its 16000 characters, and then past its 64 KiB.
+  escribir(1, 300);
+  await llegan("log");
+  escribir(301, 1000);
+  await llegan("log");
+  assert.deepEqual(servidor.rechazados, [{ id: "pedido-1", status: 422 }, { id: "pedido-2", status: 413 }]);
+  assert.deepEqual(servidor.resultados.map((r) => r.id), ["pedido-1", "pedido-2"]);
+  for (const [{ text }, ultima] of [[servidor.resultados[0], 300], [servidor.resultados[1], 1000]]) {
+    const lineas = text.split("\n");
+    assert.ok(text.length <= Q.PEDIDOS.MAX_TEXTO, `${text.length} caracteres`);
+    assert.equal(lineas[0], "…");
+    assert.match(lineas[1], /^\d\d\/\d\d \d\d:\d\d:\d\d {3}línea \d+ x{100}$/, "desde una línea entera");
+    assert.match(lineas.at(-1), new RegExp(`línea ${ultima} x{100}$`));
+  }
+  // What it takes goes once.
+  await llegan("versions");
+  assert.equal(servidor.rechazados.length, 2);
+  assert.equal(servidor.resultados.length, 3);
+  // And what it turns away that isn't longer than what goes back isn't sent again: there's nothing to cut.
+  servidor.antigua = 10;
+  await llegan("versions");
+  assert.deepEqual(servidor.rechazados.slice(2), [{ id: "pedido-4", status: 422 }]);
+  assert.equal(servidor.resultados.length, 3);
+});
+
+test("pedidos: lo que salió tiene un minuto para llegar a la colmena, y si no llega lo dice con ese minuto", async () => {
+  C.fijarDebug("read");
+  const plazos = new WeakMap();
+  const timeout = AbortSignal.timeout;
+  AbortSignal.timeout = (ms) => {
+    const senal = timeout.call(AbortSignal, ms);
+    plazos.set(senal, ms);
+    return senal;
+  };
+  const vistos = [];
+  const fetchFalso = C._dep.fetch;
+  C._dep.fetch = (url, opciones = {}) => {
+    vistos.push([new URL(url).pathname, plazos.get(opciones.signal)]);
+    return fetchFalso(url, opciones);
+  };
+  const dichos = [];
+  console.warn = (...a) => dichos.push(a.join(" "));
+  try {
+    servidor.falla = (ruta) => (ruta.endsWith("/result") ? Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" }) : null);
+    await llegan("versions");
+  } finally {
+    AbortSignal.timeout = timeout;
+  }
+  assert.deepEqual(
+    vistos.filter(([ruta]) => /heartbeat|result/.test(ruta)),
+    [
+      ["/v1/nodes/heartbeat", C.COLMENA.TIMEOUT_MS],
+      ["/v1/nodes/requests/pedido-1/result", Q.PEDIDOS.ENVIO_MS],
+    ],
+  );
+  assert.deepEqual(dichos, [`⚠️ Colmena: no llegó la respuesta al pedido «versions» (no contestó en ${Q.PEDIDOS.ENVIO_MS / 1000} s).`]);
 });
 
 test("registro: guarda lo que dice la consola y lo deja pasar, sin los colores", () => {
