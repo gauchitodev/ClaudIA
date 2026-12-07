@@ -1288,6 +1288,13 @@ export function mensajesDeGruposPorDia(fechas) {
   return db.prepare(`SELECT fecha, SUM(mensajes) AS total FROM actividad_horaria WHERE fecha IN (${marcas}) GROUP BY fecha ORDER BY fecha`).all(...fechas);
 }
 
+// What each group wrote on those days ("YYYY-MM-DD"), as .actividad counts it: [{ chat, total }].
+export function mensajesPorGrupo(fechas) {
+  if (!fechas.length) return [];
+  const marcas = fechas.map(() => "?").join(", ");
+  return db.prepare(`SELECT chat, SUM(mensajes) AS total FROM actividad_horaria WHERE fecha IN (${marcas}) GROUP BY chat`).all(...fechas);
+}
+
 // How much the group wrote after an hour of a day ("YYYY-MM-DD", 0-23), that hour left out: the count is kept by the
 // hour, and what was written earlier in it isn't "after".
 export function mensajesDespuesDe(chat, fecha, hora) {

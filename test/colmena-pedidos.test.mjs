@@ -15,13 +15,15 @@ const AHORA = new Date(2026, 11, 1, 12, 0, 0).getTime();
 const VIEJO = "a4fac2e0c1b2d3e4f5a6b7c8d9e0f1a2b3c4d5e6";
 const NUEVO = "c44f3d0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e";
 
-let C, Q, P, R;
+let C, Q, P, R, F, A, Modo, Cache;
 let servidor, avisos, salidas, git, npm;
 const consola = { log: console.log, warn: console.warn, error: console.error };
 const depReal = {};
 
 const credenciales = () => JSON.parse(fs.readFileSync(C.COLMENA.ARCHIVO, "utf8"));
-const client = () => (conexion.client = clienteFalso());
+// What WhatsApp gives the fake client besides what clienteFalso has: groupFetchAllParticipating, for the groups.
+let deWhatsApp = {};
+const client = () => (conexion.client = Object.assign(clienteFalso(), deWhatsApp));
 
 // .colmena, as the owner types it by private. Returns what the bot answered.
 async function colmena(texto = "") {
@@ -51,6 +53,10 @@ before(async () => {
   Q = await import("../lib/colmena-pedidos.js");
   P = (await import("../plugins/colmena.js")).default;
   R = await import("../lib/registro.js");
+  F = await import("../database-functions.js");
+  A = await import("../lib/actividad.js");
+  Modo = await import("../lib/modo.js");
+  Cache = await import("../lib/cache-grupos.js");
   Object.assign(depReal, { c: { ...C._dep }, q: { ...Q._dep } });
 });
 
@@ -63,6 +69,7 @@ beforeEach(async () => {
   configuracion.botVersion = "v3.17.0";
   conexion.botConectado = true;
   conexion.versionWA = [2, 3000, 1056643362];
+  deWhatsApp = {};
   servidor = servidorFalso();
   C._dep.fetch = (...a) => servidor.fetch(...a);
   C._dep.ahora = () => AHORA;
@@ -208,6 +215,103 @@ test("pedidos: un diagnóstico que falla contesta por qué, y los demás se hace
   assert.match(await colmena("debug"), /· cómo está el código \(git\) \(no se pudo\)/);
 });
 
+// ---------- the groups ----------
+
+const DIA = 24 * 60 * 60 * 1000;
+const BOT = { id: "bot@lid", phoneNumber: "bot@s.whatsapp.net" };
+// "n" people of a group, as WhatsApp lists them, with their numbers: none may get to the hive.
+const gente = (n, desde = 0) => Array.from({ length: n }, (_, i) => ({ id: `${300000000000100 + desde + i}@lid`, phoneNumber: `59899${String(desde + i).padStart(6, "0")}@s.whatsapp.net`, admin: i === 0 ? "superadmin" : null }));
+// What a group wrote that many days before AHORA, as plugins/_actividad-horaria.js counts it.
+const escribieron = (chat, diasAntes, mensajes) =>
+  globalThis.db.prepare(`INSERT INTO actividad_horaria (chat, fecha, hora, mensajes) VALUES (?, ?, 10, ?) ON CONFLICT(chat, fecha, hora) DO UPDATE SET mensajes = mensajes + excluded.mensajes`).run(chat, A.claveDia(new Date(AHORA - diasAntes * DIA)), mensajes);
+
+test("pedidos: la lista de grupos dice de cada uno el nombre, el tamaño, si es admin, si la apagaron, el modo y los mensajes de la semana, los más movidos primero, y nada de quiénes están", async () => {
+  C.fijarDebug("read");
+  Q._dep.ahora = () => AHORA;
+  const grupo = (id, subject, participants, fila = null) => {
+    if (fila) {
+      F.initDataDB({ chat: id, sender: participants[0].id, senderJid: "", pushName: "Alguien" });
+      F.updateChat(id, fila);
+    }
+    return [id, { id, subject, participants }];
+  };
+  const GRUPOS = Object.fromEntries([
+    grupo("barrio@g.us", " Los del   barrio\n", [...gente(3), { ...BOT, admin: "admin" }], {}),
+    grupo("ventas@g.us", "Ventas del barrio", [...gente(1, 10), BOT], {}),
+    grupo("familia@g.us", "Familia", [...gente(1, 20), { ...BOT, admin: "superadmin" }], { apagadoDesde: AHORA - DIA }),
+    grupo("banda@g.us", "Banda de los martes", [...gente(1, 30), BOT], { isBanned: 1 }),
+    grupo("sin-nombre@g.us", "", [BOT]),
+  ]);
+  Modo.aplicarModo("ventas@g.us", "compraventa");
+  escribieron("barrio@g.us", 0, 30);
+  escribieron("barrio@g.us", 6, 12);
+  escribieron("barrio@g.us", 7, 99); // the day before the week: it doesn't count
+  escribieron("ventas@g.us", 2, 5);
+  escribieron("sin-nombre@g.us", 1, 2);
+  let pedidas = 0;
+  deWhatsApp = {
+    groupFetchAllParticipating: async () => {
+      pedidas++;
+      return GRUPOS;
+    },
+  };
+
+  assert.deepEqual(await llegan("groups"), [{ nombre: "groups", ok: true, reiniciar: false }]);
+  const [{ ok, text }] = servidor.resultados;
+  assert.equal(ok, true);
+  assert.equal(
+    text,
+    [
+      "Estoy en 5 grupos, los más movidos primero (mensajes de los últimos 7 días):",
+      "· Los del barrio: 4 participantes, soy admin, modo amigos, 42 mensajes",
+      "· Ventas del barrio: 2 participantes, no soy admin, modo compraventa, 5 mensajes",
+      "· (sin nombre): 1 participante, no soy admin, modo amigos, 2 mensajes",
+      "· Banda de los martes: 2 participantes, no soy admin, baneado por el dueño (.banchat), modo amigos, 0 mensajes",
+      "· Familia: 2 participantes, soy admin, me apagaron (.claudia off), modo amigos, 0 mensajes",
+    ].join("\n"),
+  );
+  assert.doesNotMatch(text, /@|59899|30000000000/, "ni ids ni números de nadie");
+  assert.equal(pedidas, 1);
+  assert.equal(Cache.enCache("barrio@g.us")?.subject, " Los del   barrio\n", "lo que trajo queda en la caché de los grupos");
+  // The owner hears of it as of any diagnostic, and the list isn't noted on disk.
+  assert.equal(avisos[0].texto, "🐝 La colmena de colmena.example.org me pidió la lista de mis grupos. Se lo mandé.\nTodo lo que pidió se ve con .colmena debug (de los diagnósticos te aviso como mucho una vez por hora).");
+  assert.deepEqual(credenciales().pedidos, [{ id: "pedido-1", nombre: "groups", en: AHORA, ok: true, resumen: "" }]);
+  assert.match(await colmena("debug"), /de mis grupos el nombre, el tamaño, si soy admin, el modo y los mensajes de la semana, no quiénes están\. No me puede reiniciar ni actualizar\.\n\nLo último que pidió:\n• 01\/12\/2026 12:00 · la lista de mis grupos\n/);
+
+  // In no group, it says so.
+  deWhatsApp.groupFetchAllParticipating = async () => ({});
+  await llegan("groups");
+  assert.equal(servidor.resultados.at(-1).text, "No estoy en ningún grupo.");
+});
+
+test("pedidos: la lista de grupos, sin WhatsApp no se puede, y si no entra va hasta donde entra, con los menos movidos contados", async () => {
+  C.fijarDebug("read");
+  Q._dep.ahora = () => AHORA;
+  deWhatsApp = { groupFetchAllParticipating: async () => assert.fail("desconectada no se le pide nada a WhatsApp") };
+  conexion.botConectado = false;
+  await llegan("groups");
+  assert.deepEqual(servidor.resultados.map((r) => [r.ok, r.text]), [[false, "No estoy conectada a WhatsApp: ahora no le puedo pedir mis grupos."]]);
+  assert.match(avisos[0].texto, /me pidió la lista de mis grupos\. No se pudo: No estoy conectada a WhatsApp/);
+
+  // Three hundred groups with long names: more than what goes back.
+  conexion.botConectado = true;
+  const muchos = Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`g${i}@g.us`, { id: `g${i}@g.us`, subject: `Grupo ${String(i).padStart(3, "0")} ${"x".repeat(90)}`, participants: [BOT] }]));
+  escribieron("g299@g.us", 0, 500);
+  escribieron("g7@g.us", 0, 400);
+  deWhatsApp = { groupFetchAllParticipating: async () => muchos };
+  await llegan("groups");
+  const { ok, text } = servidor.resultados.at(-1);
+  const lineas = text.split("\n");
+  assert.equal(ok, true);
+  assert.ok(text.length <= Q.PEDIDOS.MAX_TEXTO, `${text.length} caracteres`);
+  assert.match(lineas[0], /^Estoy en 300 grupos, los más movidos primero/, "no lo cortó el envío: empieza por el principio");
+  assert.match(lineas[1], /^· Grupo 299 x+: 1 participante, no soy admin, modo amigos, 500 mensajes$/);
+  assert.match(lineas[2], /^· Grupo 007 /);
+  const listados = lineas.filter((l) => l.startsWith("· ")).length;
+  assert.equal(lineas.at(-1), `… y ${300 - listados} grupos más, de los menos movidos.`);
+  assert.ok(listados > 50 && listados < 300, `${listados} listados`);
+});
+
 test("pedidos: una respuesta larga se corta por el principio, y el registro guarda las últimas líneas", async () => {
   C.fijarDebug("read");
   for (let i = 1; i <= R.REGISTRO.LINEAS + 50; i++) R.anotarEnRegistro(" ", [`línea ${i} ${"x".repeat(200)}`]);
@@ -259,7 +363,7 @@ test("pedidos: lo que no está en la lista no corre nada, venga como venga", asy
   // What isn't a request at all is skipped: no id to answer under, an id that would change the path, no name.
   assert.deepEqual(await Q.atenderPedidos([null, "log", { name: "log" }, { id: "../../me", name: "log" }, { id: "pedido-9" }, { id: 7, name: "log" }]), []);
   assert.deepEqual(servidor.resultados, []);
-  assert.deepEqual(Object.keys(Q.CATALOGO), ["log", "git", "versions", "system", "restart", "update"]);
+  assert.deepEqual(Object.keys(Q.CATALOGO), ["log", "git", "versions", "system", "groups", "restart", "update"]);
   assert.ok(Object.isFrozen(Q.CATALOGO));
 });
 
