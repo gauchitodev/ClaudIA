@@ -511,8 +511,10 @@ test("varias: .colmena trust se le dice a una por su nombre, y sin nombre solo s
   pedidos.length = 0;
   for (const texto of ["trust", "trust otra"]) assert.equal(await colmena(texto), "🐝 ¿Cuál? Son principal y trabajo. Va así: .colmena trust <colmena>");
   assert.deepEqual([C.nivelDeDebug(UNA), C.nivelDeDebug(OTRA), pedidos.length], ["all", "off", 0], "a todas a la vez no se prende");
+  assert.equal(C.chatPermitido(OTRA), false);
   assert.equal(await colmena("trust TRABAJO"), "Trusted.");
   assert.deepEqual([C.nivelDeDebug(UNA), C.nivelDeDebug(OTRA)], ["all", "all"]);
+  assert.deepEqual([C.chatPermitido(UNA), C.chatPermitido(OTRA)], [true, true], "y sus chats, cada una");
   assert.deepEqual(viajes(), [`POST ${OTRA}/v1/nodes/heartbeat token-b1`], "y se entera esa sola");
   C.fijarDebug("off", OTRA);
   assert.equal(await colmena("trust trabajo ya"), "🐝 No entendí «ya». Va así: .colmena trust trabajo");

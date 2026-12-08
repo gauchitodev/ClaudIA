@@ -16,10 +16,11 @@ import { duracion, fechaYHora } from "../lib/tiempo.js";
 // And how far the hive's operator may go in asking this install for things (lib/colmena-pedidos.js): .colmena debug
 // shows it and what was asked, .colmena debug diagnosticos lets the requests that only read, .colmena debug todo the
 // ones that act too (restart, update), and .colmena debug off none. Off until the owner says otherwise. .colmena trust
-// is .colmena debug todo in a word, answered in a line: what an operator asks each install's owner for.
+// is .colmena debug todo and .colmena chats on in a word, answered in a line: what an operator asks each install's owner
+// for.
 // And, apart, whether that operator may read the last messages of one of its groups (the "chat" request): .colmena
 // chats on lets it, .colmena chats off stops it, and .colmena chats says how it is and what was read. Off until the
-// owner says otherwise, and neither debug nor trust turns it on: it's what people said. The owner hears of each.
+// owner says otherwise: trust turns it on too, debug doesn't. The owner hears of each.
 //
 // An install may be in several hives (config.toml: [colmena] is "principal", and each [colmenas.<nombre>] one more;
 // one connected by its address goes by that address). With one, everything is typed as above. With several, .colmena
@@ -244,8 +245,9 @@ async function debugDeAca(m, client, palabras) {
   return client.sendText(m.chat, textoDebug(nivel, k), m);
 }
 
-// .colmena trust [colmena]: what .colmena debug [colmena] todo does, in a word, and answered in a line. What it lets
-// the operator ask is in .colmena debug, and in the notice the owner gets of each action.
+// .colmena trust [colmena]: what .colmena debug [colmena] todo and .colmena chats [colmena] on do, in a word, and
+// answered in a line. What it lets the operator ask is in .colmena debug and .colmena chats, and in the notice the owner
+// gets of each action and each read.
 async function confiarAca(m, client, palabras) {
   const { texto, conectadas, k, resto } = colmenaDeLaOrden(palabras);
   if (texto) return client.sendText(m.chat, texto, m);
@@ -253,7 +255,7 @@ async function confiarAca(m, client, palabras) {
   if (!k) return client.sendText(m.chat, cual(conectadas.map((una) => una.nombre), ".colmena trust <colmena>"), m);
   const sobra = limpiarPalabra(resto[0]);
   if (sobra) return client.sendText(m.chat, `🐝 No entendí «${sobra}». Va así: .colmena trust${sufijo(k.nombre)}`, m);
-  if (!fijarDebug(DEBUG.TODO, k.servidor)) return client.sendText(m.chat, textoEstado(), m);
+  if (!fijarDebug(DEBUG.TODO, k.servidor) || !fijarChat(true, k.servidor)) return client.sendText(m.chat, textoEstado(), m);
   await latir(client, k.servidor);
   return client.sendText(m.chat, "Trusted.", m);
 }
@@ -269,7 +271,7 @@ function textoChats(k) {
   const leidos = pedidosAnotados(k.servidor).filter((p) => p.nombre === "chat");
   const lista = leidos.length ? `\n\nLo último que pidió:\n${leidos.slice(-5).reverse().map(lineaDePedido).join("\n")}` : "";
   if (k.chat) return `💬 ${quien} me puede pedir ${QUE_LEE}. De un grupo donde me apagaron (.claudia off) o que baneaste (.banchat) no lee nada: ahí no guardo lo que se dice. Cada vez que lee un grupo te aviso por privado.${lineaDelTimbre(k.servidor)}${lista}\n\n${cambiar}`;
-  return `🐝 ${quien} no puede leer los mensajes de mis grupos.\nSi lo prendés, me puede pedir ${QUE_LEE}, y cada vez que lee un grupo te aviso por privado. No lo prenden ni .colmena debug ni .colmena trust.${lista}\n\n${cambiar}`;
+  return `🐝 ${quien} no puede leer los mensajes de mis grupos.\nSi lo prendés, me puede pedir ${QUE_LEE}, y cada vez que lee un grupo te aviso por privado. También lo prende .colmena trust; .colmena debug, no.${lista}\n\n${cambiar}`;
 }
 
 async function chatsDeAca(m, client, palabras) {

@@ -152,16 +152,18 @@ test("pedidos: .colmena debug dice cómo está, lo cambia el owner y la colmena 
   assert.equal(credenciales().debug, "off");
 });
 
-test("pedidos: .colmena trust es .colmena debug todo, contestado en una línea", async () => {
+test("pedidos: .colmena trust es .colmena debug todo y .colmena chats on, contestado en una línea", async () => {
   servidor.pedidos.length = 0;
   assert.equal(await colmena("trust"), "Trusted.");
   assert.deepEqual([C.nivelDeDebug(), credenciales().debug], ["all", "all"]);
-  assert.deepEqual(servidor.pedidos.map((p) => p.cuerpo.debug), ["all"], "la colmena se entera en el momento");
-  assert.match(await colmena(), /\n🔧 Quien lleva la colmena me puede pedir diagnósticos, reiniciarme y actualizarme \(\.colmena debug\)\.\n/);
+  assert.deepEqual([C.chatPermitido(), credenciales().chat], [true, true]);
+  assert.deepEqual(servidor.pedidos.map((p) => [p.cuerpo.debug, p.cuerpo.chat]), [["all", true]], "la colmena se entera en el momento");
+  assert.match(await colmena(), /\n🔧 Quien lleva la colmena me puede pedir diagnósticos, reiniciarme y actualizarme \(\.colmena debug\)\.\n💬 Me puede pedir los últimos mensajes de mis grupos \(\.colmena chats\)\.\n/);
   assert.equal(await colmena("Trust"), "Trusted.", "otra vez, lo mismo");
   C.fijarDebug("off");
+  C.fijarChat(false);
   assert.equal(await colmena("trust cualquiera"), "🐝 No entendí «cualquiera». Va así: .colmena trust");
-  assert.equal(C.nivelDeDebug(), "off", "lo que no se entiende no prende nada");
+  assert.deepEqual([C.nivelDeDebug(), C.chatPermitido()], ["off", false], "lo que no se entiende no prende nada");
 });
 
 test("pedidos: conectarse a una colmena de nuevo lo deja apagado, y sin conectar no hay nada que prender", async () => {
@@ -388,15 +390,15 @@ const SIN_NOMBRES = [
   "• 01/12/2026 11:59 · Persona 2: jaja",
 ].join("\n");
 
-test("pedidos: .colmena chats viene apagado, lo prende y lo apaga el owner, la colmena se entera en el momento, y ni debug ni trust lo prenden", async () => {
+test("pedidos: .colmena chats viene apagado, lo prende y lo apaga el owner, la colmena se entera en el momento, y debug no lo prende", async () => {
   assert.equal(C.chatPermitido(), false);
   assert.ok(!("chat" in credenciales()), "apagado, el archivo queda como era");
   assert.equal(
     await colmena("chats"),
-    "🐝 Quien lleva la colmena no puede leer los mensajes de mis grupos.\nSi lo prendés, me puede pedir los últimos 10 mensajes de uno de mis grupos, el que me pida por su ID: con el nombre de quien escribió cada uno, o sin nombres ni números si los pide así, y cada vez que lee un grupo te aviso por privado. No lo prenden ni .colmena debug ni .colmena trust.\n\n.colmena chats on · .colmena chats off",
+    "🐝 Quien lleva la colmena no puede leer los mensajes de mis grupos.\nSi lo prendés, me puede pedir los últimos 10 mensajes de uno de mis grupos, el que me pida por su ID: con el nombre de quien escribió cada uno, o sin nombres ni números si los pide así, y cada vez que lee un grupo te aviso por privado. También lo prende .colmena trust; .colmena debug, no.\n\n.colmena chats on · .colmena chats off",
   );
-  assert.equal(await colmena("trust"), "Trusted.");
-  assert.equal(C.chatPermitido(), false, "trust no lo prende");
+  assert.match(await colmena("debug todo"), /^🔧 Quien lleva la colmena me puede pedir diagnósticos /);
+  assert.equal(C.chatPermitido(), false, "debug no lo prende");
   assert.equal(servidor.nodos.values().next().value.estado.chat, false, "y el aviso lo dice");
 
   servidor.pedidos.length = 0;
