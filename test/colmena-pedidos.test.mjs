@@ -139,7 +139,7 @@ test("pedidos: viene apagado, y apagado lo que traiga un aviso ni se mira", asyn
 test("pedidos: .colmena debug dice cómo está, lo cambia el owner y la colmena se entera en el momento", async () => {
   assert.match(await colmena("debug"), /^🐝 Quien lleva la colmena no me puede pedir nada: solo recibe mis avisos\.\nSi lo prendés, me puede pedir diagnósticos \(.*\) y, con «todo», también reiniciarme y actualizar mi código .*no me puede mandar comandos propios\.\n\n\.colmena debug diagnosticos · \.colmena debug todo · \.colmena debug off$/);
   servidor.pedidos.length = 0;
-  assert.match(await colmena("debug diagnosticos"), /^🔎 Quien lleva la colmena me puede pedir diagnósticos: .*con las claves y los números tapados; puede traer nombres.*No me puede reiniciar ni actualizar\.\n\nTodavía no pidió nada\./);
+  assert.match(await colmena("debug diagnosticos"), /^🔎 Quien lleva la colmena me puede pedir diagnósticos: .*con las claves y los números tapados; puede traer datos sin anonimizar\).*No me puede reiniciar ni actualizar\.\n\nTodavía no pidió nada\./);
   assert.equal(credenciales().debug, "read");
   assert.deepEqual(servidor.pedidos.map((p) => p.cuerpo.debug), ["read"], "un aviso, con el nivel nuevo");
   assert.match(await colmena("debug todo"), /^🔧 Quien lleva la colmena me puede pedir diagnósticos \(.*\) y también reiniciarme y actualizar mi código \(git pull, y npm ci si cambian los paquetes\)\./);

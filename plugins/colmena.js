@@ -174,7 +174,7 @@ async function salirDeAca(m, client, palabra) {
 // ---------- what a hive's operator may ask ----------
 
 const NIVEL_DE = { off: DEBUG.NO, no: DEBUG.NO, apagar: DEBUG.NO, diagnosticos: DEBUG.LEER, diagnostico: DEBUG.LEER, leer: DEBUG.LEER, on: DEBUG.LEER, todo: DEBUG.TODO, acciones: DEBUG.TODO };
-const DIAGNOSTICOS = "las últimas líneas de mi registro (lo que escribo en la consola, con las claves y los números tapados; puede traer nombres), en qué commit está mi código, mis versiones, disco y memoria, y de mis grupos el nombre, el tamaño, si soy admin, el modo y los mensajes de la semana, no quiénes están";
+const DIAGNOSTICOS = "las últimas líneas de mi registro (lo que escribo en la consola, con las claves y los números tapados; puede traer datos sin anonimizar), en qué commit está mi código, mis versiones, disco y memoria, y de mis grupos el nombre, el tamaño, si soy admin, el modo y los mensajes de la semana, no quiénes están";
 const ACCIONES = "reiniciarme y actualizar mi código (git pull, y npm ci si cambian los paquetes)";
 const comoSeCambia = (nombre) => ["diagnosticos", "todo", "off"].map((nivel) => `.colmena debug${sufijo(nombre)} ${nivel}`).join(" · ");
 // The level, in a word, for the list of several hives.
