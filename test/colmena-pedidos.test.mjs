@@ -226,7 +226,7 @@ const gente = (n, desde = 0) => Array.from({ length: n }, (_, i) => ({ id: `${30
 const escribieron = (chat, diasAntes, mensajes) =>
   globalThis.db.prepare(`INSERT INTO actividad_horaria (chat, fecha, hora, mensajes) VALUES (?, ?, 10, ?) ON CONFLICT(chat, fecha, hora) DO UPDATE SET mensajes = mensajes + excluded.mensajes`).run(chat, A.claveDia(new Date(AHORA - diasAntes * DIA)), mensajes);
 
-test("pedidos: la lista de grupos dice de cada uno el nombre, el tamaño, si es admin, si la apagaron, el modo y los mensajes de la semana, los más movidos primero, y nada de quiénes están", async () => {
+test("pedidos: la lista de grupos dice de cada uno el nombre, el ID, el tamaño, si es admin, si la apagaron, el modo y los mensajes de la semana, los más movidos primero, y nada de quiénes están", async () => {
   C.fijarDebug("read");
   Q._dep.ahora = () => AHORA;
   const grupo = (id, subject, participants, fila = null) => {
@@ -239,7 +239,8 @@ test("pedidos: la lista de grupos dice de cada uno el nombre, el tamaño, si es 
   const GRUPOS = Object.fromEntries([
     grupo("barrio@g.us", " Los del   barrio\n", [...gente(3), { ...BOT, admin: "admin" }], {}),
     grupo("ventas@g.us", "Ventas del barrio", [...gente(1, 10), BOT], {}),
-    grupo("familia@g.us", "Familia", [...gente(1, 20), { ...BOT, admin: "superadmin" }], { apagadoDesde: AHORA - DIA }),
+    // An ID as WhatsApp gives them now: it goes as it is, with every digit, or it would tell no group apart.
+    grupo("120363123456789012@g.us", "Familia", [...gente(1, 20), { ...BOT, admin: "superadmin" }], { apagadoDesde: AHORA - DIA }),
     grupo("banda@g.us", "Banda de los martes", [...gente(1, 30), BOT], { isBanned: 1 }),
     grupo("sin-nombre@g.us", "", [BOT]),
   ]);
@@ -264,20 +265,21 @@ test("pedidos: la lista de grupos dice de cada uno el nombre, el tamaño, si es 
     text,
     [
       "Estoy en 5 grupos, los más movidos primero (mensajes de los últimos 7 días):",
-      "· Los del barrio: 4 participantes, soy admin, modo amigos, 42 mensajes",
-      "· Ventas del barrio: 2 participantes, no soy admin, modo compraventa, 5 mensajes",
-      "· (sin nombre): 1 participante, no soy admin, modo amigos, 2 mensajes",
-      "· Banda de los martes: 2 participantes, no soy admin, baneado por el dueño (.banchat), modo amigos, 0 mensajes",
-      "· Familia: 2 participantes, soy admin, me apagaron (.claudia off), modo amigos, 0 mensajes",
+      "· Los del barrio: 4 participantes, soy admin, modo amigos, 42 mensajes · barrio@g.us",
+      "· Ventas del barrio: 2 participantes, no soy admin, modo compraventa, 5 mensajes · ventas@g.us",
+      "· (sin nombre): 1 participante, no soy admin, modo amigos, 2 mensajes · sin-nombre@g.us",
+      "· Banda de los martes: 2 participantes, no soy admin, baneado por el dueño (.banchat), modo amigos, 0 mensajes · banda@g.us",
+      "· Familia: 2 participantes, soy admin, me apagaron (.claudia off), modo amigos, 0 mensajes · 120363123456789012@g.us",
     ].join("\n"),
   );
-  assert.doesNotMatch(text, /@|59899|30000000000/, "ni ids ni números de nadie");
+  assert.deepEqual(text.match(/\S*@\S*/g), ["barrio@g.us", "ventas@g.us", "sin-nombre@g.us", "banda@g.us", "120363123456789012@g.us"], "de IDs, solo los de los grupos");
+  assert.doesNotMatch(text, /59899|30000000000/, "ni números de nadie");
   assert.equal(pedidas, 1);
   assert.equal(Cache.enCache("barrio@g.us")?.subject, " Los del   barrio\n", "lo que trajo queda en la caché de los grupos");
   // The owner hears of it as of any diagnostic, and the list isn't noted on disk.
   assert.equal(avisos[0].texto, "🐝 La colmena de colmena.example.org me pidió la lista de mis grupos. Se lo mandé.\nTodo lo que pidió se ve con .colmena debug (de los diagnósticos te aviso como mucho una vez por hora).");
   assert.deepEqual(credenciales().pedidos, [{ id: "pedido-1", nombre: "groups", en: AHORA, ok: true, resumen: "" }]);
-  assert.match(await colmena("debug"), /de mis grupos el nombre, el tamaño, si soy admin, el modo y los mensajes de la semana, no quiénes están\. No me puede reiniciar ni actualizar\.\n\nLo último que pidió:\n• 01\/12\/2026 12:00 · la lista de mis grupos\n/);
+  assert.match(await colmena("debug"), /de mis grupos el nombre, el ID, el tamaño, si soy admin, el modo y los mensajes de la semana, no quiénes están\. No me puede reiniciar ni actualizar\.\n\nLo último que pidió:\n• 01\/12\/2026 12:00 · la lista de mis grupos\n/);
 
   // In no group, it says so.
   deWhatsApp.groupFetchAllParticipating = async () => ({});
@@ -306,7 +308,7 @@ test("pedidos: la lista de grupos, sin WhatsApp no se puede, y si no entra va ha
   assert.equal(ok, true);
   assert.ok(text.length <= Q.PEDIDOS.MAX_TEXTO, `${text.length} caracteres`);
   assert.match(lineas[0], /^Estoy en 300 grupos, los más movidos primero/, "no lo cortó el envío: empieza por el principio");
-  assert.match(lineas[1], /^· Grupo 299 x+: 1 participante, no soy admin, modo amigos, 500 mensajes$/);
+  assert.match(lineas[1], /^· Grupo 299 x+: 1 participante, no soy admin, modo amigos, 500 mensajes · g299@g\.us$/);
   assert.match(lineas[2], /^· Grupo 007 /);
   const listados = lineas.filter((l) => l.startsWith("· ")).length;
   assert.equal(lineas.at(-1), `… y ${300 - listados} grupos más, de los menos movidos.`);
