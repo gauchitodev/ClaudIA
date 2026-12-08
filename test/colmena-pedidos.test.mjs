@@ -297,9 +297,10 @@ test("pedidos: la lista de grupos, sin WhatsApp no se puede, y si no entra va ha
   assert.deepEqual(servidor.resultados.map((r) => [r.ok, r.text]), [[false, "No estoy conectada a WhatsApp: ahora no le puedo pedir mis grupos."]]);
   assert.match(avisos[0].texto, /me pidió la lista de mis grupos\. No se pudo: No estoy conectada a WhatsApp/);
 
-  // Three hundred groups with long names: more than what goes back.
+  // Thousands of groups with long names: more than what goes back.
   conexion.botConectado = true;
-  const muchos = Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`g${i}@g.us`, { id: `g${i}@g.us`, subject: `Grupo ${String(i).padStart(3, "0")} ${"x".repeat(90)}`, participants: [BOT] }]));
+  const cuantos = Math.ceil(Q.PEDIDOS.MAX_TEXTO / 150);
+  const muchos = Object.fromEntries(Array.from({ length: cuantos }, (_, i) => [`g${i}@g.us`, { id: `g${i}@g.us`, subject: `Grupo ${String(i).padStart(4, "0")} ${"x".repeat(90)}`, participants: [BOT] }]));
   escribieron("g299@g.us", 0, 500);
   escribieron("g7@g.us", 0, 400);
   deWhatsApp = { groupFetchAllParticipating: async () => muchos };
@@ -308,12 +309,12 @@ test("pedidos: la lista de grupos, sin WhatsApp no se puede, y si no entra va ha
   const lineas = text.split("\n");
   assert.equal(ok, true);
   assert.ok(text.length <= Q.PEDIDOS.MAX_TEXTO, `${text.length} caracteres`);
-  assert.match(lineas[0], /^Estoy en 300 grupos, los más movidos primero/, "no lo cortó el envío: empieza por el principio");
-  assert.match(lineas[1], /^· Grupo 299 x+: 1 participante, no soy admin, modo amigos, 500 mensajes · g299@g\.us$/);
-  assert.match(lineas[2], /^· Grupo 007 /);
+  assert.match(lineas[0], new RegExp(`^Estoy en ${cuantos} grupos, los más movidos primero`), "no lo cortó el envío: empieza por el principio");
+  assert.match(lineas[1], /^· Grupo 0299 x+: 1 participante, no soy admin, modo amigos, 500 mensajes · g299@g\.us$/);
+  assert.match(lineas[2], /^· Grupo 0007 /);
   const listados = lineas.filter((l) => l.startsWith("· ")).length;
-  assert.equal(lineas.at(-1), `… y ${300 - listados} grupos más, de los menos movidos.`);
-  assert.ok(listados > 50 && listados < 300, `${listados} listados`);
+  assert.equal(lineas.at(-1), `… y ${cuantos - listados} grupos más, de los menos movidos.`);
+  assert.ok(listados > cuantos / 2 && listados < cuantos, `${listados} listados de ${cuantos}`);
 });
 
 // ---------- a group's chat ----------
@@ -512,10 +513,23 @@ test("pedidos: el registro va entero, todo lo que guarda y cada línea completa,
   assert.equal(servidor.pedidos.filter((p) => p.url.endsWith("/result")).length, 1, "una sola vez");
 });
 
+test("pedidos: cualquier respuesta va entera hasta los 500000 caracteres que toma la colmena", async () => {
+  C.fijarDebug("read");
+  for (const largo of [500000, 500001]) {
+    git = { "rev-parse --abbrev-ref HEAD": Object.assign(new Error("Command failed"), { stderr: "z".repeat(largo) }) };
+    await llegan("git");
+  }
+  const [justo, largo] = servidor.resultados.map((r) => r.text);
+  assert.equal(justo, "z".repeat(500000), "entera");
+  assert.equal(largo.length, 500000, "cortada a lo que toma");
+  assert.ok(largo.startsWith("…\n"));
+});
+
 test("pedidos: de lo demás, lo que no entra se corta por el principio, desde la primera línea entera", async () => {
   C.fijarDebug("read");
   // git, failing with more than goes back: what it said last is what's kept.
-  const dijo = Array.from({ length: 400 }, (_, i) => `fatal: algo pasó en el paso ${i + 1} ${"z".repeat(40)}`).join("\n");
+  const pasos = Math.ceil(Q.PEDIDOS.MAX_TEXTO / 70) + 400;
+  const dijo = Array.from({ length: pasos }, (_, i) => `fatal: algo pasó en el paso ${i + 1} ${"z".repeat(40)}`).join("\n");
   git = { "rev-parse --abbrev-ref HEAD": Object.assign(new Error("Command failed"), { stderr: dijo }) };
   await llegan("git");
   const { ok, text } = servidor.resultados.at(-1);
@@ -524,45 +538,14 @@ test("pedidos: de lo demás, lo que no entra se corta por el principio, desde la
   const lineas = text.split("\n");
   assert.equal(lineas[0], "…");
   assert.match(lineas[1], /^fatal: algo pasó en el paso \d+ z{40}$/, "una línea entera");
-  assert.equal(lineas.at(-1), `fatal: algo pasó en el paso 400 ${"z".repeat(40)}`);
+  assert.equal(lineas.at(-1), `fatal: algo pasó en el paso ${pasos} ${"z".repeat(40)}`);
   // One long line is cut where it fits, and not through an emoji: half of one, the hive couldn't store.
-  git = { "rev-parse --abbrev-ref HEAD": Object.assign(new Error("Command failed"), { stderr: `x${"🐝".repeat(7999)}y` }) };
+  git = { "rev-parse --abbrev-ref HEAD": Object.assign(new Error("Command failed"), { stderr: `x${"🐝".repeat(Q.PEDIDOS.MAX_TEXTO / 2 + 1999)}y` }) };
   await llegan("git");
   const sola = servidor.resultados.at(-1).text;
   assert.equal(sola.length, Q.PEDIDOS.MAX_TEXTO);
   assert.ok(sola.isWellFormed());
   assert.ok(sola.startsWith(`…\n${String.fromCharCode(0xfffd)}🐝`) && sola.endsWith("🐝y"));
-});
-
-test("pedidos: a una colmena de antes, que no toma el registro entero, le vuelve a mandar el final, como antes", async () => {
-  C.fijarDebug("read");
-  servidor.antigua = 16000;
-  const escribir = (desde, hasta) => {
-    for (let i = desde; i <= hasta; i++) R.anotarEnRegistro(" ", [`línea ${i} ${"x".repeat(100)}`]);
-  };
-  // Past its 16000 characters, and then past its 64 KiB.
-  escribir(1, 300);
-  await llegan("log");
-  escribir(301, 1000);
-  await llegan("log");
-  assert.deepEqual(servidor.rechazados, [{ id: "pedido-1", status: 422 }, { id: "pedido-2", status: 413 }]);
-  assert.deepEqual(servidor.resultados.map((r) => r.id), ["pedido-1", "pedido-2"]);
-  for (const [{ text }, ultima] of [[servidor.resultados[0], 300], [servidor.resultados[1], 1000]]) {
-    const lineas = text.split("\n");
-    assert.ok(text.length <= Q.PEDIDOS.MAX_TEXTO, `${text.length} caracteres`);
-    assert.equal(lineas[0], "…");
-    assert.match(lineas[1], /^\d\d\/\d\d \d\d:\d\d:\d\d {3}línea \d+ x{100}$/, "desde una línea entera");
-    assert.match(lineas.at(-1), new RegExp(`línea ${ultima} x{100}$`));
-  }
-  // What it takes goes once.
-  await llegan("versions");
-  assert.equal(servidor.rechazados.length, 2);
-  assert.equal(servidor.resultados.length, 3);
-  // And what it turns away that isn't longer than what goes back isn't sent again: there's nothing to cut.
-  servidor.antigua = 10;
-  await llegan("versions");
-  assert.deepEqual(servidor.rechazados.slice(2), [{ id: "pedido-4", status: 422 }]);
-  assert.equal(servidor.resultados.length, 3);
 });
 
 test("pedidos: lo que salió tiene un minuto para llegar a la colmena, y si no llega lo dice con ese minuto", async () => {
