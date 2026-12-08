@@ -539,6 +539,29 @@ test("varias: lo que le dejo pedir a una colmena no se lo dejo a la otra", async
   assert.equal(await colmena("debug trabajo todo"), "🐝 No estoy conectada a la colmena «trabajo».");
 });
 
+test("varias: leer los chats se le deja a una por su nombre, y la otra no los lee", async () => {
+  await enLasDos();
+  assert.equal(await colmena("chats"), "🐝 Quién puede leer los mensajes de mis grupos:\n• *principal*: no\n• *trabajo*: no\n\nPara ver una o cambiarla: .colmena chats <colmena> on|off");
+  assert.equal(await colmena("chats on"), "🐝 ¿Cuál? Son principal y trabajo. Va así: .colmena chats <colmena> on|off");
+  assert.deepEqual([C.chatPermitido(UNA), C.chatPermitido(OTRA), pedidos.length], [false, false, 0], "a todas a la vez no se prende");
+  assert.match(await colmena("chats trabajo on"), /^💬 Quien lleva la colmena «trabajo» me puede pedir los últimos 10 mensajes .*\n\n\.colmena chats trabajo on · \.colmena chats trabajo off$/s);
+  assert.deepEqual([C.chatPermitido(UNA), C.chatPermitido(OTRA)], [false, true]);
+  assert.deepEqual(viajes(), [`POST ${OTRA}/v1/nodes/heartbeat token-b1`], "y se entera esa sola");
+  assert.equal(colmenas.trabajo.nodos.values().next().value.estado.chat, true);
+  assert.equal(await colmena("chats"), "🐝 Quién puede leer los mensajes de mis grupos:\n• *principal*: no\n• *trabajo*: 💬 sí\n\nPara ver una o cambiarla: .colmena chats <colmena> on|off");
+  assert.match(await colmena(), /\nQuien lleva la colmena no me puede pedir nada \(\.colmena debug principal\)\.\n\n\*trabajo\*[^]*\nQuien lleva la colmena no me puede pedir diagnósticos ni acciones \(\.colmena debug trabajo\)\.\n💬 Me puede pedir los últimos mensajes de mis grupos \(\.colmena chats trabajo\)\.\n/);
+  // The one that may not asks: what it brings isn't even looked at. The other's is checked, and its owner told.
+  const chat = { id: "pedido-1", name: "chat", group: "120363000000000001@g.us" };
+  assert.deepEqual(await llegan("principal", chat), []);
+  assert.deepEqual(await llegan("trabajo", chat), [{ nombre: "chat", ok: false, reiniciar: false }]);
+  assert.deepEqual([colmenas.principal.resultados.length, colmenas.trabajo.resultados.map((r) => r.text)], [0, ["No estoy conectada a WhatsApp: ahora no puedo ver si estoy en ese grupo."]]);
+  assert.deepEqual(avisos, [{ texto: "🐝 La colmena «trabajo» (otra.example.net) me pidió los últimos mensajes de un grupo. No se pudo: No estoy conectada a WhatsApp: ahora no puedo ver si estoy en ese grupo.\nCada vez que lee un grupo te aviso. Se apaga con .colmena chats trabajo off", clave: "colmena-chat-pedido-1" }]);
+  // Connecting to it again turns its own off.
+  colmenas.trabajo.codigos.set("0TR0-C0D1-G0S2", "Tablet nueva");
+  await colmena("conectar trabajo 0TR0-C0D1-G0S2");
+  assert.equal(C.chatPermitido(OTRA), false);
+});
+
 test("varias: un pedido se revisa contra lo que permite la colmena que lo pide, y se le contesta a ella sola", async () => {
   await enLasDos();
   C.fijarDebug("all", OTRA);

@@ -224,6 +224,19 @@ test("timbre: arranca con el reloj de la colmena, y mira por primera vez con su 
 
 // ---------- when it closes ----------
 
+test("timbre: con los chats prendidos se abre aunque debug esté apagado, y se cierra al apagarlos", async () => {
+  assert.equal(C.fijarChat(true), true);
+  await T.revisarTimbres();
+  assert.deepEqual(rutas(), ["GET /v1/nodes/events"]);
+  assert.deepEqual(T.estadoDelTimbre(SERVIDOR), { abierto: true });
+  C.fijarChat(false);
+  await T.revisarTimbres();
+  await aTiempo(T._fin(SERVIDOR), "que se cierre");
+  assert.deepEqual(abiertos(), []);
+  assert.equal(await C.abrirTimbre(SERVIDOR), null, "ni sale el token");
+  assert.deepEqual(rutas(), ["GET /v1/nodes/events"]);
+});
+
 test("timbre: se cierra cuando el owner ya no deja pedirle nada, y no se vuelve a abrir", async () => {
   C.fijarDebug("all");
   await T.revisarTimbres();

@@ -481,8 +481,9 @@ const EN_EL_CABLE = {
   failed_resends: { today: 2, week: 15, since: null, before_start: 5, late: 2, recent: 4, unclassified: 4, from_phones: 3, from_linked: 1, from_own: 5, phones: 2, linked: 1, own: 3, unknown_requester: 6 },
   // No app of the hive approved here: test/colmena-apps.test.mjs has the ones that are.
   apps: {},
-  // Nor anything the hive's operator may ask: test/colmena-pedidos.test.mjs has what the owner can allow.
+  // Nor anything the hive's operator may ask, nor read: test/colmena-pedidos.test.mjs has what the owner can allow.
   debug: "off",
+  chat: false,
   // Nor anything counted: test/colmena-uso.test.mjs has what is.
   usage: { days: [], top_commands: [] },
   memory: { chats: 51, groups: 6, messages: 734, rss_bytes: 164_521_984 },

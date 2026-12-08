@@ -207,6 +207,12 @@ export function nombresGuardados(id) {
   return db.prepare(`SELECT apodo, pushName FROM users WHERE ${dondeLaFilaDe(id)}`).get(id) || null;
 }
 
+// The names of everyone the database has, [{ apodo, pushName }]: whom a mention in a stored text may name, for what has
+// to go without them (lib/anonimizar.js). One read, not one for each person.
+export function nombresDeTodos() {
+  return db.prepare(`SELECT apodo, pushName FROM users`).all();
+}
+
 // Get a chat's data
 export function getChat(jid) {
   return db.prepare(`SELECT * FROM chats WHERE remoteJid = ?`).get(jid) || null;
