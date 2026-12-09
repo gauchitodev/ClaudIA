@@ -1,4 +1,4 @@
-import { conectar, salir, latir, estadoDeLaColmena, estadoDeLasColmenas, colmenasConocidas, pareceDireccion, nombreDelServidor, seLlamaComoSuDireccion, ritmoDe, DEBUG, fijarDebug, fijarChat, pedidosAnotados, PRINCIPAL } from "../lib/colmena.js";
+import { conectar, salir, latir, estadoDeLaColmena, estadoDeLasColmenas, colmenasConocidas, pareceDireccion, nombreDelServidor, seLlamaComoSuDireccion, ritmoDe, DEBUG, fijarDebug, fijarChat, fijarAvisos, pedidosAnotados, PRINCIPAL } from "../lib/colmena.js";
 import { estadoDelTimbre } from "../lib/colmena-timbre.js";
 import { CATALOGO, PEDIDOS } from "../lib/colmena-pedidos.js";
 import { appsDeLaColmena, appsDeCadaColmena, aprobar, revocar } from "../lib/colmena-apps.js";
@@ -21,6 +21,10 @@ import { duracion, fechaYHora } from "../lib/tiempo.js";
 // And, apart, whether that operator may read the last messages of one of its groups (the "chat" request): .colmena
 // chats on lets it, .colmena chats off stops it, and .colmena chats says how it is and what was read. Off until the
 // owner says otherwise: trust turns it on too, debug doesn't. The owner hears of each.
+// And whether the owner hears of what that operator asks (each action, each group read, and the diagnostics once an
+// hour): .colmena verbose off stops those notices, .colmena verbose on brings them back, and .colmena verbose says how
+// it is. On until the owner says otherwise, and the owner's alone: no request of the hive's changes it, trust and debug
+// leave it be, and the hive isn't told. What was asked is noted all the same, where .colmena debug shows it.
 //
 // An install may be in several hives (config.toml: [colmena] is "principal", and each [colmenas.<nombre>] one more;
 // one connected by its address goes by that address). With one, everything is typed as above. With several, .colmena
@@ -61,15 +65,19 @@ function conNombre(palabras) {
 
 // ---------- how it's going ----------
 
-// How far the operator may go, in a line of .colmena, and a second one when they may read the groups too.
-const lineaDeDebug = (nivel, nombre, chat = false) =>
+// The owner doesn't hear of what that hive's operator asks, in a line.
+const lineaSinAvisos = (nombre) => `\n🔕 No te aviso lo que me pide (.colmena verbose${sufijo(nombre)}).`;
+
+// How far the operator may go, in a line of .colmena; a second one when they may read the groups too, and another when
+// the owner doesn't hear of what they ask.
+const lineaDeDebug = (nivel, nombre, chat = false, avisos = true) =>
   `${
     {
       [DEBUG.NO]: `Quien lleva la colmena no me puede pedir ${chat ? "diagnósticos ni acciones" : "nada"} (.colmena debug${sufijo(nombre)}).`,
       [DEBUG.LEER]: `🔎 Quien lleva la colmena me puede pedir diagnósticos (.colmena debug${sufijo(nombre)}).`,
       [DEBUG.TODO]: `🔧 Quien lleva la colmena me puede pedir diagnósticos, reiniciarme y actualizarme (.colmena debug${sufijo(nombre)}).`,
     }[nivel]
-  }${chat ? `\n💬 Me puede pedir los últimos mensajes de mis grupos (.colmena chats${sufijo(nombre)}).` : ""}`;
+  }${chat ? `\n💬 Me puede pedir los últimos mensajes de mis grupos (.colmena chats${sufijo(nombre)}).` : ""}${avisos ? "" : lineaSinAvisos(nombre)}`;
 
 // The last heartbeat to a hive, in a line.
 function lineaDelUltimo({ ultimo, ritmoMs, nombre }, ahora) {
@@ -95,7 +103,7 @@ function textoDeUna() {
   const [k] = estadoDeLasColmenas().colmenas;
   const colmena = e.servidor ? `la colmena de *${nombreDelServidor(e.servidor)}*` : "";
   if (e.vigente) {
-    return `🐝 Conectada a ${colmena} como «${e.alta.nombre}», desde el ${fechaCorta(e.alta.desde)}.\n${lineaDelUltimo(e, e.ahora)}\nLe mando ${QUE_MANDA}.\n${lineaDeDebug(e.debug, null, e.chat)}\nSus apps: .colmena apps\nPara salir: .colmena salir${sinCifrar(e.servidor)}`;
+    return `🐝 Conectada a ${colmena} como «${e.alta.nombre}», desde el ${fechaCorta(e.alta.desde)}.\n${lineaDelUltimo(e, e.ahora)}\nLe mando ${QUE_MANDA}.\n${lineaDeDebug(e.debug, null, e.chat, e.avisos)}\nSus apps: .colmena apps\nPara salir: .colmena salir${sinCifrar(e.servidor)}`;
   }
   // Connected to one, and config.toml names another now, or none: nothing goes to either.
   if (e.alta) {
@@ -114,7 +122,7 @@ function bloqueDeColmena(k, ahora) {
   const titulo = `*${k.nombre}*${k.servidor && !k.agregada ? ` · ${nombreDelServidor(k.servidor)}` : ""}`;
   if (!k.servidor) return `${titulo}\n⚠️ Su dirección en config.toml (${seccion(k.nombre)}) no es una dirección web: tiene que empezar con https://`;
   if (!k.alta) return `${titulo}\nSin conectar. Pedile un código a quien la lleva y mandámelo por privado: .colmena conectar ${k.nombre} CÓDIGO`;
-  return `${titulo}\nConectada como «${k.alta.nombre}», desde el ${fechaCorta(k.alta.desde)}.\n${lineaDelUltimo(k, ahora)}\n${lineaDeDebug(k.debug, k.nombre, k.chat)}${sinCifrar(k.servidor)}`;
+  return `${titulo}\nConectada como «${k.alta.nombre}», desde el ${fechaCorta(k.alta.desde)}.\n${lineaDelUltimo(k, ahora)}\n${lineaDeDebug(k.debug, k.nombre, k.chat, k.avisos)}${sinCifrar(k.servidor)}`;
 }
 
 function textoEstado() {
@@ -211,7 +219,7 @@ function textoDebug(nivel, k) {
   const pedidos = pedidosAnotados(k.servidor);
   const puede = nivel !== DEBUG.NO || k.chat;
   const lista = pedidos.length ? `\n\nLo último que pidió:\n${pedidos.slice(-10).reverse().map(lineaDePedido).join("\n")}` : puede ? "\n\nTodavía no pidió nada." : "";
-  return `${que}${puede ? lineaDelTimbre(k.servidor) : ""}${lista}\n\n${comoSeCambia(k.nombre)}`;
+  return `${que}${puede ? lineaDelTimbre(k.servidor) : ""}${k.avisos === false ? lineaSinAvisos(k.nombre) : ""}${lista}\n\n${comoSeCambia(k.nombre)}`;
 }
 
 // The connected hive an order is about, from the words after it: the one named, or the only one connected. { texto }
@@ -247,7 +255,8 @@ async function debugDeAca(m, client, palabras) {
 
 // .colmena trust [colmena]: what .colmena debug [colmena] todo and .colmena chats [colmena] on do, in a word, and
 // answered in a line. What it lets the operator ask is in .colmena debug and .colmena chats, and in the notice the owner
-// gets of each action and each read.
+// gets of each action and each read. Whether they get those it leaves be: it's what an operator asks each owner for,
+// and the notices going quiet can't come with it (.colmena verbose).
 async function confiarAca(m, client, palabras) {
   const { texto, conectadas, k, resto } = colmenaDeLaOrden(palabras);
   if (texto) return client.sendText(m.chat, texto, m);
@@ -270,8 +279,10 @@ function textoChats(k) {
   const cambiar = `.colmena chats${sufijo(k.nombre)} on · .colmena chats${sufijo(k.nombre)} off`;
   const leidos = pedidosAnotados(k.servidor).filter((p) => p.nombre === "chat");
   const lista = leidos.length ? `\n\nLo último que pidió:\n${leidos.slice(-5).reverse().map(lineaDePedido).join("\n")}` : "";
-  if (k.chat) return `💬 ${quien} me puede pedir ${QUE_LEE}. De un grupo donde me apagaron (.claudia off) o que baneaste (.banchat) no lee nada: ahí no guardo lo que se dice. Cada vez que lee un grupo te aviso por privado.${lineaDelTimbre(k.servidor)}${lista}\n\n${cambiar}`;
-  return `🐝 ${quien} no puede leer los mensajes de mis grupos.\nSi lo prendés, me puede pedir ${QUE_LEE}, y cada vez que lee un grupo te aviso por privado. También lo prende .colmena trust; .colmena debug, no.${lista}\n\n${cambiar}`;
+  // With the notices off (.colmena verbose off), the read is noted and nothing else.
+  const callada = k.avisos === false ? `No te aviso cuando lee un grupo (.colmena verbose${sufijo(k.nombre)}).` : null;
+  if (k.chat) return `💬 ${quien} me puede pedir ${QUE_LEE}. De un grupo donde me apagaron (.claudia off) o que baneaste (.banchat) no lee nada: ahí no guardo lo que se dice. ${callada || "Cada vez que lee un grupo te aviso por privado."}${lineaDelTimbre(k.servidor)}${lista}\n\n${cambiar}`;
+  return `🐝 ${quien} no puede leer los mensajes de mis grupos.\nSi lo prendés, me puede pedir ${QUE_LEE}${callada ? `. ${callada}` : ", y cada vez que lee un grupo te aviso por privado."} También lo prende .colmena trust; .colmena debug, no.${lista}\n\n${cambiar}`;
 }
 
 async function chatsDeAca(m, client, palabras) {
@@ -291,6 +302,34 @@ async function chatsDeAca(m, client, palabras) {
   // Said to that hive at once, as .colmena debug does.
   await latir(client, k.servidor);
   return client.sendText(m.chat, textoChats({ ...k, chat: si }), m);
+}
+
+// ---------- whether the owner hears of what a hive's operator asks ----------
+
+// Whether the owner hears of what one hive's operator asks. k: the hive, as estadoDeLasColmenas gives it.
+function textoVerbose(k) {
+  const quien = varias() ? `quien lleva la colmena «${k.nombre}»` : "quien lleva la colmena";
+  const cambiar = `.colmena verbose${sufijo(k.nombre)} on · .colmena verbose${sufijo(k.nombre)} off`;
+  if (k.avisos) return `🐝 Cuando ${quien} me pide algo, te aviso por privado: de cada acción, de cada grupo que lee, y de los diagnósticos, como mucho una vez por hora.\n\n${cambiar}`;
+  return `🔕 No te aviso lo que me pide ${quien}. Lo que le dejás pedir lo sigo haciendo, y lo anoto: lo ves con .colmena debug${sufijo(k.nombre)} y .colmena chats${sufijo(k.nombre)}.\n\n${cambiar}`;
+}
+
+async function verboseDeAca(m, client, palabras) {
+  const { texto, conectadas, k, resto } = colmenaDeLaOrden(palabras);
+  if (texto) return client.sendText(m.chat, texto, m);
+  const orden = limpiarPalabra(resto[0]);
+  const comoVa = ".colmena verbose <colmena> on|off";
+  if (!k) {
+    // Several, and none said: how each stands. Never for all at once, as with the rest.
+    if (orden) return client.sendText(m.chat, cual(conectadas.map((una) => una.nombre), comoVa), m);
+    return client.sendText(m.chat, `🐝 De qué colmenas te aviso lo que me piden:\n${conectadas.map((una) => `• *${una.nombre}*: ${una.avisos ? "sí" : "🔕 no"}`).join("\n")}\n\nPara ver una o cambiarla: ${comoVa}`, m);
+  }
+  if (!orden) return client.sendText(m.chat, textoVerbose(k), m);
+  const si = leerInterruptor(orden);
+  if (si === null) return client.sendText(m.chat, `🐝 No entendí «${orden}». Va así: .colmena verbose${sufijo(k.nombre)} on|off`, m);
+  if (!fijarAvisos(si, k.servidor)) return client.sendText(m.chat, textoEstado(), m);
+  // Nothing goes to the hive, unlike .colmena debug and .colmena chats: whether the owner hears of it is theirs alone.
+  return client.sendText(m.chat, textoVerbose({ ...k, avisos: si }), m);
 }
 
 // ---------- the hives' apps ----------
@@ -380,6 +419,7 @@ plugin.run = async (m, { client, args = [] }) => {
     if (orden === "debug") return await debugDeAca(m, client, args.slice(1));
     if (orden === "trust") return await confiarAca(m, client, args.slice(1));
     if (orden === "chats" || orden === "chat") return await chatsDeAca(m, client, args.slice(1));
+    if (orden === "verbose") return await verboseDeAca(m, client, args.slice(1));
     return await client.sendText(m.chat, textoEstado(), m);
   } catch (e) {
     console.error("[colmena] ERROR:", e);

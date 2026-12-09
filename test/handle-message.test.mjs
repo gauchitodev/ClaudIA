@@ -324,6 +324,31 @@ test(".id: lo usan los admins de WhatsApp y del bot y el owner; un moderador y e
   assert.equal(await pide(BETO), txt.onlyAdmin, "ni alguien sin rol");
 });
 
+// .colmena verbose off quiets what Claudia tells her owner of what a hive asks (plugins/colmena.js): the owner's call
+// alone, like all of .colmena. The group's WhatsApp admin, one of the bot's, or anyone else gets the owner-only notice,
+// and the plugin doesn't even run.
+test(".colmena verbose: solo el owner; ni un admin de WhatsApp, ni uno del bot, ni nadie más", async () => {
+  // Ids no other test uses: what the bot sends in a group is counted by it (.enviados).
+  const OTRO = "120363000000000101@g.us";
+  const [CARLA, DUENO] = ["300000000000101@lid", "300000000000102@lid"];
+  const nombres = { [ANA]: "Ana", [BETO]: "Beto", [CARLA]: "Carla", [DUENO]: "Dueño" };
+  cargados.plugins = { "colmena.js": carpeta["colmena.js"] };
+  const client = cliente();
+  client.groupMetadata = async (id) => ({ id, subject: "Otro", participants: [{ id: ANA, admin: "superadmin" }, ...[BETO, CARLA, DUENO].map((p) => ({ id: p, admin: null })), { id: BOT, admin: "admin" }] });
+  F.setRolGrupo(OTRO, CARLA, "admin");
+  // The owner's message carries their number too (participantAlt), as in .id's.
+  const pide = async (sender, alt = null) => {
+    globalThis.enviados = [];
+    const key = { remoteJid: OTRO, fromMe: false, id: `ABCDEF${String(++numero).padStart(6, "0")}`, participant: sender, ...(alt && { participantAlt: alt }) };
+    await handleMessage.call(client, { key, message: { conversation: ".colmena verbose off" }, messageTimestamp: Math.floor(Date.now() / 1000), pushName: nombres[sender], _upsertType: "notify", _llegada: Date.now() });
+    return globalThis.enviados.map((e) => e.msg?.text).join("\n");
+  };
+  assert.equal(await pide(ANA), txt.onlyOwner, "un admin de WhatsApp, no");
+  assert.equal(await pide(CARLA), txt.onlyOwner, "un admin del bot, no");
+  assert.equal(await pide(BETO), txt.onlyOwner, "ni alguien sin rol");
+  assert.match(await pide(DUENO, "59899111222@s.whatsapp.net"), /^🐝 /, "el owner sí llega");
+});
+
 // .setcumple (plugins/cumple-set.js) is for every admin too, as .id: the group's WhatsApp admins, the bot's and the
 // owner. A moderator, or anyone else, gets the admins-only notice, and the birthday noted stays. A group of its own.
 test(".setcumple: lo usan los admins de WhatsApp y del bot y el owner; un moderador y el resto, no", async () => {

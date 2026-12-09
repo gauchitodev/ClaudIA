@@ -564,6 +564,28 @@ test("varias: leer los chats se le deja a una por su nombre, y la otra no los le
   assert.equal(C.chatPermitido(OTRA), false);
 });
 
+test("varias: los avisos de una colmena se callan por su nombre, y los de la otra siguen", async () => {
+  await enLasDos();
+  C.fijarDebug("read", UNA);
+  C.fijarDebug("read", OTRA);
+  const comoEstan = (trabajo) => `🐝 De qué colmenas te aviso lo que me piden:\n• *principal*: sí\n• *trabajo*: ${trabajo}\n\nPara ver una o cambiarla: .colmena verbose <colmena> on|off`;
+  assert.equal(await colmena("verbose"), comoEstan("sí"));
+  assert.equal(await colmena("verbose off"), "🐝 ¿Cuál? Son principal y trabajo. Va así: .colmena verbose <colmena> on|off");
+  assert.deepEqual([C.avisosPrendidos(UNA), C.avisosPrendidos(OTRA)], [true, true], "a todas a la vez no se apagan");
+  assert.equal(await colmena("verbose trabajo off"), "🔕 No te aviso lo que me pide quien lleva la colmena «trabajo». Lo que le dejás pedir lo sigo haciendo, y lo anoto: lo ves con .colmena debug trabajo y .colmena chats trabajo.\n\n.colmena verbose trabajo on · .colmena verbose trabajo off");
+  assert.deepEqual([C.avisosPrendidos(UNA), C.avisosPrendidos(OTRA)], [true, false]);
+  assert.deepEqual(pedidos, [], "y a ninguna se le dice nada");
+  assert.equal(await colmena("verbose"), comoEstan("🔕 no"));
+  assert.match(await colmena(), /\n🔎 Quien lleva la colmena me puede pedir diagnósticos \(\.colmena debug principal\)\.\n\n\*trabajo\*[^]*\n🔎 Quien lleva la colmena me puede pedir diagnósticos \(\.colmena debug trabajo\)\.\n🔕 No te aviso lo que me pide \(\.colmena verbose trabajo\)\.\n/);
+  // Both ask: each is done, and only the one with its notices on is told.
+  await llegan("principal", "log");
+  await llegan("trabajo", "log");
+  assert.deepEqual([colmenas.principal.resultados.length, colmenas.trabajo.resultados.length], [1, 1]);
+  assert.deepEqual(avisos.map((a) => a.clave), ["colmena-diagnostico-principal"]);
+  assert.match(await colmena("verbose trabajo on"), /^🐝 Cuando quien lleva la colmena «trabajo» me pide algo, te aviso por privado: /);
+  assert.deepEqual([C.avisosPrendidos(UNA), C.avisosPrendidos(OTRA)], [true, true]);
+});
+
 test("varias: un pedido se revisa contra lo que permite la colmena que lo pide, y se le contesta a ella sola", async () => {
   await enLasDos();
   C.fijarDebug("all", OTRA);
