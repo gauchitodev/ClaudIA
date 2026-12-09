@@ -190,7 +190,7 @@ npm ci   # solo si cambió package-lock.json (en Termux, con el GYP_DEFINES de a
 
 y reiniciar el bot: cortar el proceso de `main.js` alcanza, `start-process.js` lo vuelve a levantar con el código nuevo.
 
-O desde WhatsApp: un owner le escribe `.actualizar` y el bot hace lo mismo que cuando lo pide una colmena (ver [Colmena](#colmena-opcional)). Trae el código nuevo solo si es un avance limpio y no hay archivos del código cambiados a mano (`git status` dice cuáles), y si cambian los paquetes, antes los instala con `npm ci` en una carpeta aparte: si eso falla, sigue como estaba. Después se reinicia, y cuando vuelve avisa en ese mismo chat en qué versión quedó.
+O desde WhatsApp: un owner le escribe `.actualizar` y el bot hace lo mismo que cuando lo pide una colmena (ver [Colmena](#colmena-opcional)). Trae el código nuevo solo si es un avance limpio y no hay archivos del código cambiados a mano (`git status` dice cuáles), y si cambian los paquetes, antes los instala con `npm ci` en una carpeta aparte: si eso falla, sigue como estaba. Después se reinicia, y cuando vuelve avisa en ese mismo chat en qué versión quedó. Para reiniciarlo sin actualizar, un owner le escribe `.reiniciar`: si hay una actualización en curso, espera a que termine, y también avisa cuando vuelve.
 
 ### El arreglo de Baileys
 

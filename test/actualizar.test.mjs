@@ -6,9 +6,10 @@ import { fileURLToPath } from "node:url";
 import { prepararBase, clienteFalso, nodosQue } from "./helpers.mjs";
 import { configuracion } from "../lib/configuracion.js";
 
-// .actualizar (plugins/owner-actualizar.js, lib/actualizar.js): an owner updates the bot from WhatsApp with the hive's
-// update (lib/colmena-pedidos.js, whose tests go through the update itself), and the bot says so in that chat when it
-// comes back. git, npm and the way out are the tests'.
+// .actualizar and .reiniciar (plugins/owner-actualizar.js, plugins/owner-reiniciar.js, lib/actualizar.js): an owner
+// updates the bot from WhatsApp with the hive's update (lib/colmena-pedidos.js, whose tests go through the update
+// itself), or restarts it, and the bot says so in that chat when it comes back. git, npm and the way out are the
+// tests'.
 const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const VIEJO = "a4fac2e0c1b2d3e4f5a6b7c8d9e0f1a2b3c4d5e6";
 const NUEVO = "c44f3d0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e";
@@ -18,7 +19,7 @@ const OTRO_OWNER = "59899333444@s.whatsapp.net";
 const GRUPO = "120363000000000001@g.us";
 const NPM = "📦 La actualización trae paquetes nuevos: los instalo primero (npm ci), y eso puede tardar unos minutos.";
 
-let Q, A, P;
+let Q, A, P, R;
 let git, npm, corridos, salidas, avisos, reacciones, reloj;
 const depReal = {};
 const consola = { log: console.log, warn: console.warn, error: console.error };
@@ -28,6 +29,7 @@ before(async () => {
   Q = await import("../lib/colmena-pedidos.js");
   A = await import("../lib/actualizar.js");
   P = (await import("../plugins/owner-actualizar.js")).default;
+  R = (await import("../plugins/owner-reiniciar.js")).default;
   Object.assign(depReal, { q: { ...Q._dep }, a: { ...A._dep } });
 });
 
@@ -88,13 +90,16 @@ const conCodigoNuevo = (otro = {}) => ({
 
 const mensaje = (chat = OWNER, otro = {}) => ({ chat, isGroup: chat.endsWith("@g.us"), sender: OWNER, react: async (emoji) => reacciones.push(emoji), ...otro });
 
-// .actualizar, typed by an owner in a chat (by private, unless it's another). Returns what the bot sent there.
-async function actualizar(chat = OWNER) {
+// .actualizar or .reiniciar, typed by an owner in a chat (by private, unless it's another). Returns what the bot sent
+// there.
+async function escribe(plugin, chat) {
   const client = clienteFalso();
-  await P.run(mensaje(chat), { client });
+  await plugin.run(mensaje(chat), { client });
   assert.ok(globalThis.enviados.every((e) => e.chat === chat), "contesta en el chat donde se lo pidieron");
   return globalThis.enviados.map((e) => e.msg.text);
 }
+const actualizar = (chat = OWNER) => escribe(P, chat);
+const reiniciar = (chat = OWNER) => escribe(R, chat);
 
 const nota = () => JSON.parse(fs.readFileSync(A.ACTUALIZAR.ARCHIVO, "utf8"));
 const ARRANQUE = () => ({ texto: `Arranqué (${configuracion.botVersion}, Node ${process.version}). Si no me reiniciaste vos, me reinicié sola.`, clave: "arranque" });
@@ -110,9 +115,9 @@ async function aTiempo(promesa, que, ms = 3000) {
 
 // ---------- .actualizar ----------
 
-test("actualizar: .actualizar es solo del owner", () => {
-  assert.deepEqual(P.cmd, ["actualizar"]);
-  assert.equal(P.onlyOwner, true);
+test("actualizar: .actualizar y .reiniciar son solo del owner", () => {
+  assert.deepEqual([P.cmd, R.cmd], [["actualizar"], ["reiniciar"]]);
+  assert.deepEqual([P.onlyOwner, R.onlyOwner], [true, true]);
 });
 
 test("actualizar: trae el código nuevo, lo dice en el chat, anota la vuelta y recién después sale con un código que la relanza", async () => {
@@ -122,7 +127,7 @@ test("actualizar: trae el código nuevo, lo dice en el chat, anota la vuelta y r
   assert.deepEqual(reacciones, ["⏳"], "mientras, el reloj de arena");
   assert.ok(corridos.includes(`merge --ff-only --quiet ${NUEVO}`));
   assert.deepEqual(salidas, [`espera ${Q.PEDIDOS.ANTES_DE_REINICIAR_MS}, con 1 respuesta y la vuelta anotada`, "sale 1"]);
-  assert.deepEqual(nota(), { chat: OWNER, avisos: true, antes: VIEJO, nuevo: NUEVO, momento: AHORA });
+  assert.deepEqual(nota(), { por: "actualizar", chat: OWNER, avisos: true, antes: VIEJO, nuevo: NUEVO, momento: AHORA });
 });
 
 test("actualizar: al día, con archivos cambiados a mano o con git fallando, dice por qué, y ni reinicia ni anota nada", async () => {
@@ -235,6 +240,72 @@ test("actualizar: dos a la vez van de a uno, y el segundo no se hace: el primero
   assert.deepEqual(salidas.filter((s) => s.startsWith("sale")), ["sale 1"]);
 });
 
+// ---------- .reiniciar ----------
+
+test("reiniciar: lo dice en el chat, anota la vuelta y recién después sale con un código que la relanza, sin tocar el código", async () => {
+  Q._dep.esperar = async (ms) => salidas.push(`espera ${ms}, con ${globalThis.enviados.length} respuesta y la vuelta ${fs.existsSync(A.ACTUALIZAR.ARCHIVO) ? "anotada" : "sin anotar"}`);
+  assert.deepEqual(await reiniciar(), ["🔄 Me reinicio ahora y te aviso acá cuando vuelva."]);
+  assert.deepEqual(reacciones, ["⏳"]);
+  assert.deepEqual(salidas, [`espera ${Q.PEDIDOS.ANTES_DE_REINICIAR_MS}, con 1 respuesta y la vuelta anotada`, "sale 1"]);
+  assert.deepEqual(nota(), { por: "reiniciar", chat: OWNER, avisos: true, momento: AHORA });
+  assert.deepEqual(corridos, [], "ni git");
+});
+
+test("reiniciar: dos a la vez reinician una sola vez", async () => {
+  configuracion.owners = ["59899111222", "59899333444"];
+  const client = clienteFalso();
+  await aTiempo(Promise.all([R.run(mensaje(OWNER), { client }), R.run(mensaje(OTRO_OWNER, { sender: OTRO_OWNER }), { client })]), "los dos");
+  assert.deepEqual(Object.fromEntries(globalThis.enviados.map((e) => [e.chat, e.msg.text])), {
+    [OWNER]: "🔄 Me reinicio ahora y te aviso acá cuando vuelva.",
+    [OTRO_OWNER]: "🔄 Ya me estaba reiniciando, por otro pedido.",
+  });
+  assert.deepEqual(salidas.filter((s) => s.startsWith("sale")), ["sale 1"]);
+  assert.equal(nota().chat, OWNER);
+});
+
+// .actualizar, held at git fetch until the test opens it, and .reiniciar typed meanwhile in another chat. Returns what
+// each said there, and how many times the bot went.
+async function reiniciarMientrasActualiza(deGit) {
+  let soltar;
+  const compuerta = new Promise((resolver) => (soltar = resolver));
+  git = { ...deGit, "fetch --quiet": () => compuerta.then(() => "") };
+  configuracion.owners = ["59899111222", "59899333444"];
+  const client = clienteFalso();
+  const actualiza = P.run(mensaje(OWNER), { client });
+  const reinicia = R.run(mensaje(OTRO_OWNER, { sender: OTRO_OWNER }), { client });
+  try {
+    await aTiempo(new Promise((r) => setImmediate(r)), "una vuelta");
+    assert.deepEqual([globalThis.enviados, salidas], [[], []], ".reiniciar espera a que termine la actualización");
+  } finally {
+    // Open whatever happened: what waits behind it would keep its 25-minute limit running, and the file with it.
+    soltar();
+  }
+  await aTiempo(Promise.all([actualiza, reinicia]), "los dos");
+  return { dichos: Object.fromEntries(globalThis.enviados.map((e) => [e.chat, e.msg.text])), salidas: salidas.filter((s) => s.startsWith("sale")).length };
+}
+
+test("reiniciar: espera a que termine la actualización en curso, y si esa trajo código, no se reinicia de nuevo", async () => {
+  assert.deepEqual(await reiniciarMientrasActualiza(conCodigoNuevo()), {
+    dichos: {
+      [OWNER]: "🔄 Actualicé de a4fac2e a c44f3d0 (2 archivos). Me reinicio ahora y te aviso acá cuando vuelva.",
+      [OTRO_OWNER]: "🔄 Ya me estaba reiniciando, por otro pedido.",
+    },
+    salidas: 1,
+  });
+  assert.equal(nota().por, "actualizar");
+});
+
+test("reiniciar: con una actualización en curso que no trae nada, cuando termina se reinicia", async () => {
+  assert.deepEqual(await reiniciarMientrasActualiza(conCodigoNuevo({ "rev-parse @{u}": VIEJO, "merge --ff-only": () => assert.fail("no había nada que traer") })), {
+    dichos: {
+      [OWNER]: "✅ Ya estaba al día (a4fac2e). No reinicié.",
+      [OTRO_OWNER]: "🔄 Me reinicio ahora y te aviso acá cuando vuelva.",
+    },
+    salidas: 1,
+  });
+  assert.deepEqual(nota(), { por: "reiniciar", chat: OTRO_OWNER, avisos: false, momento: AHORA });
+});
+
 // ---------- the way back ----------
 
 test("actualizar: la vuelta se anota con el chat, y con si ahí le llegan al owner sus avisos", async () => {
@@ -291,6 +362,28 @@ test("al arrancar después de .actualizar en un grupo: «Volví» en el grupo, y
   const client = clienteFalso();
   await A.avisarAlArrancar(client);
   assert.deepEqual(globalThis.enviados, [{ chat: GRUPO, msg: { text: "✅ Volví: estoy en v3.24.0 (c44f3d0)." } }]);
+  assert.deepEqual(avisos, [{ texto: `Arranqué (v3.24.0, Node ${process.version}), después de actualizarme de a4fac2e a c44f3d0 con .actualizar.`, clave: "arranque" }]);
+});
+
+test("al arrancar después de .reiniciar: «Volví» donde se pidió; por privado con el owner es el aviso, y en otro lado el owner se entera de por qué", async () => {
+  await reiniciar();
+  const client = clienteFalso();
+  await A.avisarAlArrancar(client);
+  assert.deepEqual(globalThis.enviados, [{ chat: OWNER, msg: { text: "✅ Volví: estoy en v3.24.0 (c44f3d0)." } }]);
+  assert.deepEqual(avisos, []);
+
+  Q._olvidar();
+  await reiniciar(GRUPO);
+  const otro = clienteFalso();
+  await A.avisarAlArrancar(otro);
+  assert.deepEqual(globalThis.enviados, [{ chat: GRUPO, msg: { text: "✅ Volví: estoy en v3.24.0 (c44f3d0)." } }]);
+  assert.deepEqual(avisos, [{ texto: `Arranqué (v3.24.0, Node ${process.version}), después de reiniciarme con .reiniciar.`, clave: "arranque" }]);
+});
+
+test("al arrancar: lo que anotó un .actualizar de antes de .reiniciar, sin decir por qué, es de .actualizar", async () => {
+  fs.mkdirSync(path.dirname(A.ACTUALIZAR.ARCHIVO), { recursive: true });
+  fs.writeFileSync(A.ACTUALIZAR.ARCHIVO, JSON.stringify({ chat: GRUPO, avisos: false, antes: VIEJO, nuevo: NUEVO, momento: AHORA }));
+  await A.avisarAlArrancar(clienteFalso());
   assert.deepEqual(avisos, [{ texto: `Arranqué (v3.24.0, Node ${process.version}), después de actualizarme de a4fac2e a c44f3d0 con .actualizar.`, clave: "arranque" }]);
 });
 
