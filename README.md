@@ -190,11 +190,13 @@ npm ci   # solo si cambió package-lock.json (en Termux, con el GYP_DEFINES de a
 
 y reiniciar el bot: cortar el proceso de `main.js` alcanza, `start-process.js` lo vuelve a levantar con el código nuevo.
 
+O desde WhatsApp: un owner le escribe `.actualizar` y el bot hace lo mismo que cuando lo pide una colmena (ver [Colmena](#colmena-opcional)). Trae el código nuevo solo si es un avance limpio y no hay archivos del código cambiados a mano (`git status` dice cuáles), y si cambian los paquetes, antes los instala con `npm ci` en una carpeta aparte: si eso falla, sigue como estaba. Después se reinicia, y cuando vuelve avisa en ese mismo chat en qué versión quedó.
+
 ### El arreglo de Baileys
 
 El Baileys publicado (7.0.0-rc14) le abre una sesión nueva al teléfono de cada persona cada vez que vuelve a pedirle a WhatsApp sus dispositivos, que al enviar es cada cinco minutos. Las sesiones se apilan y se dañan: a esa gente los mensajes del bot le pueden quedar en «Esperando el mensaje», y el bot puede dejar de leer lo que mandan (`Bad MAC` en el log). Está reportado en Baileys ([#2901](https://github.com/WhiskeySockets/Baileys/issues/2901)), con un arreglo propuesto y todavía sin publicar.
 
-Mientras tanto el bot lo arregla en el paquete instalado, cambiando una línea (`lib/parche-baileys.js`). No hay que hacer nada: lo pone `npm ci` al instalar, y si no (una actualización que no reinstaló nada, o una pedida por la colmena, que instala sin él), lo pone el bot al arrancar y se reinicia solo, una vez, para cargarlo. `.estado` dice qué Baileys hay y si lleva el arreglo. A mano es `node scripts/parchar-baileys.mjs`, y reiniciar.
+Mientras tanto el bot lo arregla en el paquete instalado, cambiando una línea (`lib/parche-baileys.js`). No hay que hacer nada: lo pone `npm ci` al instalar, y si no (una actualización que no reinstaló nada, o una pedida por la colmena o con `.actualizar`, que instalan sin él), lo pone el bot al arrancar y se reinicia solo, una vez, para cargarlo. `.estado` dice qué Baileys hay y si lleva el arreglo. A mano es `node scripts/parchar-baileys.mjs`, y reiniciar.
 
 El arreglo frena el problema, pero no repara las sesiones que ya quedaron rotas. Si después de actualizar el bot sigue sin leer a alguna gente, hay que volver a vincular: cerrar la sesión desde el teléfono (Dispositivos vinculados) y arrancar de nuevo. Los datos del bot no se pierden.
 

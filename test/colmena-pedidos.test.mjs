@@ -48,6 +48,16 @@ async function llegan(...pedidos) {
   }
 }
 
+// What a promise gives, or a failure past ms: what only a gate lets through never hangs the run.
+async function aTiempo(promesa, que, ms = 3000) {
+  let tope;
+  try {
+    return await Promise.race([promesa, new Promise((_, rechazar) => (tope = setTimeout(() => rechazar(new Error(`no llegó a tiempo: ${que}`)), ms)))]);
+  } finally {
+    clearTimeout(tope);
+  }
+}
+
 before(async () => {
   await prepararBase("colmena-pedidos");
   C = await import("../lib/colmena.js");
@@ -81,7 +91,7 @@ beforeEach(async () => {
   C._dep.atender = depReal.c.atender;
   avisos = [];
   salidas = [];
-  // git, answered by what was asked of it: { "rev-parse HEAD": "…" }, a function, or an error to throw.
+  // git, answered by what was asked of it: { "rev-parse HEAD": "…" }, a function (which may wait), or an error to throw.
   git = {};
   // npm, by what a test says it does with what it's given: (args, opciones) => …. None expected otherwise.
   npm = null;
@@ -93,7 +103,7 @@ beforeEach(async () => {
     assert.equal(bin, "git");
     const clave = Object.keys(git).find((k) => args.join(" ").startsWith(k));
     assert.ok(clave !== undefined, `git ${args.join(" ")} no se esperaba`);
-    const r = typeof git[clave] === "function" ? git[clave](args) : git[clave];
+    const r = typeof git[clave] === "function" ? await git[clave](args) : git[clave];
     if (r instanceof Error) throw r;
     return { stdout: `${r}\n`, stderr: "" };
   };
@@ -767,6 +777,47 @@ test("pedidos: actualizar no toca nada si ya está al día, si hay cambios a man
     [false, "fatal: unable to access 'https://github.com/…': Could not resolve host"],
   ]);
   assert.deepEqual(salidas, [], "ninguna reinicia");
+});
+
+test("pedidos: un actualizar de la colmena espera al .actualizar del owner que está en curso, y si ese reinicia, no se hace", async () => {
+  C.fijarDebug("all");
+  let soltar;
+  const compuerta = new Promise((resolver) => (soltar = resolver));
+  const corridos = [];
+  git = {
+    "rev-parse HEAD": () => corridos.push("rev-parse HEAD") && VIEJO,
+    "status --porcelain --untracked-files=no": "",
+    "fetch --quiet": () => compuerta.then(() => ""),
+    "rev-parse @{u}": NUEVO,
+    "diff --name-only": "main.js",
+    "merge --ff-only": "",
+  };
+  const Actualizar = (await import("../plugins/owner-actualizar.js")).default;
+  const delOwner = Actualizar.run({ chat: "59899111222@s.whatsapp.net", isGroup: false, sender: "owner@lid" }, { client: clienteFalso() });
+  // The hive's, once it's waiting its turn: atender has it from the heartbeat's answer, and it's behind the owner's.
+  let encolado;
+  const enLaFila = new Promise((resolver) => (encolado = resolver));
+  const atender = C._dep.atender;
+  C._dep.atender = (...a) => {
+    const atendido = atender(...a);
+    encolado();
+    return atendido;
+  };
+  try {
+    const deLaColmena = llegan("update");
+    await aTiempo(enLaFila, "el pedido de la colmena");
+    assert.deepEqual(corridos, ["rev-parse HEAD"], "la colmena espera: git corre solo para el owner");
+    soltar();
+    assert.deepEqual(await aTiempo(deLaColmena, "la colmena"), [{ nombre: "update", ok: false, reiniciar: false }]);
+    await aTiempo(delOwner, "el owner");
+  } finally {
+    // Open whatever happened: what waits behind it would keep its 25-minute limit running, and the file with it.
+    soltar();
+    C._dep.atender = atender;
+  }
+  assert.deepEqual(corridos, ["rev-parse HEAD"], "ni después");
+  assert.deepEqual(servidor.resultados.map((r) => [r.ok, r.text]), [[false, "No lo hice: me estoy reiniciando por otro pedido. Pedilo de nuevo."]]);
+  assert.deepEqual(salidas, [1], "sale una vez, la del owner");
 });
 
 // ---------- an update that brings other packages ----------

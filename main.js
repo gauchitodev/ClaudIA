@@ -13,6 +13,7 @@ import { iniciarPendientes } from "./lib/pendientes.js";
 import { iniciarTareasProgramadas } from "./lib/tareas-programadas.js";
 import { iniciarColmena } from "./lib/colmena.js";
 import { avisarOwner } from "./lib/avisos.js";
+import { avisarAlArrancar } from "./lib/actualizar.js";
 import { limpiarTmp } from "./lib/limpieza-tmp.js";
 import { instalarDevolucionAlCerrar } from "./lib/cierre.js";
 import { metadataDe, aplicarCambioDeGrupo, aplicarCambioDeChat, vaciar } from "./lib/cache-grupos.js";
@@ -172,10 +173,11 @@ async function startBot() {
       // connection there is nothing to drop.
       if (yaConectoAlgunaVez) vaciar();
       yaConectoAlgunaVez = true;
-      // Notify the owner: on process start, and when coming back from a long outage.
+      // Notify the owner: on process start, and when coming back from a long outage. After .actualizar, the start's is
+      // «Volví» in the chat it was typed in (lib/actualizar.js).
       if (!avisoArranqueEnviado) {
         avisoArranqueEnviado = true;
-        avisarOwner(`Arranqué (${configuracion.botVersion}, Node ${process.version}). Si no me reiniciaste vos, me reinicié sola.`, "arranque");
+        avisarAlArrancar().catch((e) => console.error("[actualizar] no pude avisar que arranqué:", e.message));
       } else if (conexion.horaCaida && Date.now() - conexion.horaCaida > 5 * 60 * 1000) {
         avisarOwner(`Volví después de ${Math.round((Date.now() - conexion.horaCaida) / 60000)} min sin conexión.`, "reconexion");
       }
