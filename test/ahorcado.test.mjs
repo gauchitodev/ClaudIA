@@ -121,7 +121,7 @@ async function partida(client, letras, opciones = {}) {
   return jugadas;
 }
 
-test("ahorcado: una partida es su tablero y su final; cada letra edita el tablero y lleva su reacción", async () => {
+test("ahorcado: una partida es su tablero y su final; cada letra edita el tablero y lleva su reacción, la última también", async () => {
   const client = clienteFalso();
   const jugadas = await partida(client, ["s", "x", "s", "o", "l", "i", "d"]);
   const mensajes = nuevos();
@@ -129,21 +129,24 @@ test("ahorcado: una partida es su tablero y su final; cada letra edita el tabler
   assert.equal(mensajes[0].msg.text, "*[🪢] AHORCADO:*\n\n_ _ _ _ _ _\n\nIntentos restantes: *8*\nEscribí una letra para adivinar.");
   assert.match(mensajes[1].msg.text, /RESPUESTA CORRECTA/);
   const editadas = ediciones();
-  // The repeated "s" changes nothing, and the last letter ends the game: five edits, all of the first board (MSG1).
-  assert.equal(editadas.length, 5);
+  // The repeated "s" changes nothing: six edits, all of the first board (MSG1). The letter that ends the game is on it
+  // too, before the ending goes out.
+  assert.equal(editadas.length, 6);
   assert.ok(editadas.every((e) => e.chat === DE_JUEGO && e.msg.edit.id === "MSG1"));
   assert.equal(editadas[0].msg.text, "*[🪢] AHORCADO:*\n\ns _ _ _ _ _\n\nIntentos restantes: *8*\nLetras usadas: s");
   assert.equal(editadas[1].msg.text, "*[🪢] AHORCADO:*\n\ns _ _ _ _ _\n\nIntentos restantes: *7*\nLetras usadas: s, x");
-  assert.equal(editadas.at(-1).msg.text, "*[🪢] AHORCADO:*\n\ns o l i _ o\n\nIntentos restantes: *7*\nLetras usadas: s, x, o, l, i");
+  assert.equal(editadas.at(-1).msg.text, "*[🪢] AHORCADO:*\n\ns o l i d o\n\nIntentos restantes: *7*\nLetras usadas: s, x, o, l, i, d");
+  assert.deepEqual(globalThis.enviados.slice(-2), [editadas.at(-1), mensajes[1]], "el tablero completo, y después el final");
   assert.deepEqual(jugadas.map((m) => m.reacciones.join("")), ["✅", "❌", "❗", "✅", "✅", "✅", "✅"]);
 });
 
-test("ahorcado: perder también son dos mensajes", async () => {
+test("ahorcado: perder también son dos mensajes, y la letra que la pierde queda en el tablero", async () => {
   const client = clienteFalso();
   await partida(client, [..."abcefghj"]);
   assert.equal(nuevos().length, 2);
   assert.match(nuevos().at(-1).msg.text, /PERDISTE[\s\S]*solido/);
-  assert.equal(ediciones().length, 7, "la octava letra termina la partida");
+  assert.equal(ediciones().length, 8, "una por letra, la octava también");
+  assert.equal(ediciones().at(-1).msg.text, "*[🪢] AHORCADO:*\n\n_ _ _ _ _ _\n\nIntentos restantes: *0*\nLetras usadas: a, b, c, e, f, g, h, j");
 });
 
 test("ahorcado: con el tablero tapado por la charla, sale de nuevo citando la letra, y se edita ese", async () => {
@@ -173,12 +176,25 @@ test("ahorcado: con el tablero tapado por la charla, sale de nuevo citando la le
   await Ahorcado.before(jugada("i"), { client });
   await tanda();
   assert.equal(ediciones(desde).at(-1).msg.edit.id, otroTablero, "lo que sigue edita el nuevo");
+  desde = globalThis.enviados.length;
   await Ahorcado.before(jugada("d"), { client });
   await tanda();
-  assert.match(nuevos().at(-1).msg.text, /RESPUESTA CORRECTA/);
+  assert.deepEqual(ediciones(desde).map((e) => [e.msg.edit.id, e.msg.text.split("\n")[2]]), [[otroTablero, "s o l i d o"]]);
+  assert.deepEqual(nuevos(desde).map((e) => e.msg.text.split("\n")[0]), ["*[🎉] RESPUESTA CORRECTA!*"]);
 });
 
-test("ahorcado: las letras que llegan mientras sale el tablero van juntas en la edición siguiente, y nada sale después del final", async () => {
+test("ahorcado: la letra que termina la partida edita el tablero donde quedó, aunque la charla lo haya dejado arriba", async () => {
+  const client = clienteFalso();
+  await partida(client, [..."soli"]);
+  await Promise.all(Array.from({ length: AHORCADO.TAPADO_TRAS }, (_, i) => Ahorcado.before(jugada(`charla ${i}`, { sender: `otro${i}@lid` }), { client })));
+  const desde = globalThis.enviados.length;
+  await Ahorcado.before(jugada("d"), { client });
+  await tanda();
+  assert.deepEqual(ediciones(desde).map((e) => [e.msg.edit.id, e.msg.text.split("\n")[2]]), [["MSG1", "s o l i d o"]]);
+  assert.deepEqual(nuevos(desde).map((e) => e.msg.text.split("\n")[0]), ["*[🎉] RESPUESTA CORRECTA!*"], "el final, y ningún tablero nuevo");
+});
+
+test("ahorcado: las letras que llegan mientras sale el tablero van juntas en la edición siguiente, la que termina la partida también", async () => {
   const client = clienteFalso();
   // Every send waits until the test lets it go.
   const esperando = [];
@@ -204,9 +220,62 @@ test("ahorcado: las letras que llegan mientras sale el tablero van juntas en la 
   assert.equal(esperando.length, 1);
   await Ahorcado.before(jugada("x"), { client }); // waits for the edit of the «i»...
   await Ahorcado.before(jugada("d"), { client }); // ...and the «d» wins meanwhile
+  assert.match(nuevos().at(-1).msg.text, /RESPUESTA CORRECTA/, "el final no espera a las ediciones");
   await soltar();
-  assert.equal(ediciones().length, 3, "la de la «x» ya no sale: la partida terminó");
-  assert.match(nuevos().at(-1).msg.text, /RESPUESTA CORRECTA/);
+  assert.equal(ediciones().length, 4, "la «x» y la «d», juntas en una");
+  assert.equal(ediciones().at(-1).msg.text, "*[🪢] AHORCADO:*\n\ns o l i d o\n\nIntentos restantes: *7*\nLetras usadas: s, o, l, i, x, d");
+  assert.equal(nuevos().length, 2, "y ningún tablero nuevo después del final");
+});
+
+test("ahorcado: si se acaba el tiempo con una letra esperando su edición, se edita el tablero donde quedó, y no sale uno nuevo", async () => {
+  const client = clienteFalso();
+  const esperando = [];
+  const real = client.sendMessage;
+  client.sendMessage = (chat, msg) => new Promise((resolve) => esperando.push(() => resolve(real(chat, msg))));
+  const soltar = async () => {
+    while (esperando.length) {
+      esperando.shift()();
+      await tanda();
+    }
+  };
+  const tiempoReal = AHORCADO.TIEMPO_MS;
+  AHORCADO.TIEMPO_MS = 40;
+  try {
+    await partida(client, ["s"]); // its edit waits...
+    await Promise.all(Array.from({ length: AHORCADO.TAPADO_TRAS }, (_, i) => Ahorcado.before(jugada(`charla ${i}`, { sender: `otro${i}@lid` }), { client })));
+    await Ahorcado.before(jugada("o"), { client }); // ...and the «o» with it, the board left far up meanwhile
+    await new Promise((resolve) => setTimeout(resolve, 100)); // a timer set later and longer: it goes after the game's
+    assert.match(nuevos().at(-1).msg.text, /Tiempo agotado/);
+  } finally {
+    AHORCADO.TIEMPO_MS = tiempoReal;
+    // Whatever happened: what waits behind it would keep its loop waiting.
+    await soltar();
+  }
+  assert.deepEqual(ediciones().map((e) => [e.msg.edit.id, e.msg.text.split("\n")[2]]), [["MSG1", "s _ _ _ _ _"], ["MSG1", "s o _ _ _ o"]]);
+  assert.equal(nuevos().length, 2, "el tablero y el aviso, nada más");
+  const tarde = jugada("l");
+  await Ahorcado.before(tarde, { client });
+  await tanda();
+  assert.deepEqual([tarde.reacciones, esperando], [[], []], "la partida ya no está: ni reacción ni edición");
+});
+
+test("ahorcado: si WhatsApp no toma la última edición, no sale un tablero nuevo después del final", async () => {
+  const client = clienteFalso();
+  const real = client.sendMessage;
+  client.sendMessage = async (chat, msg) => {
+    if (msg.edit && msg.text.includes("s o l i d o")) throw new Error("no se pudo");
+    return real(chat, msg);
+  };
+  const errores = [];
+  const errorReal = console.error;
+  console.error = (...partes) => errores.push(partes.join(" "));
+  try {
+    await partida(client, [..."solid"]);
+  } finally {
+    console.error = errorReal;
+  }
+  assert.deepEqual(nuevos().map((e) => e.msg.text.split("\n")[0]), ["*[🪢] AHORCADO:*", "*[🎉] RESPUESTA CORRECTA!*"]);
+  assert.deepEqual(errores, ["[ahorcado] no se pudo editar el tablero: no se pudo"]);
 });
 
 test("ahorcado: si WhatsApp no toma la edición, el tablero sale de nuevo y la partida sigue ahí", async () => {

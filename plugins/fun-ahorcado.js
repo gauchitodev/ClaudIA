@@ -10,7 +10,8 @@ import { insigniaDe } from "../lib/tienda.js";
 // dozen of Claudia's messages and someone playing a few in a row filled the group. Now each letter gets a reaction
 // (✅ it's in the word, ❌ it isn't, ❗ already tried) and the board changes where it is. Only when it was left far up,
 // under AHORCADO.TAPADO_TRAS messages of the chat (the letters count), it goes out again, as a new message, and that
-// one is edited from then on. A game is the board and its ending, and now and then a board more.
+// one is edited from then on. A game is the board and its ending, and now and then a board more. The letter that ends
+// it shows on the board too: an ended game's board is still edited, where it is, but never sent again.
 export const AHORCADO = {
   INTENTOS: 8,
   TIEMPO_MS: 3 * 60 * 1000, // to finish the word
@@ -46,12 +47,12 @@ plugin.run = async (m, { client, chat }) => {
     tapadoPor: 0, // messages in the chat since that board went out
     cambios: false, // the board changed since its last send or edit
     mandando: null, // the send or the edits under way
+    terminado: false, // over (terminar): its board is only edited from then on
     timeout: setTimeout(() => {
-      if (ahorcado[m.sender]) {
-        const resumen = juegoTerminado(m.chat, null, { nombre: "ahorcado" });
-        client.sendText(m.chat, `*[⏳] ¡Tiempo agotado!*\n\nLa palabra era: *${palabra}*${resumen}`, m).catch(console.error);
-        delete ahorcado[m.sender];
-      }
+      if (ahorcado[m.sender] !== juego) return;
+      terminar(juego);
+      const resumen = juegoTerminado(m.chat, null, { nombre: "ahorcado" });
+      client.sendText(m.chat, `*[⏳] ¡Tiempo agotado!*\n\nLa palabra era: *${palabra}*${resumen}`, m).catch(console.error);
     }, AHORCADO.TIEMPO_MS),
   });
   actualizarTablero(client, juego);
@@ -63,30 +64,32 @@ export function textoTablero(juego) {
 }
 
 // The board as the game is now, on the board on show or, the first time and when it was left far up, as a new message.
-// One send at a time per game: the letters that come meanwhile go together in the next edit, and an edit that would
-// go out after the game ended doesn't go. Never awaited by whoever calls it: the pace of the sends (lib/ritmo.js)
+// One send at a time per game: the letters that come meanwhile go together in the next edit. Once the game is over,
+// the board is only edited where it is, however far up, to show what it still lacks: the letter that ended it, or one
+// that came while an edit was under way. Never awaited by whoever calls it: the pace of the sends (lib/ritmo.js)
 // doesn't hold up the hooks.
 function actualizarTablero(client, juego) {
   juego.cambios = true;
   if (juego.mandando) return juego.mandando;
   const mandando = (async () => {
     try {
-      while (juego.cambios && ahorcado[juego.jugador] === juego) {
+      while (juego.cambios) {
         juego.cambios = false;
         const texto = textoTablero(juego);
-        if (juego.tablero && juego.tapadoPor < AHORCADO.TAPADO_TRAS) {
+        if (juego.tablero && (juego.terminado || juego.tapadoPor < AHORCADO.TAPADO_TRAS)) {
           // The badge the player bought opens Claudia's replies to them (lib/envios.js puts it on a new message, not
           // on an edit): the board keeps it.
           const marca = insigniaDe(juego.chat, juego.jugador);
           try {
             await client.sendMessage(juego.chat, { text: marca ? `${marca} ${texto}` : texto, edit: juego.tablero });
           } catch (e) {
-            // An edit WhatsApp didn't take: the board goes out again as a new message, and the game goes on there.
+            // An edit WhatsApp didn't take: the board goes out again as a new message, and the game goes on there. Not
+            // once it's over: its ending says how it went.
             console.error("[ahorcado] no se pudo editar el tablero:", e?.message || e);
             juego.tablero = null;
             juego.cambios = true;
           }
-        } else {
+        } else if (!juego.terminado) {
           const enviado = await client.sendText(juego.chat, texto, juego.citar);
           juego.tapadoPor = 0;
           juego.tablero = enviado?.key || null;
@@ -103,6 +106,14 @@ function actualizarTablero(client, juego) {
   })();
   juego.mandando = mandando;
   return mandando;
+}
+
+// The game is over, by its last letter or by time: out of the list, its timer stopped, and its board only edited from
+// now on (actualizarTablero).
+function terminar(juego) {
+  clearTimeout(juego.timeout);
+  delete ahorcado[juego.jugador];
+  juego.terminado = true;
 }
 
 plugin.before = async (m, { client }) => {
@@ -141,24 +152,21 @@ plugin.before = async (m, { client }) => {
   if (!encontrada) juego.intentos--;
   Promise.resolve(m.react?.(encontrada ? "✅" : "❌")).catch(() => {});
 
-  if (juego.intentos <= 0) {
-    const resumen = juegoTerminado(m.chat, null, { nombre: "ahorcado" });
-    client.sendText(m.chat, `*[💀] ¡PERDISTE!*\n\nLa palabra era: *${juego.palabra}*${resumen}`, m);
-    clearTimeout(juego.timeout);
-    delete ahorcado[m.sender];
-    return;
-  }
-
-  if (!juego.oculta.includes("_")) {
-    const resumen = juegoTerminado(m.chat, m.sender, { nombre: "ahorcado" });
-    client.sendText(m.chat, txt.gameSuccess + resumen, m);
-    clearTimeout(juego.timeout);
-    delete ahorcado[m.sender];
-    return;
-  }
-
+  // The letter goes on the board, the one that ends the game too: asked before the ending, it goes out first unless
+  // an edit is under way.
+  const perdio = juego.intentos <= 0;
+  const gano = !juego.oculta.includes("_");
+  if (perdio || gano) terminar(juego);
   juego.citar = m;
   actualizarTablero(client, juego);
+
+  if (perdio) {
+    const resumen = juegoTerminado(m.chat, null, { nombre: "ahorcado" });
+    client.sendText(m.chat, `*[💀] ¡PERDISTE!*\n\nLa palabra era: *${juego.palabra}*${resumen}`, m);
+  } else if (gano) {
+    const resumen = juegoTerminado(m.chat, m.sender, { nombre: "ahorcado" });
+    client.sendText(m.chat, txt.gameSuccess + resumen, m);
+  }
 };
 
 export default plugin;
