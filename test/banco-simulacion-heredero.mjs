@@ -6,7 +6,7 @@ import { prepararBase } from "./helpers.mjs";
 // category is the higher of what was billed and what the company is worth). The economy still holds; what he deposited
 // counted only once its days were up, and taking it out took the category down, unless the billing had earned it by
 // then (a boom bills fast). Each economy is a file of its own, test/banco-simulacion-heredero-<escenario>.test.mjs,
-// that calls this: on Node 22 the CI's 30 s are a whole file's, and the three together took 22 s on a slow runner,
+// that calls this: on Node 22 the CI's 30 s were a whole file's, and the three together took 22 s on a slow runner,
 // after the six in one file had gone past 30 there. Each run is a group and a die of its own: alone, each gives what it
 // gave after the others.
 export function probarConHeredero(escenario) {

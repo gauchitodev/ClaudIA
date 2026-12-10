@@ -5,7 +5,7 @@ import { prepararBase } from "./helpers.mjs";
 // Weeks of a town with its Banco Central (scripts/simular-banco.mjs), in three economies: that it holds. Nobody under
 // zero, the rate in its bounds, the deposits' interest a small share of what the town earns, no debt running away; and
 // that the rate does what it's there for: higher in a boom than in a normal town, lower in a recession. The same towns
-// with an heir are test/banco-simulacion-heredero-<escenario>.test.mjs, one file each: on Node 22 the CI's 30 s are a
+// with an heir are test/banco-simulacion-heredero-<escenario>.test.mjs, one file each: on Node 22 the CI's 30 s were a
 // whole file's, and the six runs together took from 11 to 28 s there, which with the file's start went past 30 on a
 // slow runner (3 CI runs in 12 failed for it). These three stay together: the last test compares them, and apart each
 // would run twice, here and for it. Each run is a group and a die of its own: the heir's give the same alone.

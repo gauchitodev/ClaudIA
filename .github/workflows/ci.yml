@@ -23,10 +23,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
-      # 30 s a test instead of npm test's 120, which are for the tablet: at 120 s each, a broken fake that hung a
+      # 60 s a test instead of npm test's 120, which are for the tablet: at 120 s each, a broken fake that hung a
       # handful of tests ran out the 15 minutes, and GitHub cut the job without saying which ones. On Node 22 they're a
-      # file's, all its tests together: a file whose tests add up to more fails there, with none of them hung. And 10
-      # minutes for the whole run: on Node 24 and 26, a test file that leaves something going (a timer, an interval)
-      # keeps node --test waiting for it forever, past --test-timeout, which there is per test. Stopped by timeout, they
-      # say which file they were waiting for. On Node 22 that file fails by name when its 30 s run out.
+      # file's, all its tests together: a file whose tests add up to more fails there, with none of them hung. They were
+      # 30 until the companies' simulation (test/banco-simulacion-empresas.test.mjs) went past them there, on 3.24's
+      # run. It had taken from 16 to 28 s on Node 22 in the 11 runs before, and up to 34 on Node 24 and 26, where
+      # nothing cuts it: there a test's timer can only go off while the test waits for something, and this one never
+      # waits. And 10 minutes for the whole run: on Node 24 and 26, a test file that leaves something going (a timer, an
+      # interval) keeps node --test waiting for it forever, past --test-timeout, which there is per test. Stopped by
+      # timeout, they say which file they were waiting for. On Node 22 that file fails by name when its 60 s run out.
       - run: timeout 600 npm run test:ci
