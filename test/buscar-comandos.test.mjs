@@ -162,3 +162,20 @@ test(".menu con una palabra que no es un tema: los comandos parecidos y el tema 
   assert.match(menu("advertir"), /^🤔 No tengo el tema \*advertir\*\. Los temas son:/, "a un miembro no le ofrece lo de los admins");
   assert.match(menu("advertir", ADMIN), /\nEstos comandos se le parecen:\n▸ \.advertir /, "a un admin, sí");
 });
+
+// What a search reads of what was typed is its first words (CONSULTA, lib/parecidos.js): a whole text pasted after
+// .buscarcomando or .menu, or a made-up command thousands of letters long, was compared whole, synchronously, and the bot
+// stopped reading messages for seconds or minutes. A short search finds what it always found.
+test("buscar: un texto larguísimo se lee por sus primeras palabras y no traba al bot", () => {
+  const largo = Array.from({ length: 2000 }, (_, i) => `palabra${i}`).join(" ");
+  const pegado = "descargar".repeat(7200);
+  for (const texto of [largo, pegado, `sticker ${largo}`]) {
+    const desde = performance.now();
+    M.textoBuscarComando(texto, GRUPO);
+    M.textoMenu({ pedido: texto, ...GRUPO });
+    M.comandosParecidos(texto.replace(/\s+/g, ""), { ...GRUPO, cuantos: M.MENU.PARECIDOS_SI_NO_EXISTE });
+    const ms = performance.now() - desde;
+    assert.ok(ms < 2000, `«${texto.slice(0, 20)}…» tardó ${Math.round(ms)} ms`);
+  }
+  assert.equal(encontrados(`sticker ${largo}`)[0], "s", "lo primero que dice todavía cuenta");
+});
