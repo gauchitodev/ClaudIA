@@ -38,6 +38,20 @@ test("recordatorios", async () => {
   void H;
 });
 
+// A reminder's text came back with its mentions: the confirmation and .recordatorios tagged everyone it named again,
+// past the moderation of mass mentions (.recordatorios has none of its own) and .menciones off.
+test("recordatorios: el texto no vuelve a arrobar a nadie", () => {
+  const U = "recordador@lid";
+  const r = Rec.crearRecordatorio(G, U, ["en", "1h", "avisarle", "a", "@123456789012345", "y", "@0"]);
+  assert.ok(r.ok, r.error);
+  assert.match(r.mensaje, /avisarle a 123456789012345 y 0\*/);
+  // One stored before this, with its mentions, is listed without them.
+  F.crearPendiente(G, U, "recordatorio", { texto: "viejo @123456789012345" }, Date.now() + 60 * 60 * 1000);
+  const lista = Rec.textoRecordatorios(U);
+  assert.match(lista, /viejo 123456789012345/);
+  assert.doesNotMatch(`${r.mensaje}\n${lista}`, /@\d/);
+});
+
 test("cumpleaños", async () => {
   assert.match(C.registrarCumple(G, "a", "").error, /Anotá tu cumple/);
   assert.ok(C.registrarCumple(G, "a", "14/03/1990").ok);
