@@ -216,7 +216,7 @@ async function importstats(args, { client = cliente(), m = enElGrupo() } = {}) {
 }
 
 test(".importstats: es del owner y en un grupo", () => {
-  assert.deepEqual(plugin.cmd, ["importstats"]);
+  assert.deepEqual(plugin.cmd, ["importstats", "importstatspueblo"]);
   assert.equal(plugin.onlyOwner, true);
   assert.equal(plugin.onlyGroup, true);
 });
@@ -236,7 +236,7 @@ test(".importstats: la lista va por privado, el número muestra qué cambiaría 
   assert.equal(muestra.chat, NUEVO);
   assert.equal(
     muestra.text,
-    "📊 Traería acá las stats de *Los de siempre 59899123456*: 2 personas (mensajes, rango, UruCoins, aura, ranking del mes, rachas, laburos, inventario y cumpleaños).\n\n⚠️ Reemplazan a las de este grupo: 1 persona que tiene stats acá y no allá queda en cero. El resto del grupo (pueblo, banco, empresas, configuración) queda como está, y *Los de siempre 59899123456* conserva las suyas.\n\nAntes hago una copia de la base. Para hacerlo, confirmá en los próximos 5 minutos: *.importstats confirmar*",
+    "📊 Traería acá las stats de *Los de siempre 59899123456*: 2 personas (mensajes, rango, UruCoins, aura, ranking del mes, rachas, laburos, inventario y cumpleaños).\n\n⚠️ Reemplazan a las de este grupo: 1 persona que tiene stats acá y no allá queda en cero. El resto del grupo (pueblo, banco, empresas, configuración) queda como está, y *Los de siempre 59899123456* conserva las suyas. El pueblo, con su banco y sus empresas, se trae aparte con *.importstatspueblo*.\n\nAntes hago una copia de la base. Para hacerlo, confirmá en los próximos 5 minutos: *.importstats confirmar*",
   );
   assert.deepEqual(filasDe(NUEVO), nuevo, "mostrarlo no cambia nada");
 
