@@ -106,3 +106,23 @@ test("la migración de 3.22: los puestos son oficios y nadie pierde un cobro ni 
   S.ponerAlDia(db);
   assert.equal(JSON.stringify(db.prepare(`SELECT * FROM laburos ORDER BY usuario`).all()) + JSON.stringify(db.prepare(`SELECT * FROM laburos_experiencia ORDER BY usuario, oficio`).all()), antes);
 });
+
+// laburos_experiencia is the mark that the move was made, and it used to be created on its own, ahead of the move's
+// transaction: a start cut short in between left it made and the move undone, and the next start took it as done.
+// The table and the move go in one transaction now: cut, neither stays, and the next start makes both.
+test("la migración de 3.22 cortada a la mitad no deja la tabla sin la mudanza: el arranque siguiente la hace", () => {
+  const CORTE = "corte@g.us";
+  db.exec(`DROP TABLE laburos_experiencia`);
+  const boliche = Number(db.prepare(`INSERT INTO empresas (chat, patron, tipo, nombre, caja, fundada, visto) VALUES (?, 'zule@lid', 'dj', 'Boliche Cortado', 1000, 0, ?)`).run(CORTE, Date.now()).lastInsertRowid);
+  db.prepare(`INSERT INTO empresas_empleados (empresa, usuario, nombre, puesto, sueldo, desde) VALUES (?, 'juli@lid', '', 'residente', 30, 5000)`).run(boliche);
+  // Whatever the move writes to the employees fails, as a start cut short at that point would leave it.
+  db.exec(`CREATE TRIGGER sin_escribir BEFORE UPDATE ON empresas_empleados BEGIN SELECT RAISE(ABORT, 'corte'); END`);
+  try {
+    assert.throws(() => S.ponerAlDia(db), /corte/);
+  } finally {
+    db.exec(`DROP TRIGGER sin_escribir`);
+  }
+  assert.equal(db.prepare(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'laburos_experiencia'`).get(), undefined, "sin la mudanza, tampoco la tabla");
+  S.ponerAlDia(db);
+  assert.equal(db.prepare(`SELECT puesto FROM empresas_empleados WHERE empresa = ?`).get(boliche).puesto, "dj", "el arranque siguiente la hizo");
+});

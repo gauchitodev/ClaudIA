@@ -481,17 +481,21 @@ export function ponerAlDia(db) {
   if (!db.prepare(`PRAGMA table_info(empresas_empleados)`).all().some((c) => c.name === "vino_de")) db.exec(`ALTER TABLE empresas_empleados ADD COLUMN vino_de TEXT DEFAULT ''`);
   // What someone worked in the trades of a group they're not in now (lib/laburos.js): coming back to one is coming back
   // to its level. The current trade's is laburos.cobros, as always.
-  const habiaExperiencia = db.prepare(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'laburos_experiencia'`).get();
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS laburos_experiencia (
-      chat TEXT NOT NULL,
-      usuario TEXT NOT NULL,
-      oficio TEXT NOT NULL,
-      cobros INTEGER DEFAULT 0,
-      PRIMARY KEY (chat, usuario, oficio)
-    )
-  `);
-  if (!habiaExperiencia) unificarExperiencia(db);
+  // The table and what's moved into it, in one transaction: the table is the mark that the move was made, and a start
+  // cut short in between (Android dropping the process, the power going) left it made and the move undone, for good.
+  db.transaction(() => {
+    const habiaExperiencia = db.prepare(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'laburos_experiencia'`).get();
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS laburos_experiencia (
+        chat TEXT NOT NULL,
+        usuario TEXT NOT NULL,
+        oficio TEXT NOT NULL,
+        cobros INTEGER DEFAULT 0,
+        PRIMARY KEY (chat, usuario, oficio)
+      )
+    `);
+    if (!habiaExperiencia) unificarExperiencia(db);
+  })();
 
   // The payday scenes (lib/escenas.js). laburos_fama is each one's fame in a group, moved by what they choose in the
   // scenes: picaro (+ pícaro, − honesto) and valiente (+ valiente, − cagón); ultima is the last scene they got, so it
@@ -1530,45 +1534,48 @@ export function ponerAlDia(db) {
   // solicitudes_pareja and ended relationships in exparejas. This all used to live in each user's couple/married
   // columns, where "being in a couple" depended on both records pointing at each other: an unanswered request looked
   // just like a couple. The old columns remain, but are no longer used.
-  const habiaParejas = !!db.prepare(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'parejas'`).get();
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS parejas (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      a TEXT NOT NULL UNIQUE,
-      b TEXT NOT NULL UNIQUE,
-      desde INTEGER NOT NULL,
-      casados_desde INTEGER DEFAULT 0,
-      propuso_casamiento TEXT DEFAULT "",
-      ultimo_beso INTEGER DEFAULT 0,
-      enojo_hasta INTEGER DEFAULT 0,
-      enojo_por TEXT DEFAULT "",
-      enojada TEXT DEFAULT ""
-    )
-  `);
-  // Migration: a couple's spats and last kiss (databases that already had the parejas table without those columns)
-  const columnasParejas = db.prepare(`PRAGMA table_info(parejas)`).all().map((c) => c.name);
-  for (const [columna, definicion] of [["ultimo_beso", "INTEGER DEFAULT 0"], ["enojo_hasta", "INTEGER DEFAULT 0"], ["enojo_por", "TEXT DEFAULT \"\""], ["enojada", "TEXT DEFAULT \"\""]]) {
-    if (!columnasParejas.includes(columna)) db.exec(`ALTER TABLE parejas ADD COLUMN ${columna} ${definicion}`);
-  }
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS solicitudes_pareja (
-      de TEXT PRIMARY KEY,
-      para TEXT NOT NULL,
-      chat TEXT DEFAULT "",
-      fecha INTEGER NOT NULL
-    )
-  `);
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS exparejas (
-      a TEXT NOT NULL,
-      b TEXT NOT NULL,
-      desde INTEGER DEFAULT 0,
-      hasta INTEGER DEFAULT 0,
-      PRIMARY KEY (a, b, hasta)
-    )
-  `);
-  db.exec(`CREATE INDEX IF NOT EXISTS idx_exparejas_b ON exparejas (b)`);
-  if (!habiaParejas) migrarParejasViejas(db);
+  // The tables and what's moved into them, in one transaction, like laburos_experiencia's above: parejas is the mark.
+  db.transaction(() => {
+    const habiaParejas = !!db.prepare(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'parejas'`).get();
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS parejas (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        a TEXT NOT NULL UNIQUE,
+        b TEXT NOT NULL UNIQUE,
+        desde INTEGER NOT NULL,
+        casados_desde INTEGER DEFAULT 0,
+        propuso_casamiento TEXT DEFAULT "",
+        ultimo_beso INTEGER DEFAULT 0,
+        enojo_hasta INTEGER DEFAULT 0,
+        enojo_por TEXT DEFAULT "",
+        enojada TEXT DEFAULT ""
+      )
+    `);
+    // Migration: a couple's spats and last kiss (databases that already had the parejas table without those columns)
+    const columnasParejas = db.prepare(`PRAGMA table_info(parejas)`).all().map((c) => c.name);
+    for (const [columna, definicion] of [["ultimo_beso", "INTEGER DEFAULT 0"], ["enojo_hasta", "INTEGER DEFAULT 0"], ["enojo_por", "TEXT DEFAULT \"\""], ["enojada", "TEXT DEFAULT \"\""]]) {
+      if (!columnasParejas.includes(columna)) db.exec(`ALTER TABLE parejas ADD COLUMN ${columna} ${definicion}`);
+    }
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS solicitudes_pareja (
+        de TEXT PRIMARY KEY,
+        para TEXT NOT NULL,
+        chat TEXT DEFAULT "",
+        fecha INTEGER NOT NULL
+      )
+    `);
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS exparejas (
+        a TEXT NOT NULL,
+        b TEXT NOT NULL,
+        desde INTEGER DEFAULT 0,
+        hasta INTEGER DEFAULT 0,
+        PRIMARY KEY (a, b, hasta)
+      )
+    `);
+    db.exec(`CREATE INDEX IF NOT EXISTS idx_exparejas_b ON exparejas (b)`);
+    if (!habiaParejas) migrarParejasViejas(db);
+  })();
 
   // Families: each adoption is a row with the child and their two parents (the married couple who adopted them); the
   // rest of the tree is derived. Unanswered adoption requests live apart and expire on their own. Surnames are per
