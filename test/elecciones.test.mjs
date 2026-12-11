@@ -1,6 +1,6 @@
 import { test, before, beforeEach, mock } from "node:test";
 import assert from "node:assert/strict";
-import { prepararBase, clienteFalso } from "./helpers.mjs";
+import { prepararBase, clienteFalso, fijarSaldo } from "./helpers.mjs";
 import { conexion } from "../lib/conexion.js";
 
 // The town's elections (lib/elecciones.js, plugins/pueblo-elecciones.js): the campaign from the 1st of the month, in
@@ -435,6 +435,28 @@ test("elecciones: el juicio político voltea al intendente con las firmas, y si 
   assert.equal(P.hechosDesde(otro, 0)[0].tipo, "juicio_fallido");
   assert.match(E.firmarJuicio(otro, CARLA).error, /no juntó las firmas/);
   assert.equal(fila(otro).intendente, BETO);
+});
+
+// A juicio opened before the campaign ended in the middle of it: the intendente left the chair, but their list stayed
+// on the ballot, and could win.
+test("elecciones: el volteado en plena campaña sale de la boleta, y sus sobres vuelven", async () => {
+  const chat = "juicioencampana@g.us";
+  await pueblo(chat);
+  for (const quien of [ANA, CARLA, DANI, EMI]) oficio(chat, quien, "mozo");
+  oficio(chat, BETO, "politico", 10);
+  fijar(chat, { intendente: BETO, mandatos: 1, intendente_desde: Date.now() - 10 * DIA });
+  assert.equal(E.firmarJuicio(chat, ANA).ok, true, "el juicio se abre antes de la campaña");
+  assert.equal(await ronda(chat), true, "y la campaña abre");
+  assert.equal(E.anotarCandidato(chat, BETO, "").ok, true);
+  fijarSaldo(F, chat, BETO, 100);
+  assert.equal(E.prometer(chat, BETO, EMI, 30, participantes()).ok, true);
+  assert.equal(E.firmarJuicio(chat, CARLA).ok, true);
+  const fin = E.firmarJuicio(chat, DANI);
+  assert.match(fin.mensaje, /AFUERA[\s\S]*su lista sale de la boleta/);
+  const el = eleccion(chat);
+  assert.deepEqual(E.candidatosDe(el.id), [], "ya no está en la boleta");
+  assert.equal(saldo(chat, BETO), 100, "y el sobre que repartió vuelve");
+  assert.match(E.anotarCandidato(chat, BETO, "").error, /juicio político/, "ni se vuelve a anotar");
 });
 
 test("elecciones: el intendente de antes queda hasta la primera elección y cuenta como un mandato", async () => {
