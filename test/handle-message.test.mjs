@@ -324,10 +324,10 @@ test(".id: lo usan los admins de WhatsApp y del bot y el owner; un moderador y e
   assert.equal(await pide(BETO), txt.onlyAdmin, "ni alguien sin rol");
 });
 
-// .colmena verbose off quiets what Claudia tells her owner of what a hive asks (plugins/colmena.js): the owner's call
-// alone, like all of .colmena. The group's WhatsApp admin, one of the bot's, or anyone else gets the owner-only notice,
-// and the plugin doesn't even run.
-test(".colmena verbose: solo el owner; ni un admin de WhatsApp, ni uno del bot, ni nadie más", async () => {
+// All of .colmena is the owner's alone (plugins/colmena.js onlyOwner), even typed with a suborder that no longer
+// exists (.colmena verbose off): the group's WhatsApp admin, one of the bot's, or anyone else gets the owner-only
+// notice, and the plugin doesn't even run.
+test(".colmena: solo el owner; ni un admin de WhatsApp, ni uno del bot, ni nadie más", async () => {
   // Ids no other test uses: what the bot sends in a group is counted by it (.enviados).
   const OTRO = "120363000000000101@g.us";
   const [CARLA, DUENO] = ["300000000000101@lid", "300000000000102@lid"];

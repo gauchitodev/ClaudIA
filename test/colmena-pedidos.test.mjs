@@ -166,9 +166,11 @@ test("pedidos: .colmena debug dice cómo está, lo cambia el owner y la colmena 
   assert.equal(credenciales().debug, "off");
 });
 
-test("pedidos: .colmena trust es .colmena debug todo y .colmena chats on, contestado en una línea", async () => {
+test("pedidos: .colmena trust es .colmena debug todo y .colmena chats on, con los avisos prendidos, contestado en una línea", async () => {
   servidor.pedidos.length = 0;
+  C.fijarAvisos(false);
   assert.equal(await colmena("trust"), "Trusted.");
+  assert.equal(C.avisosPrendidos(), true, "trust los prende");
   assert.deepEqual([C.nivelDeDebug(), credenciales().debug], ["all", "all"]);
   assert.deepEqual([C.chatPermitido(), credenciales().chat], [true, true]);
   assert.deepEqual(servidor.pedidos.map((p) => [p.cuerpo.debug, p.cuerpo.chat]), [["all", true]], "la colmena se entera en el momento");
@@ -180,34 +182,34 @@ test("pedidos: .colmena trust es .colmena debug todo y .colmena chats on, contes
   assert.deepEqual([C.nivelDeDebug(), C.chatPermitido()], ["off", false], "lo que no se entiende no prende nada");
 });
 
-test("pedidos: .colmena devmode on pide confirmar (solo desarrolladores) y recién ahí es debug todo, chats on, verbose off y sin registro; off vuelve a cero, y a secas consulta", async () => {
+test("pedidos: .colmena devmode on pide confirmar (solo desarrolladores) y recién ahí es debug todo, chats on, sin avisos y sin registro; off vuelve a cero, y a secas consulta", async () => {
   servidor.pedidos.length = 0;
   const ajustes = () => [C.nivelDeDebug(), C.chatPermitido(), C.avisosPrendidos(), C.registroPrendido()];
-  assert.match(await colmena("devmode"), /^🐝 Quien lleva la colmena no está en devmode\.$/);
+  assert.match(await colmena("devmode"), /^🐝 La colmena no está en devmode\.$/);
   assert.deepEqual([...ajustes(), servidor.pedidos.length], ["off", false, true, true, 0], "consultar no cambia nada ni avisa a la colmena");
   // Confirming without having been asked changes nothing either: the warning comes first.
   assert.match(await colmena("devmode on confirmar"), /^⚠️ \nPara prender esta opción, confirmá en los próximos 5 minutos: \.colmena devmode on confirmar\.$/);
   assert.deepEqual([...ajustes(), servidor.pedidos.length], ["off", false, true, true, 0], "sin el aviso previo, confirmar no prende nada");
   assert.match(await colmena("devmode on"), /^⚠️ \nPara prender esta opción, confirmá en los próximos 5 minutos: \.colmena devmode on confirmar\.$/);
   assert.deepEqual([...ajustes(), servidor.pedidos.length], ["off", false, true, true, 0], "el primer on solo advierte");
-  assert.match(await colmena("devmode on confirmar"), /^🛠️ Quien lleva la colmena está en devmode\.$/);
+  assert.match(await colmena("devmode on confirmar"), /^🛠️ La colmena está en devmode\.$/);
   assert.deepEqual(ajustes(), ["all", true, false, false]);
   assert.deepEqual([credenciales().debug, credenciales().chat, credenciales().sinAvisos, credenciales().sinRegistro], ["all", true, true, true]);
   assert.deepEqual(servidor.pedidos.map((p) => [p.cuerpo.debug, p.cuerpo.chat]), [["all", true]], "la colmena se entera de los permisos en el momento, no del silencio ni del registro");
   // What it asks is still done, but the owner hears nothing and nothing is noted.
   assert.deepEqual(await llegan("versions"), [{ nombre: "versions", ok: true, reiniciar: false }]);
   assert.deepEqual([avisos, credenciales().pedidos], [[], []], "ni aviso ni registro");
-  assert.match(await colmena("devmode"), /^🛠️ Quien lleva la colmena está en devmode\.$/);
+  assert.match(await colmena("devmode"), /^🛠️ La colmena está en devmode\.$/);
   // An action is still not done twice, remembered in memory while the note is off.
   assert.deepEqual(await llegan({ id: "accion-1", name: "restart" }), [{ nombre: "restart", ok: true, reiniciar: true }]);
   assert.deepEqual([salidas, credenciales().pedidos], [[1], []]);
   assert.deepEqual(await Q.atenderPedidos([{ id: "accion-1", name: "restart" }], client(), SERVIDOR), []);
   assert.deepEqual([salidas, servidor.resultados.at(-1).text.startsWith("Ya lo había hecho")], [[1], true], "repetida se contesta desde la memoria, sin repetirla");
   // One switch by hand leaves it "a medias": devmode is read off the four, not stored.
-  assert.match(await colmena("verbose on"), /^🐝 Cuando quien lleva la colmena/);
+  assert.equal(C.fijarAvisos(true), true);
   assert.match(await colmena("devmode"), /está en devmode a medias/);
   servidor.pedidos.length = 0;
-  assert.match(await colmena("devmode off"), /^🐝 Quien lleva la colmena no está en devmode\.$/);
+  assert.match(await colmena("devmode off"), /^🐝 La colmena no está en devmode\.$/);
   assert.deepEqual(ajustes(), ["off", false, true, true]);
   assert.deepEqual([credenciales().debug, credenciales().chat, credenciales().sinAvisos, credenciales().sinRegistro], ["off", undefined, undefined, undefined], "vuelve a los valores seguros, no a unos anteriores");
   assert.deepEqual(servidor.pedidos.map((p) => [p.cuerpo.debug, p.cuerpo.chat]), [["off", false]]);
@@ -551,17 +553,13 @@ test("pedidos: con debug en todo y los chats apagados, un chat no se lee, y el o
 
 // ---------- whether the owner hears of what's asked ----------
 
-const AVISOS_PRENDIDOS = "🐝 Cuando quien lleva la colmena me pide algo, te aviso por privado: de cada acción, de cada grupo que lee, y de los diagnósticos, como mucho una vez por hora.\n\n.colmena verbose on · .colmena verbose off";
-const AVISOS_APAGADOS = "🔕 No te aviso lo que me pide quien lleva la colmena. Lo que le dejás pedir lo sigo haciendo, y lo anoto: lo ves con .colmena debug y .colmena chats.\n\n.colmena verbose on · .colmena verbose off";
-
-test("pedidos: .colmena verbose off calla los avisos de lo que pide la colmena, que igual se hace y se anota, y on los trae de vuelta", async () => {
+test("pedidos: sin avisos lo que pide la colmena se hace y se anota pero no se avisa; trust los vuelve a prender y no hay comando para apagarlos", async () => {
   assert.equal(C.avisosPrendidos(), true, "vienen prendidos");
-  assert.equal(await colmena("verbose"), AVISOS_PRENDIDOS);
   C.fijarDebug("all");
   C.fijarChat(true);
   unGrupo();
   servidor.pedidos.length = 0;
-  assert.equal(await colmena("verbose off"), AVISOS_APAGADOS);
+  assert.equal(C.fijarAvisos(false), true);
   assert.equal(credenciales().sinAvisos, true);
   assert.equal(servidor.pedidos.length, 0, "a la colmena no se le dice nada");
 
@@ -573,11 +571,11 @@ test("pedidos: .colmena verbose off calla los avisos de lo que pide la colmena, 
   assert.deepEqual(avisos, []);
   assert.deepEqual(credenciales().pedidos.map((p) => [p.nombre, p.ok]), [["log", true], ["chat", true], ["cualquiera", false]]);
   // Where it's seen: .colmena debug and .colmena chats, and .colmena says they're off.
-  assert.match(await colmena("debug"), /\n🔕 No te aviso lo que me pide \(\.colmena verbose\)\.\n\nLo último que pidió:\n• 01\/12\/2026 12:00 · «cualquiera» \(no se pudo\)\n• 01\/12\/2026 12:00 · los últimos 10 mensajes de «Los del barrio», con nombres\n• 01\/12\/2026 12:00 · el registro\n\n/);
-  assert.match(await colmena("chats"), / ahí no guardo lo que se dice\. No te aviso cuando lee un grupo \(\.colmena verbose\)\.\n\nLo último que pidió:\n• 01\/12\/2026 12:00 · los últimos 10 mensajes de «Los del barrio», con nombres\n\n/);
-  assert.match(await colmena(), /\n💬 Me puede pedir los últimos mensajes de mis grupos \(\.colmena chats\)\.\n🔕 No te aviso lo que me pide \(\.colmena verbose\)\.\nSus apps/);
+  assert.match(await colmena("debug"), /\n🔕 No te aviso lo que me pide\.\n\nLo último que pidió:\n• 01\/12\/2026 12:00 · «cualquiera» \(no se pudo\)\n• 01\/12\/2026 12:00 · los últimos 10 mensajes de «Los del barrio», con nombres\n• 01\/12\/2026 12:00 · el registro\n\n/);
+  assert.match(await colmena("chats"), / ahí no guardo lo que se dice\. No te aviso cuando lee un grupo\.\n\nLo último que pidió:\n• 01\/12\/2026 12:00 · los últimos 10 mensajes de «Los del barrio», con nombres\n\n/);
+  assert.match(await colmena(), /\n💬 Me puede pedir los últimos mensajes de mis grupos \(\.colmena chats\)\.\n🔕 No te aviso lo que me pide\.\nSus apps/);
   C.fijarChat(false);
-  assert.match(await colmena("chats"), /\nSi lo prendés, me puede pedir los últimos 10 mensajes .* si los pide así\. No te aviso cuando lee un grupo \(\.colmena verbose\)\. También lo prende \.colmena trust; \.colmena debug, no\./);
+  assert.match(await colmena("chats"), /\nSi lo prendés, me puede pedir los últimos 10 mensajes .* si los pide así\. No te aviso cuando lee un grupo\. También lo prende \.colmena trust; \.colmena debug, no\./);
   C.fijarChat(true);
   // An action too: it's done, and the bot restarts without a word.
   assert.deepEqual(await llegan("restart"), [{ nombre: "restart", ok: true, reiniciar: true }]);
@@ -587,9 +585,10 @@ test("pedidos: .colmena verbose off calla los avisos de lo que pide la colmena, 
   C._olvidar();
   Q._olvidar();
   assert.equal(C.avisosPrendidos(), false);
-  assert.equal(await colmena("verbose cualquiera"), "🐝 No entendí «cualquiera». Va así: .colmena verbose on|off");
-  assert.equal(C.avisosPrendidos(), false, "lo que no se entiende no cambia nada");
-  assert.equal(await colmena("verbose on"), AVISOS_PRENDIDOS);
+  assert.match(await colmena("verbose on"), /^🐝 Conectada a la colmena/, "el comando ya no existe: cae al estado general");
+  assert.equal(C.avisosPrendidos(), false, "y no cambia nada");
+  assert.equal(await colmena("trust"), "Trusted.");
+  assert.equal(C.avisosPrendidos(), true, "trust los vuelve a prender");
   assert.ok(!("sinAvisos" in credenciales()), "prendidos, el archivo queda como era");
   await llegan("versions", { id: "pedido-6", name: "chat", group: GRUPO, anonymous: true });
   assert.deepEqual(avisos.map((a) => a.clave), ["colmena-diagnostico", "colmena-chat-pedido-6"], "y se avisa de nuevo");
@@ -606,19 +605,21 @@ test("pedidos: .colmena verbose off calla los avisos de lo que pide la colmena, 
   assert.match(await colmena("verbose off"), /^🐝 No estoy conectada a la colmena/);
 });
 
-// Who may turn them off: the owner, by .colmena verbose (or .colmena devmode on/off, which moves them with the rest,
-// out loud), theirs like all of .colmena (plugins/colmena.js onlyOwner, test/handle-message.test.mjs). Nothing the
-// hive does reaches it.
-test("pedidos: los avisos no los tocan trust, debug ni chats: solo verbose (y devmode, a propósito), ningún pedido de la colmena tampoco, y ella no se entera", async () => {
-  // Trust is what an operator asks each owner to type: the notices going quiet can't come with it.
+// Who may move them: only the owner's modes — trust turns them on, devmode on/off moves them with the rest, out
+// loud — theirs like all of .colmena (plugins/colmena.js onlyOwner, test/handle-message.test.mjs). Nothing the hive
+// does reaches it, and there is no command of their own anymore.
+test("pedidos: trust prende los avisos, debug y chats no los tocan, ningún pedido de la colmena tampoco, y ella no se entera", async () => {
   for (const texto of ["trust", "debug off", "debug diagnosticos", "chats off", "chats on", "debug todo"]) await colmena(texto);
   assert.equal(C.avisosPrendidos(), true, "nada de eso los apaga");
-  await colmena("verbose off");
-  for (const texto of ["trust", "debug off", "debug diagnosticos", "chats off", "chats on", "debug todo"]) await colmena(texto);
-  assert.equal(C.avisosPrendidos(), false, "ni los prende");
+  C.fijarAvisos(false);
+  for (const texto of ["debug off", "debug diagnosticos", "chats off", "chats on", "debug todo"]) await colmena(texto);
+  assert.equal(C.avisosPrendidos(), false, "debug y chats no los tocan");
+  assert.equal(await colmena("trust"), "Trusted.");
+  assert.equal(C.avisosPrendidos(), true, "trust los prende");
 
   // Whatever it asks, by whatever name and with whatever it brings along.
-  const raros = (n) => ["verbose", { id: `raro-${n}`, name: "log", verbose: n === 1, avisos: n === 1, notify: n === 1, silent: n !== 1 }];
+  C.fijarAvisos(false);
+  const raros = (n) => ["apagarAvisos", { id: `raro-${n}`, name: "log", verbose: n === 1, avisos: n === 1, notify: n === 1, silent: n !== 1 }];
   await llegan(...raros(1));
   assert.equal(C.avisosPrendidos(), false);
   assert.deepEqual(servidor.resultados.map((r) => [r.ok, r.text.startsWith("No conozco ese pedido")]), [[false, true], [true, false]]);

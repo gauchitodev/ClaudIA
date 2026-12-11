@@ -531,16 +531,16 @@ test("varias: .colmena devmode se consulta y se cambia por colmena, nunca todas 
   assert.deepEqual([enPrincipal(), enTrabajo(), pedidos.length], [["off", false, true, true], ["off", false, true, true], 0], "consultar y preguntar cuál no cambian nada");
   assert.match(await colmena("devmode trabajo on"), /^⚠️ \nPara prender esta opción, confirmá en los próximos 5 minutos: \.colmena devmode trabajo on confirmar\.$/);
   assert.deepEqual([enPrincipal(), enTrabajo(), pedidos.length], [["off", false, true, true], ["off", false, true, true], 0], "el primer on solo advierte, en esa colmena");
-  assert.match(await colmena("devmode trabajo on confirmar"), /^🛠️ Quien lleva la colmena «trabajo» está en devmode\.$/);
+  assert.match(await colmena("devmode trabajo on confirmar"), /^🛠️ La colmena «trabajo» está en devmode\.$/);
   assert.deepEqual(enPrincipal(), ["off", false, true, true], "la otra no se toca");
   assert.deepEqual(enTrabajo(), ["all", true, false, false]);
   assert.deepEqual(viajes(), [`POST ${OTRA}/v1/nodes/heartbeat token-b1`], "y se entera esa sola");
   assert.equal(await colmena("devmode"), comoEstan("🛠️ devmode"));
-  assert.match(await colmena("devmode trabajo"), /^🛠️ Quien lleva la colmena «trabajo» está en devmode\.$/);
+  assert.match(await colmena("devmode trabajo"), /^🛠️ La colmena «trabajo» está en devmode\.$/);
   assert.equal(await colmena("devmode trabajo cualquiera"), "🐝 No entendí «cualquiera». Va así: .colmena devmode trabajo on · .colmena devmode trabajo off");
   assert.deepEqual(enTrabajo(), ["all", true, false, false], "lo que no se entiende no cambia nada");
   pedidos.length = 0;
-  assert.match(await colmena("devmode trabajo off"), /^🐝 Quien lleva la colmena «trabajo» no está en devmode\.$/);
+  assert.match(await colmena("devmode trabajo off"), /^🐝 La colmena «trabajo» no está en devmode\.$/);
   assert.deepEqual(enTrabajo(), ["off", false, true, true]);
   assert.deepEqual(enPrincipal(), ["off", false, true, true]);
   assert.deepEqual(viajes(), [`POST ${OTRA}/v1/nodes/heartbeat token-b1`]);
@@ -589,25 +589,21 @@ test("varias: leer los chats se le deja a una por su nombre, y la otra no los le
   assert.equal(C.chatPermitido(OTRA), false);
 });
 
-test("varias: los avisos de una colmena se callan por su nombre, y los de la otra siguen", async () => {
+test("varias: los avisos de una colmena se callan sin callar los de la otra, y no hay comando para hacerlo", async () => {
   await enLasDos();
   C.fijarDebug("read", UNA);
   C.fijarDebug("read", OTRA);
-  const comoEstan = (trabajo) => `🐝 De qué colmenas te aviso lo que me piden:\n• *principal*: sí\n• *trabajo*: ${trabajo}\n\nPara ver una o cambiarla: .colmena verbose <colmena> on|off`;
-  assert.equal(await colmena("verbose"), comoEstan("sí"));
-  assert.equal(await colmena("verbose off"), "🐝 ¿Cuál? Son principal y trabajo. Va así: .colmena verbose <colmena> on|off");
-  assert.deepEqual([C.avisosPrendidos(UNA), C.avisosPrendidos(OTRA)], [true, true], "a todas a la vez no se apagan");
-  assert.equal(await colmena("verbose trabajo off"), "🔕 No te aviso lo que me pide quien lleva la colmena «trabajo». Lo que le dejás pedir lo sigo haciendo, y lo anoto: lo ves con .colmena debug trabajo y .colmena chats trabajo.\n\n.colmena verbose trabajo on · .colmena verbose trabajo off");
+  assert.deepEqual([C.avisosPrendidos(UNA), C.avisosPrendidos(OTRA)], [true, true], "vienen prendidos");
+  assert.equal(C.fijarAvisos(false, OTRA), true);
   assert.deepEqual([C.avisosPrendidos(UNA), C.avisosPrendidos(OTRA)], [true, false]);
   assert.deepEqual(pedidos, [], "y a ninguna se le dice nada");
-  assert.equal(await colmena("verbose"), comoEstan("🔕 no"));
-  assert.match(await colmena(), /\n🔎 Quien lleva la colmena me puede pedir diagnósticos \(\.colmena debug principal\)\.\n\n\*trabajo\*[^]*\n🔎 Quien lleva la colmena me puede pedir diagnósticos \(\.colmena debug trabajo\)\.\n🔕 No te aviso lo que me pide \(\.colmena verbose trabajo\)\.\n/);
+  assert.match(await colmena(), /\n🔎 Quien lleva la colmena me puede pedir diagnósticos \(\.colmena debug principal\)\.\n\n\*trabajo\*[^]*\n🔎 Quien lleva la colmena me puede pedir diagnósticos \(\.colmena debug trabajo\)\.\n🔕 No te aviso lo que me pide\.\n/);
   // Both ask: each is done, and only the one with its notices on is told.
   await llegan("principal", "log");
   await llegan("trabajo", "log");
   assert.deepEqual([colmenas.principal.resultados.length, colmenas.trabajo.resultados.length], [1, 1]);
   assert.deepEqual(avisos.map((a) => a.clave), ["colmena-diagnostico-principal"]);
-  assert.match(await colmena("verbose trabajo on"), /^🐝 Cuando quien lleva la colmena «trabajo» me pide algo, te aviso por privado: /);
+  assert.equal(C.fijarAvisos(true, OTRA), true);
   assert.deepEqual([C.avisosPrendidos(UNA), C.avisosPrendidos(OTRA)], [true, true]);
 });
 
