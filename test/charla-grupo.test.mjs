@@ -353,3 +353,11 @@ test("consistencia: el manual de Claudia dice los números del código, y pregun
   assert.equal(CHARLA.PAUSA_MS.tranquilo, 0, "el manual dice que con el grupo tranquilo salen como siempre");
   for (const pregunta of ["claudia, ¿por qué no me sale la trivia?", "che, ¿por qué no anda el juego de las banderas?"]) assert.ok(conocimientoPara(pregunta).includes(MANUAL), pregunta);
 });
+
+// The whole manual (some 20.000 tokens) goes to the AI with a question about what she does or how something is used,
+// not with a greeting: "qué hacés claudia", the commonest there is, brought it to every hello.
+test("un saludo no le lleva el manual a la IA; una pregunta de cómo se usa, sí", async () => {
+  const { MANUAL, conocimientoPara } = await import("../lib/manual-claudia.js");
+  for (const saludo of ["qué hacés claudia?", "que haces claudia", "como te va claudia", "cómo te fue hoy, claudia?", "claudia cómo te sentís", "cómo te llamás?"]) assert.ok(!conocimientoPara(saludo).includes(MANUAL), saludo);
+  for (const pregunta of ["claudia qué podés hacer?", "cómo te uso?", "cómo te pido una canción", "claudia ayuda", "qué sabés hacer"]) assert.ok(conocimientoPara(pregunta).includes(MANUAL), pregunta);
+});
