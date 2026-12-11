@@ -576,3 +576,42 @@ test("elecciones: el dueño las fuerza un paso por vez, cualquier día, y la for
   // With the town off, nothing.
   assert.match((await enGrupo("sinpueblo@g.us", ANA, "elecciones forzar", { isOwner: true })).texto, /Sin pueblo/);
 });
+
+// Each step is told before it's stored, and the telling waits its broadcast turn (15 to 40 s per group): a round that
+// started on top of another one still waiting counted again, with the comisario's dice rolled again. Two results that
+// contradicted each other, the winner with two terms, the one caught with a second fine. One step at a time per town,
+// the owner's .elecciones forzar included.
+test("dos rondas encimadas cuentan una sola vez, y forzar no se mete en el medio", async () => {
+  const chat = "elecciones-doble@g.us";
+  await pueblo(chat);
+  for (const quien of [ANA, DANI, EMI]) oficio(chat, quien, "mozo");
+  oficio(chat, BETO, "politico", 10);
+  oficio(chat, CARLA, "politico", 10);
+  assert.equal(await ronda(chat), true, "abre la campaña");
+  E.anotarCandidato(chat, BETO, "");
+  E.anotarCandidato(chat, CARLA, "");
+  F.ganarCoins(chat, CARLA, 500, "prueba");
+  irA(T0 + 3 * DIA);
+  assert.equal(await ronda(chat), true, "abre la votación");
+  assert.ok(E.prometer(chat, CARLA, ANA, 50).ok);
+  for (const [quien, lista] of [[ANA, 1], [DANI, 1], [EMI, 2]]) assert.ok(E.votar(chat, quien, lista).ok);
+  irA(Date.now() + 2 * DIA + HORA);
+
+  // The count's message waits its turn, held here until let go.
+  const pendientes = [];
+  client.sendMessage = (jid, msg) => new Promise((listo) => pendientes.push(() => (globalThis.enviados.push({ chat: jid, msg }), listo({ key: { id: "X" } }))));
+  let dado = 0;
+  E._dep.azar = () => [99, 0][dado++ % 2]; // the first count finds nothing; a second one would find Carla's envelope
+  const primera = ronda(chat);
+  while (!pendientes.length) await new Promise((r) => setImmediate(r));
+  irA(Date.now() + 5 * 60 * 1000);
+  assert.equal(await ronda(chat), false, "la pasada siguiente no cuenta de nuevo");
+  assert.deepEqual(await E.forzarElecciones(client, chat), { ok: false, error: "La elección ya está dando un paso: esperá a que salga el anuncio." });
+  assert.equal(pendientes.length, 1);
+  pendientes.shift()();
+  assert.equal(await primera, true);
+  assert.equal(enviados().filter((e) => /ESCRUTINIO/.test(textoDe(e))).length, 1);
+  assert.equal(fila(chat).mandatos, 1);
+  assert.equal(eleccion(chat).estado, "cerrada");
+  assert.equal(saldo(chat, CARLA), 450, "Carla pagó su sobre y ninguna multa");
+});
