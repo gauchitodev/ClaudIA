@@ -124,6 +124,16 @@ test("casino: límites de apuesta y tope diario", () => {
   assert.equal(gastadoHoy, 0);
 });
 
+// With no race open, the odds shown with "¿A qué caballo?" were of a race rolled and thrown away: the next bet opened
+// another, with odds of its own, charged before anyone saw them.
+test("carrera: sin carrera abierta, el caballo que no existe no muestra cuotas que no van a ser", () => {
+  const chat = "carrera-cerrada@g.us";
+  const r = K.apostarCarrera(chat, "a", 20, "pegaso", () => {});
+  assert.match(r.error, /\n3\. 🐴 Charrúa\n/);
+  assert.doesNotMatch(r.error, / x\d/);
+  assert.equal(K.carreras.has(chat), false);
+});
+
 test("carrera: cuotas, apuestas, narración y pago", async () => {
   K._rng.randomInt = (min) => min;
   K.CARRERA.SEGUNDOS = 0.05;
@@ -133,6 +143,7 @@ test("carrera: cuotas, apuestas, narración y pago", async () => {
   assert.ok(r1.abre && /Relámpago x4\.6/.test(r1.mensaje));
   assert.match(K.apostarCarrera(G, "b", 30, "tormenta", (x) => (largada = x)).mensaje, /apostó 30 a Tormenta/);
   assert.match(K.apostarCarrera(G, "b", 5, "pegaso", () => {}).error, /¿A qué caballo\?/);
+  assert.match(K.apostarCarrera(G, "b", 5, "pegaso", () => {}).error, /Tormenta x\d/, "con la carrera abierta, sus cuotas");
   await esperar(150);
   assert.equal(largada.cuadros.length, 3);
   assert.match(largada.cuadros[2], /Ganó 🏇 Relámpago/);
