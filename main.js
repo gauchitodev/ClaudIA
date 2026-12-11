@@ -31,7 +31,7 @@ import { conexion } from "./lib/conexion.js";
 import { fueraDeDifusion } from "./lib/difusion.js";
 import { ponerParcheAlArrancar } from "./lib/parche-baileys.js";
 import { revisarAlArrancar } from "./lib/paquetes.js";
-import { esperaReconexion, seRinde, contarRechazo, frenaPorRechazo, hayRed, horaCorta, callarRuidoSignal, RECONEXION } from "./lib/reconexion.js";
+import { esperaTrasCierre, REEMPLAZADA, seRinde, contarRechazo, frenaPorRechazo, hayRed, horaCorta, callarRuidoSignal, RECONEXION } from "./lib/reconexion.js";
 
 callarRuidoSignal();
 
@@ -164,11 +164,12 @@ async function startBot() {
       const motivo = [lastDisconnect?.error?.message, datoCierre?.tag, datoCierre?.attrs && JSON.stringify(datoCierre.attrs)].filter(Boolean).join(" · ");
       // Turned away for its version (lib/version-wa.js): asked again on the way back, not kept for the whole process.
       if (codigo === VERSION_WA.RECHAZADA) versionWA = null;
-      const espera = esperaReconexion(intentosReconexion);
+      const espera = esperaTrasCierre(intentosReconexion, codigo);
       const duro = intentosReconexion === 1 && horaConexion ? `Aguantó ${Math.round((Date.now() - horaConexion) / 1000)}s conectado. ` : "";
       const intento = intentosReconexion;
       hayRed().then((red) => {
-        console.log(`⚠️ ${horaCorta()} Conexión cerrada (código ${codigo}, red: ${red}${motivo ? `, motivo: ${motivo}` : ""}). ${duro}Reconectando en ${espera / 1000}s (intento ${intento}/${RECONEXION.MAX_INTENTOS})...`);
+        const reemplazada = codigo === REEMPLAZADA ? "Otra conexión con mi sesión me reemplazó: ¿hay otra copia del bot corriendo con estas credenciales? " : "";
+        console.log(`⚠️ ${horaCorta()} Conexión cerrada (código ${codigo}, red: ${red}${motivo ? `, motivo: ${motivo}` : ""}). ${duro}${reemplazada}Reconectando en ${espera / 1000}s (intento ${intento}/${RECONEXION.MAX_INTENTOS})...`);
       });
       // Never inside a broadcast (lib/difusion.js): a send of one that fails may be what closes the connection, and a
       // socket opened in its context would hand every message that comes in after it the broadcast's wait.

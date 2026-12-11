@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { esperaReconexion, seRinde, contarRechazo, frenaPorRechazo, hayRed, esRuidoSignal, callarRuidoSignal, RECONEXION, _dep } from "../lib/reconexion.js";
+import * as R from "../lib/reconexion.js";
 
 test("la espera crece de a 5 s y no pasa del minuto", () => {
   assert.equal(esperaReconexion(1), 5000);
@@ -60,4 +61,17 @@ test("se frena tras cinco rechazos seguidos de WhatsApp, y un corte de red vuelv
   assert.equal(frenaPorRechazo(n), true);
   assert.equal(contarRechazo(0, undefined), 0);
   assert.equal(contarRechazo(0, 503), 0);
+});
+
+// 440: WhatsApp gave the session to another connection with the same credentials. Coming back in 5 s took it back,
+// the other did the same, for ever: after a 440 it waits five minutes; any other close, as always.
+test("tras un 440 (otra conexión con la misma sesión) espera cinco minutos; tras otro cierre, lo de siempre", async () => {
+  const { DisconnectReason } = await import("@whiskeysockets/baileys");
+  assert.equal(R.REEMPLAZADA, DisconnectReason.connectionReplaced);
+  assert.equal(R.esperaTrasCierre(1, 440), 5 * 60 * 1000);
+  assert.equal(R.esperaTrasCierre(30, 440), 5 * 60 * 1000);
+  assert.equal(R.esperaTrasCierre(1, 428), R.esperaReconexion(1));
+  assert.equal(R.esperaTrasCierre(3, "desconocido"), R.esperaReconexion(3));
+  const main = (await import("fs")).readFileSync(new URL("../main.js", import.meta.url), "utf8");
+  assert.match(main, /const espera = esperaTrasCierre\(intentosReconexion, codigo\);/, "main.js la usa");
 });
