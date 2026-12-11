@@ -337,3 +337,31 @@ test("el cierre del mes y de la semana: con la diversión apagada se cierran sin
   assert.ok(anuncios.some((t) => /^📣 \*LO MÁS VOTADO DE /.test(t)), JSON.stringify(anuncios));
   assert.deepEqual(premios(CON).sort(), ["ganador_mes", "ganador_mes", "top_semana_quejadelunes"], "el más votado y el más activo, y lo más votado de la semana");
 });
+
+// .recap on demand asked the AI each time (up to 150 of the week's messages) and mentioned some ten people: twenty in a
+// row were twenty of each. A group waits 15 minutes between two, and two at once are one.
+test(".recap a pedido: uno cada 15 minutos por grupo, y dos a la vez son uno", async () => {
+  const Recap = await import("../plugins/recap.js");
+  const chat = "actividad-recap-pedido@g.us";
+  F.initDataDB({ sender: "u@lid", senderJid: "", pushName: "U", chat });
+  F.sumarMensajeDiario(chat, "u", A.claveDia());
+  const textos = [];
+  const recaps = [];
+  const client = { sendText: async (c, texto) => textos.push(texto), sendMessage: async (c, msg) => recaps.push(msg) };
+  const m = { chat, sender: "u@lid", isGroup: true };
+  await Promise.all([Recap.default.run(m, { client }), Recap.default.run(m, { client })]);
+  await Recap.default.run(m, { client });
+  assert.equal(recaps.length, 1, "un solo recap");
+  assert.equal(textos.length, 2);
+  for (const texto of textos) assert.match(texto, /El recap de la semana ya salió hace un rato, acá arriba\. Otro en 15 min\./);
+
+  // Past the wait, another.
+  const espera = Recap.RECAP_PEDIDO.ESPERA_MS;
+  Recap.RECAP_PEDIDO.ESPERA_MS = 0;
+  try {
+    await Recap.default.run(m, { client });
+  } finally {
+    Recap.RECAP_PEDIDO.ESPERA_MS = espera;
+  }
+  assert.equal(recaps.length, 2);
+});
