@@ -1,4 +1,4 @@
-import TicTacToe from "../lib/ttt.js";
+import TicTacToe, { barrerSalas } from "../lib/ttt.js";
 import { juegaCuatroEnLinea } from "../lib/cuatro-en-linea.js";
 import { marcarMensajeDeJuego } from "../lib/mensajes-de-juego.js";
 import txt from "../lib/strings.js";
@@ -19,6 +19,7 @@ plugin.run = async (m, { client, text, chat }) => {
   // (plugins/fun-4enlinea.js asks the same of the tic-tac-toe).
   if (juegaCuatroEnLinea(m.sender)) return client.sendText(m.chat, "Estás jugando al 4 en línea: terminá esa partida primero.", m);
   client.game = client.game ? client.game : {};
+  barrerSalas(client.game);
   if (Object.values(client.game).find((room) => room.id.startsWith("tictactoe") && [room.game.playerX, room.game.playerO].includes(m.sender))) return client.sendText(m.chat, txt.tttSalaExistente, m);
   // It only joins rooms waiting in THIS chat: someone from another group used to be able to walk into the game.
   let room = Object.values(client.game).find((room) => room.state === "WAITING" && room.x === m.chat);
@@ -26,6 +27,7 @@ plugin.run = async (m, { client, text, chat }) => {
     room.o = m.chat;
     room.game.playerO = m.sender;
     room.state = "PLAYING";
+    room.ultimo = Date.now();
     const arr = room.game.render().map((v) => {
       return {
         X: "❎",
@@ -65,8 +67,12 @@ plugin.run = async (m, { client, text, chat }) => {
       o: "",
       game: new TicTacToe(m.sender, "o"),
       state: "WAITING",
+      ultimo: Date.now(),
     };
     if (text) room.name = text;
+    // In before the sign is sent: registered after it, a second .ttt in that wait found no room waiting and opened
+    // another, two players each waiting in their own.
+    client.game[room.id] = room;
     const caption = `❌ 𝙅𝙐𝙀𝙂𝙊 𝙏𝙍𝙀𝙎 𝙀𝙉 𝙍𝘼𝙔𝘼 ⭕
 🕹️Para ser segundo jugador, ponga .ttt
 
@@ -82,7 +88,6 @@ plugin.run = async (m, { client, text, chat }) => {
 `;
     await client.sendText(m.chat, caption, m);
   }
-  client.game[room.id] = room;
 };
 
 export default plugin;

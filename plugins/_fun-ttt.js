@@ -1,4 +1,5 @@
 import { marcarMensajeDeJuego, citaOtroJuego } from "../lib/mensajes-de-juego.js";
+import { barrerSalas } from "../lib/ttt.js";
 
 // The tic-tac-toe's moves: a plain number from 1 to 9, or a word to give up, from whoever plays in the chat's room.
 // One message, one game (plugin.jugadas, hooksEnOrden in load-functions.js): what it takes it marks
@@ -12,6 +13,7 @@ const FICHAS = { X: "❎", O: "⭕", 1: "1️⃣", 2: "2️⃣", 3: "3️⃣", 4
 plugin.before = async (m, { client }) => {
   if (!m.isGroup || !m.text) return;
   client.game = client.game ? client.game : {};
+  barrerSalas(client.game);
   // Only the room of this chat: a number written in another group, or in private, used to count as a move, and moved
   // the room over there. Both players sit in the same chat since .ttt joins only rooms waiting in it.
   const room = Object.values(client.game).find((r) => r.id?.startsWith("tictactoe") && r.game && r.state === "PLAYING" && (r.x === m.chat || r.o === m.chat) && [r.game.playerX, r.game.playerO].includes(m.sender));
@@ -32,6 +34,7 @@ plugin.before = async (m, { client }) => {
     await client.sendText(m.chat, { "-3": "El juego ha terminado", "-2": "Inválido", "-1": "Posición inválida", 0: "Posición inválida" }[ok], m);
     return;
   }
+  room.ultimo = Date.now();
   if (m.sender === room.game.winner) isWin = true;
   else if (room.game.board === 511) isTie = true;
   const arr = room.game.render().map((v) => FICHAS[v]);

@@ -142,6 +142,22 @@ test("ta-te-ti: sus tableros y sus jugadas son del juego, y solo en el chat de l
   delete client.game[sala.id];
 });
 
+// The room was registered once its sign was sent: two .ttt at once opened two, each player waiting in their own. And
+// no room ever expired: one nobody joined kept its player out of any other game until a restart.
+test("ta-te-ti: dos .ttt juntos arman una partida, y una sala sin jugadas vence", async () => {
+  const { TTT } = await import("../lib/ttt.js");
+  await Promise.all([CARLA, DANI].map((quien) => Ttt.run(mensaje(quien, ".ttt"), { client, text: "", chat: { games: 1 } })));
+  const salas = Object.values(client.game);
+  assert.deepEqual(salas.map((sala) => [sala.state, sala.game.playerX, sala.game.playerO]), [["PLAYING", CARLA, DANI]]);
+
+  salas[0].ultimo = Date.now() - TTT.INACTIVIDAD_MS - 1;
+  const suelto = await pasar(mensaje(CARLA, "5"));
+  assert.deepEqual(Object.keys(client.game), [], "la abandonada se va");
+  assert.equal(suelto.respuestaDeJuego, undefined, "y su número ya no es una jugada");
+  await Ttt.run(mensaje(CARLA, ".ttt"), { client, text: "", chat: { games: 1 } });
+  assert.deepEqual(Object.values(client.game).map((sala) => sala.state), ["WAITING"], "puede abrir otra");
+});
+
 test("trivia: con una ronda abierta, «A ver claudia, ¿qué opinás?» es charla; «c, claudia» es una respuesta", async () => {
   Tr.abrirRonda(G, { tipo: "trivia", pregunta: TRIVIA, mensajeId: "TRIVIA-3", segundos: 30, client });
   const charla = await pasar(mensaje(ANA, "A ver claudia, ¿qué opinás?"));
