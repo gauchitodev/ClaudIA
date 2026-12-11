@@ -4,7 +4,7 @@ import { mismaPersona, lidDe } from "../lib/identidad.js";
 import { modoDeNombre, nombrandoPor } from "../lib/menciones.js";
 
 const plugin = {};
-plugin.cmd = ["vendo", "vender", "compro", "catalogo", "buscar", "vendido", "baja", "reservado", "sigue", "precio", "editar", "corregir", "mias", "avisame"];
+plugin.cmd = ["vendo", "vender", "compro", "catalogo", "buscar", "vendido", "baja", "bajar", "reservado", "sigue", "precio", "editar", "corregir", "mias", "avisame"];
 plugin.onlyGroup = true;
 
 // .vendo / .compro: with nothing → that type's catalogue; with text → it posts; quoting a message → it posts what
@@ -55,7 +55,9 @@ plugin.run = async (m, { client, command, args, text, isMod, participants }) => 
   // A moderator's .baja may name a person instead of a post: with a mention, or replying to a message of theirs
   // (not to one of the bot's, which is what "todas" answers).
   const dePersona = { mencionados: m.mentionedJid || [], autorCitado: citado && !citado.fromMe && !citado.isBaileys ? citado.sender || null : null };
-  return contestar(cambiarPorComando(m.chat, m.sender, isMod, command, text, citado?.id || null, Date.now(), dePersona));
+  // .bajar is how people say it too ("bajar la publicación"): the same thing as .baja, a moderator's included.
+  const accion = command === "bajar" ? "baja" : command;
+  return contestar(cambiarPorComando(m.chat, m.sender, isMod, accion, text, citado?.id || null, Date.now(), dePersona));
 };
 
 // .vendo / .compro with no text, quoting a message: it posts what the quoted message says, under the name of

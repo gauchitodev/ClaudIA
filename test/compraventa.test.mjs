@@ -465,10 +465,10 @@ test("compraventa: .catalogo numero lleva el teléfono de quien publicó, el que
   assert.deepEqual(ultimoEnviado().msg.mentions, ["111@lid"]);
 });
 
-test("compraventa: quedaron solo los comandos que se usan, más .vender como alias de .vendo", () => {
+test("compraventa: quedaron solo los comandos que se usan, más .vender y .bajar como alias de .vendo y .baja", () => {
   // With the ones that correct a post: .precio, .editar and its other name, .corregir
   // (test/compraventa-corregir.test.mjs).
-  assert.deepEqual(Cmd.cmd, ["vendo", "vender", "compro", "catalogo", "buscar", "vendido", "baja", "reservado", "sigue", "precio", "editar", "corregir", "mias", "avisame"]);
+  assert.deepEqual(Cmd.cmd, ["vendo", "vender", "compro", "catalogo", "buscar", "vendido", "baja", "bajar", "reservado", "sigue", "precio", "editar", "corregir", "mias", "avisame"]);
   // The tests call Cmd.run with the command directly, never through plugin.cmd: without this check, half of
   // plugin.cmd could be deleted and the suite would stay green.
   for (const viejo of ["busco", "publicaciones", "publicacion", "publicación", "conseguido", "mispublicaciones", "alertas"]) {

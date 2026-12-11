@@ -127,6 +127,19 @@ test("una baja propia, o del autor, sigue siendo una baja común: la reactiva qu
   assert.deepEqual(estados(chat, [suya]), ["vendida"]);
 });
 
+// .bajar is how people say it too: it's .baja, with whatever .baja does, a moderator's included.
+test(".bajar hace lo mismo que .baja: la propia, la ajena de un moderador con su motivo, y todas las de una persona", async () => {
+  const chat = grupo("retirar-bajar@g.us");
+  const suya = publicar(chat, "silla gamer $ 3.000");
+  const ajena = publicar(chat, "lámpara de pie $ 700", { quien: "333@lid" });
+  const [una, otra] = ["bici rodado 26 $ 4.000", "mesa ratona $ 900"].map((t) => publicar(chat, t, { quien: "333@lid" }));
+  assert.deepEqual(await comando(chat, "111@lid", "bajar", String(suya)), [{ text: `🗑️ Listo, di de baja la #${suya}.` }]);
+  assert.deepEqual(await comando(chat, "222@lid", "bajar", `${ajena} es una estafa`, MOD), [{ text: SACO("333", `tu #${ajena}`, "es una estafa"), mentions: ["333@lid"] }]);
+  assert.deepEqual(await comando(chat, "222@lid", "bajar", "@333 spam", { ...MOD, mentionedJid: ["333@lid"] }), [{ text: SACO("333", `tus #${una} y #${otra}`, "spam"), mentions: ["333@lid"] }]);
+  assert.deepEqual(estados(chat, [suya, ajena, una, otra]), ["cerrada", "retirada", "retirada", "retirada"]);
+  assert.deepEqual([F.getPublicacion(chat, ajena).motivo, F.getPublicacion(chat, una).motivo], ["es una estafa", "spam"]);
+});
+
 // One its author closed, sold or let expire, they could bring back with .sigue: a moderator's take-down holds for those
 // too.
 test("un moderador retira también la que ya no estaba en pie, para que no vuelva", async () => {
