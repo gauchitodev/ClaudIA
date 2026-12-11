@@ -619,6 +619,7 @@ test("cuando le hablan y en sus vistazos le llega el diario del grupo, si está 
 
 test("la ronda del diario corre antes de que la memoria suelte lo de hace más de seis horas", () => {
   const fuente = fs.readFileSync(new URL("../lib/tareas-programadas.js", import.meta.url), "utf8");
-  const [ronda, poda] = [fuente.indexOf("chequearDiario()"), fuente.indexOf("podarMemoria()")];
-  assert.ok(ronda > 0 && ronda < poda, "chequearDiario() va antes que podarMemoria()");
+  // Started at once by unaALaVez (one pass at a time), before the pruning, right below.
+  const [ronda, poda] = [fuente.indexOf('unaALaVez("diario", chequearDiario)'), fuente.indexOf("podarMemoria()")];
+  assert.ok(ronda > 0 && ronda < poda, "chequearDiario va antes que podarMemoria()");
 });

@@ -438,5 +438,5 @@ test("batería baja: pasado el 15 %, el aviso del cargador que no da abasto vuel
 
 test("consistencia: las tareas de cada 5 minutos miran la batería", () => {
   const fuente = fs.readFileSync(new URL("../lib/tareas-programadas.js", import.meta.url), "utf8");
-  assert.match(fuente, /chequearBateriaBaja\(\)\.catch/);
+  assert.match(fuente, /unaALaVez\("batería", chequearBateriaBaja\)\.catch/);
 });

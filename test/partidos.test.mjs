@@ -877,7 +877,7 @@ test("los recordatorios se reintentan por tarjeta, sin repetir la que ya salió"
 // lib/tareas-programadas.js can't be run in a test (it sets timers): its source is read.
 test("consistencia: las tareas de cada 5 minutos dan el último llamado", () => {
   const fuente = fs.readFileSync(new URL("../lib/tareas-programadas.js", import.meta.url), "utf8");
-  assert.match(fuente, /chequearUltimosLlamados\(\)\.catch/);
+  assert.match(fuente, /unaALaVez\("último llamado", chequearUltimosLlamados\)\.catch/);
 });
 
 // ---------- the commands ----------
