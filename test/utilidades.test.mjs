@@ -381,6 +381,47 @@ test("backup con la copia real de SQLite, rotación y envío semanal", async () 
   assert.equal(await Av.avisarOwner("hola", "k", 60e3), false);
 });
 
+// A damaged database was copied seven days running and pushed every good copy out, with nobody ever opening one: the
+// copy is checked before it takes its name. And a weekly send that failed was tried again on every pass, 5 minutes
+// apart, reading the whole file each time: an hour later now.
+test("backup: una copia dañada no pisa ni rota las buenas, y el envío que falla espera una hora", async () => {
+  const hoy = B.ultimoBackup();
+  const antes = fs.readdirSync(B.BACKUP.CARPETA).filter((f) => f.endsWith(".db")).sort();
+  const backupReal = db.backup;
+  db.backup = async (destino) => fs.writeFileSync(destino, "esto no es una base de SQLite, aunque lo parezca".repeat(100));
+  try {
+    await assert.rejects(B.hacerBackup(), /la copia salió dañada/);
+  } finally {
+    db.backup = backupReal;
+  }
+  assert.deepEqual(fs.readdirSync(B.BACKUP.CARPETA).filter((f) => f.endsWith(".db")).sort(), antes, "ni la de hoy ni las viejas se tocan");
+  assert.equal(fs.statSync(hoy.archivo).size, hoy.bytes);
+  assert.ok(!fs.readdirSync(B.BACKUP.CARPETA).some((f) => f.endsWith(".tmp")));
+
+  db.prepare(`DELETE FROM periodos_cerrados WHERE chat = 'backup'`).run();
+  const envio = conexion.client.sendFile;
+  let intentos = 0;
+  conexion.client.sendFile = async () => {
+    intentos++;
+    throw new Error("se cortó");
+  };
+  const errorReal = console.error;
+  console.error = () => {};
+  try {
+    await B.chequearBackupProgramado();
+    await B.chequearBackupProgramado();
+    assert.equal(intentos, 1, "la pasada siguiente no lo vuelve a intentar");
+    assert.ok(B.envioSemanal.reintentarDesde > Date.now() + 50 * 60 * 1000);
+  } finally {
+    conexion.client.sendFile = envio;
+    console.error = errorReal;
+  }
+  B.envioSemanal.reintentarDesde = 0; // the hour went by
+  const enviados = globalThis.enviados.length;
+  await B.chequearBackupProgramado();
+  assert.equal(globalThis.enviados.length, enviados + 1, "pasada la hora, sale");
+});
+
 // A config edited by hand can start with an empty owner (config.example.toml comes with owners = [""]): the notices and
 // the weekly backup went to nobody.
 test("avisos al owner: van al primer owner con número, aunque el primero esté vacío", async () => {
