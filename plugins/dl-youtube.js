@@ -20,6 +20,10 @@ import { conexion } from "../lib/conexion.js";
 const execFileAsync = promisify(execFile);
 // Swappable in the tests, like lib/ytdlp.js: a fake yt-dlp instead of the real one.
 export const _dep = { ejecutar: execFileAsync };
+// The longest a song or a video of .play and .video can be, and the most it can weigh: ".play lluvia 10 horas" downloaded
+// hundreds of MB, converted them on the tablet's disk and read them whole into memory to send them. yt-dlp leaves out
+// what goes past them (--match-filters, --max-filesize; a live has no duration, and is left out too).
+export const DESCARGA_YT = { MAX_SEGUNDOS: 15 * 60, MAX_MB: 50 };
 const ytDlpPath = path.resolve(RUTA_YT_DLP);
 const cookiesPath = path.resolve("cookies.txt");
 const cookiesArgs = existsSync(cookiesPath) ? ["--cookies", cookiesPath] : [];
@@ -145,6 +149,9 @@ export async function descargarMultimedia({ client, chat, usuario, texto, tipo, 
     return `\n🪙 Te devolví los ${pagoPorSaltar} UruCoins de saltar la espera.`;
   };
 
+  // How many candidates were tried, and how many of them yt-dlp left out for being too long or too heavy.
+  let intentos = 0;
+  let largos = 0;
   const intentarCandidato = async (candidato) => {
     try {
       const format = isAudio ? "bestaudio/18/best" : "worst/18";
@@ -156,9 +163,10 @@ export async function descargarMultimedia({ client, chat, usuario, texto, tipo, 
 
       // Arguments handed straight to yt-dlp, with no shell in between, like the searches below: the URL comes from a
       // search result and is safe today, but a command string would read it as shell syntax, $(...) included.
-      const argumentos = ["-f", format, ...postProcess, ...cookiesArgs, "--no-warnings", "-o", outputTemplate, candidato.url];
+      const argumentos = ["-f", format, "--match-filters", `duration < ${DESCARGA_YT.MAX_SEGUNDOS}`, "--max-filesize", `${DESCARGA_YT.MAX_MB}M`, ...postProcess, ...cookiesArgs, "--no-warnings", "-o", outputTemplate, candidato.url];
       // With a timeout: a hung download used to block the whole queue until the bot was restarted.
-      const { stderr } = await _dep.ejecutar(ytDlpPath, argumentos, { timeout: 10 * 60 * 1000, maxBuffer: 10 * 1024 * 1024 }).catch((error) => ({
+      intentos++;
+      const { stdout, stderr } = await _dep.ejecutar(ytDlpPath, argumentos, { timeout: 10 * 60 * 1000, maxBuffer: 10 * 1024 * 1024 }).catch((error) => ({
         stdout: error.stdout || "",
         stderr: error.stderr || error.message || "",
       }));
@@ -174,6 +182,12 @@ export async function descargarMultimedia({ client, chat, usuario, texto, tipo, 
       const foundFile = tmpFiles.find((f) => f.startsWith(randomFileName));
 
       if (!foundFile) {
+        // Too long or too heavy: yt-dlp says so and downloads nothing.
+        if (/does not pass filter|max-filesize/i.test(`${stdout}\n${stderr}`)) {
+          largos++;
+          console.error(`[dl-youtube] "${candidato.title}" (${candidato.fuente}) dura más de ${DESCARGA_YT.MAX_SEGUNDOS / 60} min o pesa más de ${DESCARGA_YT.MAX_MB} MB: no la bajo.`);
+          return false;
+        }
         console.error(`[dl-youtube] archivo de "${candidato.title}" (${candidato.fuente}) no se encontró tras descargar.`);
         return false;
       }
@@ -256,7 +270,8 @@ export async function descargarMultimedia({ client, chat, usuario, texto, tipo, 
 
     if (filtradosSC.length > 0 && (await probarLista(filtradosSC, miniaturaRef))) return true;
 
-    await fallar("❌ Probé varias opciones en YouTube y SoundCloud y ninguna se pudo descargar. Probá con otro título o de nuevo más tarde.");
+    if (largos && largos === intentos) await fallar(`❌ Lo que encontré dura más de ${DESCARGA_YT.MAX_SEGUNDOS / 60} minutos o pesa más de ${DESCARGA_YT.MAX_MB} MB, y no lo bajo. Probá con otro título.`);
+    else await fallar("❌ Probé varias opciones en YouTube y SoundCloud y ninguna se pudo descargar. Probá con otro título o de nuevo más tarde.");
     return false;
   } catch (error) {
     console.log(`Error en plugin de youtube:`, error.message);

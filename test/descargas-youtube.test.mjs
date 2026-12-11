@@ -12,6 +12,8 @@ let F, D, COINS, colaDescargas;
 const YO = "yo@lid";
 let resultados = []; // what the YouTube search finds: [{ title, id, thumbnail? }]
 let bajadaFalla = false;
+let bajadaLarga = false; // what's found lasts hours
+const descargas = []; // the arguments of each download
 const logReal = console.log;
 const errorReal = console.error;
 
@@ -32,7 +34,10 @@ before(async () => {
       const lineas = resultados.map((r) => JSON.stringify({ title: r.title, webpage_url: `https://www.youtube.com/watch?v=${r.id}`, thumbnail: r.thumbnail ?? null, id: r.id }));
       return { stdout: lineas.join("\n"), stderr: "" };
     }
+    descargas.push(args);
     if (bajadaFalla) return { stdout: "", stderr: "ERROR: Sign in to confirm you're not a bot" };
+    // Like yt-dlp with --match-filters: what doesn't pass it is left out, said on stdout, and nothing is downloaded.
+    if (bajadaLarga) return { stdout: `[download] ${args.at(-1)} does not pass filter (duration < 900), skipping ..`, stderr: "" };
     fs.writeFileSync(args[args.indexOf("-o") + 1].replace("%(ext)s", "m4a"), "audio");
     return { stdout: "", stderr: "" };
   };
@@ -44,6 +49,7 @@ after(() => {
 beforeEach(() => {
   resultados = [];
   bajadaFalla = false;
+  bajadaLarga = false;
 });
 
 // The download runs in the global queue, after the command answers.
@@ -221,4 +227,21 @@ test("la conexión se cae con temas en la cola: salen todos por la conexión nue
   } finally {
     conexion.client = vieja;
   }
+});
+
+// ".play lluvia 10 horas" downloaded hundreds of MB, converted them on the tablet's disk and read them whole into
+// memory: yt-dlp is asked to leave out what lasts more than 15 minutes or weighs more than 50 MB, and when all it finds
+// is like that, it's said.
+test(".play y .video no bajan lo que dura más de 15 minutos o pesa más de 50 MB, y lo dicen", async () => {
+  resultados = [{ title: "Lluvia 10 horas", id: "lllllllllll" }];
+  descargas.length = 0;
+  bajadaLarga = true;
+  assert.match(await pedir("play", { enEspera: false }), /❌ Lo que encontré dura más de 15 minutos o pesa más de 50 MB, y no lo bajo\. Probá con otro título\./);
+  const args = descargas.at(-1);
+  assert.equal(args[args.indexOf("--match-filters") + 1], "duration < 900");
+  assert.equal(args[args.indexOf("--max-filesize") + 1], "50M");
+
+  // A song of a few minutes goes as always.
+  bajadaLarga = false;
+  assert.match(await pedir("play", { enEspera: false }), /✅ Ahí tenés, bo\. \*Lluvia 10 horas\*/);
 });
