@@ -473,3 +473,42 @@ test("la pausa entre dos stickers de respuesta sobrevive a una recarga del plugi
   await Recargado.enCurso;
   assert.equal(globalThis.enviados.length, 1, "recargado, no contesta el siguiente enseguida");
 });
+
+// A sticker as Baileys hands it over, through the real serializer (lib/wa-socket.js). The first message someone sends
+// in a group after their key changes comes with the key ahead of what it carries ({ senderKeyDistributionMessage,
+// stickerMessage, messageContextInfo }), and its media went unseen: m.download() gave a bare null instead of a promise,
+// and the hook broke on it with "Cannot read properties of null (reading 'catch')" (seen in production).
+test("un sticker que llega con la clave del que lo manda se guarda igual, sin romper el gancho", async () => {
+  const { proto } = await import("@whiskeysockets/baileys");
+  const { serialize, smsg } = await import("../lib/wa-socket.js");
+  serialize();
+  const decodificado = (o) => proto.Message.decode(proto.Message.encode(o).finish());
+  const chat = nuevoGrupo();
+  const buffer = webp("con-clave");
+  const client = { ...clienteFalso(), downloadM: async (media) => (media?.url ? buffer : Buffer.alloc(0)) };
+  // The way Baileys joins the two pieces of a group message (Utils/decode-wa-message.js): the key's, then the content's.
+  const message = decodificado({ senderKeyDistributionMessage: { groupId: chat, axolotlSenderKeyDistributionMessage: Buffer.from("clave") } });
+  Object.assign(message, decodificado({ stickerMessage: { url: "https://127.0.0.1:9/sticker", mediaKey: Buffer.from("k"), mimetype: "image/webp", fileLength: buffer.length }, messageContextInfo: { deviceListMetadataVersion: 2 } }));
+  const m = smsg(client, { key: { remoteJid: chat, fromMe: false, id: "CLAVE1", participant: "ana@lid" }, message });
+  assert.equal(m.mtype, "stickerMessage");
+  assert.equal(m.mediaType, "stickerMessage");
+
+  const errores = [];
+  const original = console.error;
+  console.error = (...a) => errores.push(a.map(String).join(" "));
+  try {
+    await Hook.before(m, { client, chat: {}, user: {}, isMod: false, isOwner: false });
+    await Hook.enCurso;
+  } finally {
+    console.error = original;
+  }
+  assert.deepEqual(errores, []);
+  assert.equal(S.cuantosStickers(chat), 1, "y queda guardado");
+
+  // With nothing to download, download() is a promise all the same, with null: the message's and the quoted one's.
+  const texto = smsg(client, { key: { remoteJid: chat, fromMe: false, id: "TEXTO1", participant: "ana@lid" }, message: decodificado({ extendedTextMessage: { text: "hola", contextInfo: { stanzaId: "X", participant: "beto@lid", quotedMessage: { conversation: "chau" } } } }) });
+  for (const descarga of [texto.download(), texto.quoted.download()]) {
+    assert.ok(descarga instanceof Promise);
+    assert.equal(await descarga, null);
+  }
+});
