@@ -286,3 +286,27 @@ test("hashtags: uno repetido cuenta una vez, y el mensaje tiene una sola respues
   assert.equal(globalThis.enviados.length, 1, "una sola respuesta");
   assert.match(globalThis.enviados[0].msg.text, /^⭐ \*Recomendación #1\* registrada\..*\n😤 \*Queja de Lunes #1\* registrada\./);
 });
+
+// The group's own link forgave the whole message once its code was anywhere in it: another group's link next to it
+// went through, and so did a channel's, its check never reached.
+test("anti-link de grupos: el link del propio grupo no perdona otro que venga al lado", async () => {
+  const antiGrupos = (await import("../plugins/_anti-Link-grupos-canales.js")).default;
+  const correr = async (texto, chat = {}) => {
+    const client = cliente();
+    client.groupInviteCode = async () => "PROPIO123456";
+    const m = mensaje("777@lid", texto);
+    await antiGrupos.before(m, { client, participants: [{ id: "777@lid" }], isMod: false, isOwner: false, isBotAdmin: true, chat: { antiGroups: 1, ...chat } });
+    return { borrado: m.borrado === true, sacados: client.acciones, dijo: globalThis.enviados.map((e) => e.msg?.text) };
+  };
+  const propio = await correr("vengan a chat.whatsapp.com/PROPIO123456");
+  assert.deepEqual(propio, { borrado: false, sacados: [], dijo: ["El link es de este mismo grupo 😄"] });
+  assert.equal((await correr("chat.whatsapp.com/invite/PROPIO123456")).borrado, false, "el formato viejo, con /invite/");
+
+  const conOtro = await correr("chat.whatsapp.com/PROPIO123456 y chat.whatsapp.com/SPAM98765432");
+  assert.deepEqual([conOtro.borrado, conOtro.sacados], [true, ["remove 777@lid"]]);
+
+  const conCanal = await correr("chat.whatsapp.com/PROPIO123456 whatsapp.com/channel/SPAM98765432", { antiChannels: 1 });
+  assert.equal(conCanal.borrado, true, "el de canal se chequea igual");
+  assert.deepEqual(conCanal.sacados, [], "por un canal se borra, no se saca");
+  assert.ok(!conCanal.dijo.includes("El link es de este mismo grupo 😄"));
+});
