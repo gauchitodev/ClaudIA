@@ -1,6 +1,25 @@
 import { existsSync, mkdirSync, readdirSync, watch } from "fs";
 import { writeFile } from "fs/promises";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { cargados } from "./lib/plugins-cargados.js";
+
+const ejecutar = promisify(execFile);
+
+// git, the folder's watch and the timers, here so the tests can swap them.
+export const _dep = {
+  // The commit the checkout is at; null without git (not installed, or a copy that isn't a clone).
+  commit: async () => {
+    try {
+      return String((await ejecutar("git", ["rev-parse", "HEAD"], { timeout: 10000 })).stdout).trim() || null;
+    } catch {
+      return null;
+    }
+  },
+  vigilar: (carpeta, alCambiar) => watch(carpeta, { recursive: true }, alCambiar),
+  programar: (hacer, ms) => setTimeout(hacer, ms),
+  cancelar: (id) => clearTimeout(id),
+};
 
 // yt-dlp: the binary is downloaded to ./bin (git-ignored) if missing.
 // It used to live in node_modules/gs, and every npm ci wiped it.
@@ -21,10 +40,14 @@ export async function installYtDlp() {
   }
 }
 
+// The commit the plugins were loaded from, for watchPlugins: null without git.
+let commitAlCargar = null;
+
 // Every plugin of the folder, into lib/plugins-cargados.js, from scratch. The folder as recargarPlugin takes it: the
 // bot's own, or a whole path (the tests).
 export async function loadPlugins(carpeta = "./plugins/") {
   cargados.plugins = {};
+  commitAlCargar = await _dep.commit();
   const pluginFiles = readdirSync(carpeta).filter((file) => file.endsWith(".js"));
 
   for (const file of pluginFiles) {
@@ -64,11 +87,48 @@ export function hooksEnOrden(plugins) {
   return [...moderacion, ...trasModeracion, ...jugadas, ...resto, ...alFinal];
 }
 
-// Watch plugins for changes
-export function watchPlugins() {
-  watch("./plugins/", { recursive: true }, (eventType, filename) => {
+// The plugins again as their files change, without restarting the bot (main.js starts this once). A save, and git
+// writing a file, bring several events: they're gathered until the folder stays quiet for RECARGA.ESPERA_MS, and each
+// file is loaded once (the same failure used to come three times in a row).
+// Not when the code came with git (.actualizar, a hive's update, a git pull by hand): a plugin is loaded again, but not
+// what it imports, since lib/ and the rest stay as they were loaded (ES modules are kept), so the new plugin ran on the
+// old lib/, and one that asked lib/ for something new didn't load: «does not provide an export named 'barrerSalas'»,
+// updating to 3.25 on 2026-12-11. With a commit other than the one the plugins were loaded from, nothing is loaded
+// until the restart that comes with the update (by hand, the README's), and it says so once. A file edited by hand,
+// with no new commit, still loads as before.
+export const RECARGA = { ESPERA_MS: 2000 };
+const corto = (commit) => String(commit).slice(0, 7);
+
+export function watchPlugins(carpeta = "./plugins/") {
+  // Each file changed, with its event: "rename" once one says so, which is what tells a new plugin from a saved one.
+  const cambiados = new Map();
+  let espera = null;
+  // One batch after another, never two at once over the same plugins.
+  let cola = Promise.resolve();
+  // The new commit already told about.
+  let avisado = null;
+  const recargar = async (lote) => {
+    const ahora = commitAlCargar && (await _dep.commit());
+    if (ahora && ahora !== commitAlCargar) {
+      if (avisado !== ahora) {
+        avisado = ahora;
+        console.log(`🔄 Llegó código nuevo (${corto(commitAlCargar)} → ${corto(ahora)}): no recargo los plugins de a uno, que mezclarían código nuevo y viejo. Se cargan todos al reiniciar.`);
+      }
+      return;
+    }
+    for (const [filename, eventType] of lote) await recargarPlugin(filename, eventType, carpeta);
+  };
+  return _dep.vigilar(carpeta, (eventType, filename) => {
     if (!filename || !filename.endsWith(".js")) return;
-    recargarPlugin(filename, eventType);
+    cambiados.set(filename, cambiados.get(filename) === "rename" ? "rename" : eventType);
+    if (espera) _dep.cancelar(espera);
+    espera = _dep.programar(() => {
+      espera = null;
+      const lote = [...cambiados];
+      cambiados.clear();
+      cola = cola.then(() => recargar(lote)).catch((e) => console.error("❌ Error al recargar los plugins:", e));
+      return cola;
+    }, RECARGA.ESPERA_MS);
   });
 }
 

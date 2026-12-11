@@ -2,7 +2,7 @@ import { test, before } from "node:test";
 import assert from "node:assert/strict";
 import fs from "fs";
 import path from "path";
-import { fileURLToPath } from "url";
+import { fileURLToPath, pathToFileURL } from "url";
 import { prepararBase } from "./helpers.mjs";
 import { estadoDe } from "../lib/estado-de-plugins.js";
 import { cargados } from "../lib/plugins-cargados.js";
@@ -138,9 +138,167 @@ test("recarga: guardar el plugin del anti-flood en medio de una ráfaga no le re
   }
 });
 
-test("consistencia: watchPlugins recarga cada archivo con recargarPlugin", () => {
+// watchPlugins: what fs.watch says, gathered. A save brings several events, and git writing a file too: each file is
+// loaded once, when the folder has been quiet a while. And with a commit other than the one the plugins were loaded
+// from (an update: .actualizar, a hive's, a git pull by hand), nothing is loaded until the restart that comes with it:
+// a plugin loaded again runs on the lib/ there was, and one that asks it for something new doesn't load. Updating to
+// 3.25, fun-ttt.js said «does not provide an export named 'barrerSalas'», three times. Here with git, the watch and the
+// timers swapped (L._dep), each test in a folder of its own.
+const COMMIT_DE_ANTES = "6150baa".padEnd(40, "0");
+const COMMIT_NUEVO = "c609f83".padEnd(40, "1");
+async function vigilada(t, nombre, commits) {
+  const dir = `${path.resolve(nombre)}/`;
+  fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ type: "module" }));
+  const real = { ...L._dep };
+  const [logReal, errorReal, antes] = [console.log, console.error, cargados.plugins];
+  const dichos = [];
+  const errores = [];
+  const esperas = new Map();
+  let n = 0;
+  let alCambiar = null;
+  console.log = (...partes) => dichos.push(partes.join(" "));
+  console.error = (...partes) => errores.push(partes.join(" "));
+  Object.assign(L._dep, {
+    // What git says each time it's asked, the last one from then on: the first is the plugins' load.
+    commit: async () => (commits.length > 1 ? commits.shift() : commits[0]),
+    vigilar: (carpeta, hacer) => {
+      assert.equal(carpeta, dir);
+      alCambiar = hacer;
+      return { close() {} };
+    },
+    programar: (hacer, ms) => (esperas.set(++n, { hacer, ms }), n),
+    cancelar: (id) => esperas.delete(id),
+  });
+  t.after(() => {
+    Object.assign(L._dep, real);
+    console.log = logReal;
+    console.error = errorReal;
+    cargados.plugins = antes;
+  });
+  return {
+    dir,
+    dichos,
+    errores,
+    esperas,
+    escribir: (archivo, contenido) => fs.writeFileSync(path.join(dir, archivo), contenido),
+    empezar: async () => {
+      await L.loadPlugins(dir);
+      L.watchPlugins(dir);
+    },
+    // What fs.watch says about a file.
+    cambio: (archivo, evento = "change") => alCambiar(evento, archivo),
+    // The folder stayed quiet: what was waiting runs.
+    quieta: async () => {
+      const pendientes = [...esperas.values()];
+      esperas.clear();
+      for (const e of pendientes) await e.hacer();
+    },
+  };
+}
+
+test("recarga: los avisos de un guardado se juntan, y cada archivo se carga una vez, con la carpeta quieta", async (t) => {
+  const v = await vigilada(t, "plugins-vigilados", [COMMIT_DE_ANTES]);
+  v.escribir("uno.js", `export default { cmd: ["uno"], version: 1 };`);
+  await v.empezar();
+  assert.equal(cargados.plugins.uno.version, 1);
+
+  v.escribir("uno.js", `export default { cmd: ["uno"], version: 2 };`);
+  for (const evento of ["change", "change", "rename"]) v.cambio("uno.js", evento);
+  v.cambio("notas.txt");
+  assert.deepEqual([...v.esperas.values()].map((e) => e.ms), [L.RECARGA.ESPERA_MS], "una sola espera, desde el último aviso");
+  assert.equal(cargados.plugins.uno.version, 1, "nada hasta que la carpeta queda quieta");
+  await v.quieta();
+  assert.equal(cargados.plugins.uno.version, 2);
+  assert.deepEqual(v.dichos, ["♻️ Plugin actualizado: uno.js"], "una vez, no tres");
+
+  // A new one, as an editor writes it: created, then written.
+  v.escribir("dos.js", `export default { cmd: ["dos"] };`);
+  v.cambio("dos.js", "rename");
+  v.cambio("dos.js", "change");
+  await v.quieta();
+  assert.deepEqual(cargados.plugins.dos?.cmd, ["dos"]);
+  assert.deepEqual(v.dichos, ["♻️ Plugin actualizado: uno.js", "✅ Plugin añadido: dos.js"], "y uno.js no otra vez");
+  assert.deepEqual(v.errores, []);
+});
+
+// git can take its time on a tablet: a batch that comes while the one before waits for it goes after it, and the two
+// never load the same plugin at once (an older load finishing last would put the older version back).
+test("recarga: una tanda espera a que termine la anterior, aunque esa esté esperando a git", async (t) => {
+  const v = await vigilada(t, "plugins-en-fila", [COMMIT_DE_ANTES]);
+  v.escribir("cuatro.js", `export default { cmd: ["cuatro"], version: 1 };`);
+  await v.empezar();
+  let abrir;
+  const compuerta = new Promise((resolve) => (abrir = resolve));
+  let preguntas = 0;
+  L._dep.commit = () => (++preguntas === 1 ? compuerta.then(() => COMMIT_DE_ANTES) : Promise.resolve(COMMIT_DE_ANTES));
+  const tanda = (version) => {
+    v.escribir("cuatro.js", `export default { cmd: ["cuatro"], version: ${version} };`);
+    v.cambio("cuatro.js");
+    const [espera] = v.esperas.values();
+    v.esperas.clear();
+    return espera.hacer();
+  };
+  try {
+    tanda(2);
+    const segunda = tanda(3);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(preguntas, 1, "la segunda no arranca mientras la primera espera");
+    assert.equal(cargados.plugins.cuatro.version, 1);
+    abrir();
+    const fin = await Promise.race([segunda.then(() => "terminó"), new Promise((resolve) => setTimeout(resolve, 5000, "colgada").unref())]);
+    assert.equal(fin, "terminó");
+  } finally {
+    abrir();
+  }
+  assert.equal(preguntas, 2);
+  assert.equal(cargados.plugins.cuatro.version, 3);
+  assert.deepEqual(v.dichos, ["♻️ Plugin actualizado: cuatro.js", "♻️ Plugin actualizado: cuatro.js"]);
+});
+
+test("recarga: con otro commit que el del arranque (una actualización), no carga nada hasta reiniciar, y lo dice una vez", async (t) => {
+  const v = await vigilada(t, "plugins-actualizados", [COMMIT_DE_ANTES, COMMIT_NUEVO]);
+  // A lib/ of its own and a plugin that uses it, as fun-ttt.js uses lib/ttt.js.
+  const lib = path.resolve("lib-vigilada.mjs");
+  const desdeLib = JSON.stringify(pathToFileURL(lib).href);
+  fs.writeFileSync(lib, `export const tablero = () => "viejo";`);
+  v.escribir("ttt.js", `import { tablero } from ${desdeLib};\nexport default { cmd: ["ttt"], tablero };`);
+  await v.empezar();
+  assert.equal(cargados.plugins.ttt.tablero(), "viejo");
+
+  // The update: the lib/ with something new, the plugin asking for it, and the commit moved.
+  fs.writeFileSync(lib, `export const tablero = () => "nuevo";\nexport const barrerSalas = () => {};`);
+  v.escribir("ttt.js", `import { tablero, barrerSalas } from ${desdeLib};\nexport default { cmd: ["ttt"], tablero, barrerSalas };`);
+  for (let i = 0; i < 3; i++) v.cambio("ttt.js");
+  await v.quieta();
+  assert.equal(cargados.plugins.ttt.tablero(), "viejo", "sigue el que arrancó, entero");
+  assert.deepEqual(v.errores, [], "sin «does not provide an export named 'barrerSalas'»");
+  assert.deepEqual(v.dichos, ["🔄 Llegó código nuevo (6150baa → c609f83): no recargo los plugins de a uno, que mezclarían código nuevo y viejo. Se cargan todos al reiniciar."]);
+
+  // More of the same update, a file it deletes included: still nothing, and not said again.
+  fs.rmSync(path.join(v.dir, "ttt.js"));
+  v.cambio("ttt.js", "rename");
+  await v.quieta();
+  assert.ok(cargados.plugins.ttt, "ni el borrado se va antes de reiniciar");
+  assert.equal(v.dichos.length, 1);
+});
+
+test("recarga: sin git al arrancar, cada cambio se carga como antes", async (t) => {
+  const v = await vigilada(t, "plugins-sin-git", [null, COMMIT_NUEVO]);
+  v.escribir("tres.js", `export default { cmd: ["tres"], version: 1 };`);
+  await v.empezar();
+  v.escribir("tres.js", `export default { cmd: ["tres"], version: 2 };`);
+  v.cambio("tres.js");
+  await v.quieta();
+  assert.equal(cargados.plugins.tres.version, 2, "sin el commit del arranque no hay con qué comparar");
+  assert.deepEqual(v.dichos, ["♻️ Plugin actualizado: tres.js"]);
+});
+
+test("consistencia: watchPlugins vigila ./plugins/ entera con fs.watch, y main.js la arranca", () => {
   const fuente = fs.readFileSync(new URL("../load-functions.js", import.meta.url), "utf8");
-  assert.match(fuente, /watch\("\.\/plugins\/"[^]*?recargarPlugin\(filename, eventType\)/);
+  assert.match(fuente, /vigilar: \(carpeta, alCambiar\) => watch\(carpeta, \{ recursive: true \}, alCambiar\)/);
+  assert.match(fuente, /export function watchPlugins\(carpeta = "\.\/plugins\/"\)/);
+  assert.match(fs.readFileSync(new URL("../main.js", import.meta.url), "utf8"), /\n\s+watchPlugins\(\);\n/);
 });
 
 // As the bot starts (main.js, loadPlugins): every plugin of the folder goes to lib/plugins-cargados.js, from scratch,
