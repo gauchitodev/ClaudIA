@@ -33,3 +33,6 @@ cookies.txt
 cookies.txt
 botSession*
 temp_*.webp
+
+# Candado de una sola instancia por carpeta (lib/instancia.js): un socket mientras el bot corre
+.instancia.sock

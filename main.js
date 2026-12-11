@@ -3,6 +3,8 @@ import { DisconnectReason, makeCacheableSignalKeyStore } from "@whiskeysockets/b
 import { versionDeWhatsApp, VERSION_WA } from "./lib/version-wa.js";
 import { configuracion } from "./lib/configuracion.js";
 import { mkdirSync } from "fs";
+import { join } from "path";
+import { tomarCandado } from "./lib/instancia.js";
 import { makeWASocket, serialize } from "./lib/wa-socket.js";
 import pino from "pino";
 import { installYtDlp, loadPlugins, watchPlugins } from "./load-functions.js";
@@ -36,6 +38,16 @@ callarRuidoSignal();
 // Baileys's fix for the sessions, for an update that reinstalled nothing: if it has to put it on, this process stops
 // here and the next one loads it (lib/parche-baileys.js). Ahead of everything else.
 ponerParcheAlArrancar();
+
+// One bot per folder (lib/instancia.js): with another one running here on the same session, they'd take it from each
+// other for ever (440). This one doesn't connect, and start-process.js tries again later (exit 1), so it takes over by
+// itself once the other one is gone.
+const candado = await tomarCandado(join(import.meta.dirname, ".instancia.sock"));
+if (!candado.ok) {
+  console.error(`🔒 Ya hay otra Claudia corriendo en esta carpeta${candado.pid ? ` (pid ${candado.pid})` : ""}: no me conecto, porque dos con la misma sesión se echan entre sí. Pruebo de nuevo en un rato.`);
+  process.exit(1);
+}
+if (candado.sinCandado) console.error(`⚠️ No pude tomar el candado de una sola instancia (${candado.sinCandado.code || candado.sinCandado.message}): arranco igual.`);
 
 // Whether the installed packages are the ones the code asks for, said in the log before WhatsApp: with others it may
 // not even connect (lib/paquetes.js). The owner hears it once it does (avisarAlArrancar).
