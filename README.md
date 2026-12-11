@@ -185,12 +185,12 @@ Android duerme a Termux si no se le avisa. Lo que usamos en la tablet:
 ```sh
 cd ~/ClaudIA
 git pull --ff-only
-npm ci   # solo si cambió package-lock.json (en Termux, con el GYP_DEFINES de arriba)
+npm ci   # si cambió package-lock.json (en Termux, con el GYP_DEFINES de arriba)
 ```
 
-y reiniciar el bot: cortar el proceso de `main.js` alcanza, `start-process.js` lo vuelve a levantar con el código nuevo.
+y reiniciar el bot: cortar el proceso de `main.js` alcanza, `start-process.js` lo vuelve a levantar con el código nuevo. Si los paquetes instalados no son los que pide `package-lock.json`, porque faltó el `npm ci`, el bot lo dice al arrancar, en el log y al owner por privado.
 
-O desde WhatsApp: un owner le escribe `.actualizar` y el bot hace lo mismo que cuando lo pide una colmena (ver [Colmena](#colmena-opcional)). Trae el código nuevo solo si es un avance limpio y no hay archivos del código cambiados a mano (`git status` dice cuáles), y si cambian los paquetes, antes los instala con `npm ci` en una carpeta aparte: si eso falla, sigue como estaba. Después se reinicia, y cuando vuelve avisa en ese mismo chat en qué versión quedó. Para reiniciarlo sin actualizar, un owner le escribe `.reiniciar`: si hay una actualización en curso, espera a que termine, y también avisa cuando vuelve.
+O desde WhatsApp: un owner le escribe `.actualizar` y el bot hace lo mismo que cuando lo pide una colmena (ver [Colmena](#colmena-opcional)). Trae el código nuevo solo si es un avance limpio y no hay archivos del código cambiados a mano (`git status` dice cuáles), y si cambian los paquetes, antes los instala con `npm ci` en una carpeta aparte: si eso falla, sigue como estaba. Los instala igual, aunque no haya código nuevo, si los que tiene no son los que pide `package-lock.json`, que es lo que pasa cuando el código se actualiza sin `npm ci`. Después se reinicia, y cuando vuelve avisa en ese mismo chat en qué versión quedó. Para reiniciarlo sin actualizar, un owner le escribe `.reiniciar`: si hay una actualización en curso, espera a que termine, y también avisa cuando vuelve.
 
 ### El arreglo de Baileys
 
@@ -242,7 +242,7 @@ Con una sola, todo se escribe como arriba. Con varias, `.colmena` las muestra to
 Quien lleva la colmena también le puede pedir cosas a una Claudia, para ver qué le pasa sin pedirle capturas a su owner. Viene apagado, y el owner decide hasta dónde:
 
 - `.colmena debug diagnosticos` deja pedirle diagnósticos, que solo leen: su registro (lo que escribe en la consola, que se guarda en memoria y limpio: sin lo que parezca una clave o un token, sin los bytes de un buffer, y de un número largo, como un teléfono, solo los últimos tres dígitos; puede traer datos sin anonimizar), en qué commit está el código y qué archivos tiene cambiados, sus versiones, disco y memoria, y de cada grupo en el que está, su nombre y su ID de WhatsApp, cuántos participantes tiene, si ella es admin, si la apagaron ahí o en qué modo está, y cuántos mensajes hubo en la semana (no quiénes están).
-- `.colmena debug todo` deja pedirle además dos acciones: reiniciarla y actualizarla. Actualizar es traer el código nuevo de su rama y reiniciar, y solo lo hace si es un avance limpio (`--ff-only`) y no hay archivos del código cambiados a mano. Si la actualización cambia los paquetes (no alcanza con el número de versión de `package-lock.json`, que cambia en cada versión), antes los instala con `npm ci` en una carpeta aparte, `actualizacion.tmp`, y recién cuando terminan los pone en lugar de los de antes: si la instalación falla, el bot sigue como estaba. En Termux eso tarda unos minutos, y usa el `GYP_DEFINES` de arriba.
+- `.colmena debug todo` deja pedirle además dos acciones: reiniciarla y actualizarla. Actualizar es traer el código nuevo de su rama y reiniciar, y solo lo hace si es un avance limpio (`--ff-only`) y no hay archivos del código cambiados a mano. Si la actualización cambia los paquetes (no alcanza con el número de versión de `package-lock.json`, que cambia en cada versión), o si los que tiene instalados no son los que pide `package-lock.json` (y en ese caso aunque no haya código nuevo), antes los instala con `npm ci` en una carpeta aparte, `actualizacion.tmp`, y recién cuando terminan los pone en lugar de los de antes: si la instalación falla, el bot sigue como estaba. En Termux eso tarda unos minutos, y usa el `GYP_DEFINES` de arriba.
 - `.colmena trust` es `.colmena debug todo` en una palabra, y además prende los chats (abajo); contesta solo «Trusted.».
 - `.colmena debug off` lo apaga, y `.colmena debug` muestra cómo está y lo último que le pidieron.
 

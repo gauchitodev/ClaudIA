@@ -1,7 +1,7 @@
 import { actualizarDesde } from "../lib/actualizar.js";
 
-// .actualizar: the owner brings the bot's new code, and its packages when they change, from WhatsApp; the bot restarts
-// and says so in the same chat when it's back (lib/actualizar.js).
+// .actualizar: the owner brings the bot's new code from WhatsApp, and its packages when they change or the installed ones
+// aren't the ones the code asks for; the bot restarts and says so in the same chat when it's back (lib/actualizar.js).
 const plugin = {};
 plugin.cmd = ["actualizar"];
 plugin.onlyOwner = true;

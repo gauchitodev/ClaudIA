@@ -28,6 +28,7 @@ import txt from "./lib/strings.js";
 import { conexion } from "./lib/conexion.js";
 import { fueraDeDifusion } from "./lib/difusion.js";
 import { ponerParcheAlArrancar } from "./lib/parche-baileys.js";
+import { revisarAlArrancar } from "./lib/paquetes.js";
 import { esperaReconexion, seRinde, contarRechazo, frenaPorRechazo, hayRed, horaCorta, callarRuidoSignal, RECONEXION } from "./lib/reconexion.js";
 
 callarRuidoSignal();
@@ -35,6 +36,10 @@ callarRuidoSignal();
 // Baileys's fix for the sessions, for an update that reinstalled nothing: if it has to put it on, this process stops
 // here and the next one loads it (lib/parche-baileys.js). Ahead of everything else.
 ponerParcheAlArrancar();
+
+// Whether the installed packages are the ones the code asks for, said in the log before WhatsApp: with others it may
+// not even connect (lib/paquetes.js). The owner hears it once it does (avisarAlArrancar).
+revisarAlArrancar();
 
 const handler = await import("./handle-message.js");
 

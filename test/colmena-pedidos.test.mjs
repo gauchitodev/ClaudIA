@@ -77,6 +77,10 @@ beforeEach(async () => {
   R._olvidar();
   Q._olvidar();
   fs.rmSync(C.COLMENA.ARCHIVO, { recursive: true, force: true });
+  // Without a lock there's no telling whether the packages match, and an update goes by whether it changes them alone:
+  // the tests that look at that write their own. In the folder prepararBase made, never in the repo's.
+  assert.match(path.basename(process.cwd()), /^claudia-test-colmena-pedidos-/);
+  fs.rmSync("package-lock.json", { force: true });
   configuracion.colmena = { servidor: SERVIDOR };
   configuracion.botVersion = "v3.17.0";
   conexion.botConectado = true;
@@ -153,7 +157,7 @@ test("pedidos: .colmena debug dice cómo está, lo cambia el owner y la colmena 
   assert.match(await colmena("debug diagnosticos"), /^🔎 Quien lleva la colmena me puede pedir diagnósticos: .*con las claves y los números tapados; puede traer datos sin anonimizar\).*No me puede reiniciar ni actualizar\.\n\nTodavía no pidió nada\./);
   assert.equal(credenciales().debug, "read");
   assert.deepEqual(servidor.pedidos.map((p) => p.cuerpo.debug), ["read"], "un aviso, con el nivel nuevo");
-  assert.match(await colmena("debug todo"), /^🔧 Quien lleva la colmena me puede pedir diagnósticos \(.*\) y también reiniciarme y actualizar mi código \(git pull, y npm ci si cambian los paquetes\)\./);
+  assert.match(await colmena("debug todo"), /^🔧 Quien lleva la colmena me puede pedir diagnósticos \(.*\) y también reiniciarme y actualizar mi código \(git pull, y npm ci si cambian los paquetes o los míos no son los que pide el código\)\./);
   assert.equal(C.nivelDeDebug(), "all");
   assert.match(await colmena(), /\n🔧 Quien lleva la colmena me puede pedir diagnósticos, reiniciarme y actualizarme \(\.colmena debug\)\.\n/);
   assert.equal(await colmena("debug cualquiera"), "🐝 No entendí «cualquiera». Va así: .colmena debug diagnosticos · .colmena debug todo · .colmena debug off");
@@ -968,6 +972,95 @@ test("pedidos: un package-lock.json que no se puede leer cuenta como paquetes nu
   npm = instala;
   assert.deepEqual(await llegan("update"), [{ nombre: "update", ok: true, reiniciar: true }]);
   assert.deepEqual(paquetesEnDisco(), ["nuevos"]);
+});
+
+// ---------- packages that aren't the ones the lock asks for ----------
+
+// The checkout's package-lock.json, with 3.21's Baileys, and what node_modules has of it besides the bot's packages of
+// before: that Baileys as it was installed, which with code brought without npm ci is the one of before (lib/paquetes.js).
+function conPaquetesDesparejos(baileys = "7.0.0-rc14") {
+  enLaCarpetaDePrueba();
+  fs.writeFileSync("package-lock.json", lock("3.24.0", { "node_modules/@whiskeysockets/baileys": { version: "7.0.1" } }));
+  for (const [nombre, version] of [["pino", "10.3.1"], ["@whiskeysockets/baileys", baileys]]) {
+    fs.mkdirSync(path.join("node_modules", nombre), { recursive: true });
+    fs.writeFileSync(path.join("node_modules", nombre, "package.json"), JSON.stringify({ name: nombre, version }));
+  }
+}
+const DE_ANTES = ["@whiskeysockets", "de-antes", "pino"];
+
+test("pedidos: al día, pero con paquetes que no son los que pide el lock, actualizar los instala aparte y reinicia", async () => {
+  C.fijarDebug("all");
+  conPaquetesDesparejos();
+  let reloj = AHORA;
+  Q._dep.ahora = () => reloj;
+  git = {
+    "rev-parse HEAD": VIEJO,
+    "status --porcelain --untracked-files=no": "",
+    "fetch --quiet": "",
+    "rev-parse @{u}": VIEJO,
+    [`show ${VIEJO}:package.json`]: JSON.stringify({ name: "claudia-bot", version: "3.24.0", dependencies: { pino: "^10.3.1" } }),
+    [`show ${VIEJO}:package-lock.json`]: lock("3.24.0", { "node_modules/@whiskeysockets/baileys": { version: "7.0.1" } }),
+  };
+  npm = () => {
+    assert.deepEqual(paquetesEnDisco(), DE_ANTES, "los del bot siguen en su lugar mientras npm instala");
+    reloj += 3 * 60 * 1000;
+    return instala();
+  };
+  assert.deepEqual(await llegan("update"), [{ nombre: "update", ok: true, reiniciar: true }]);
+  assert.deepEqual(paquetesEnDisco(), ["nuevos"]);
+  assert.equal(fs.existsSync(Q.PEDIDOS.CARPETA_PAQUETES), false);
+  assert.equal(servidor.resultados[0].text, "Ya estaba al día (a4fac2e), pero mis paquetes no eran los que pide package-lock.json (@whiskeysockets/baileys 7.0.0-rc14 en vez de 7.0.1): los instalé (npm ci, 3 min). Me reinicio ahora.");
+  assert.deepEqual(salidas, [1]);
+});
+
+test("pedidos: con código nuevo que no cambia los paquetes, si los instalados no son los que pide el lock, actualizar los instala y recién ahí trae el código", async () => {
+  C.fijarDebug("all");
+  conPaquetesDesparejos();
+  const orden = [];
+  let reloj = AHORA;
+  Q._dep.ahora = () => reloj;
+  git = { ...conPaquetesNuevos(), "diff --name-only": "main.js\nlib/version-wa.js", "merge --ff-only": () => orden.push(`trae el código con ${paquetesEnDisco()}`) && "" };
+  npm = () => {
+    orden.push(`npm con ${paquetesEnDisco()}`);
+    reloj += 4 * 60 * 1000;
+    return instala();
+  };
+  assert.deepEqual(await llegan("update"), [{ nombre: "update", ok: true, reiniciar: true }]);
+  assert.deepEqual(orden, [`npm con ${DE_ANTES}`, "trae el código con nuevos"]);
+  assert.equal(servidor.resultados[0].text, "Actualicé de a4fac2e a c44f3d0 (2 archivos) e instalé los paquetes que pide package-lock.json, que no eran los que tenía (@whiskeysockets/baileys 7.0.0-rc14 en vez de 7.0.1; npm ci, 4 min). Me reinicio ahora.");
+  assert.deepEqual(salidas, [1]);
+});
+
+test("pedidos: al día y con los paquetes que pide el lock, o con un lock que no se puede leer, actualizar no instala nada ni reinicia", async () => {
+  C.fijarDebug("all");
+  conPaquetesDesparejos("7.0.1");
+  git = { "rev-parse HEAD": VIEJO, "status --porcelain --untracked-files=no": "", "fetch --quiet": "", "rev-parse @{u}": VIEJO };
+  await llegan("update");
+  fs.writeFileSync("node_modules/@whiskeysockets/baileys/package.json", JSON.stringify({ version: "7.0.0-rc14" }));
+  fs.writeFileSync("package-lock.json", "{");
+  await llegan("update");
+  assert.deepEqual(servidor.resultados.map((r) => [r.ok, r.text]), [
+    [true, "Ya estaba al día (a4fac2e). No reinicié."],
+    [true, "Ya estaba al día (a4fac2e). No reinicié."],
+  ]);
+  assert.deepEqual(salidas, []);
+});
+
+test("pedidos: si npm ci falla instalando los que no coinciden, actualizar no cambia nada y dice cuáles eran", async () => {
+  C.fijarDebug("all");
+  conPaquetesDesparejos();
+  git = { ...conPaquetesNuevos(), "diff --name-only": "main.js", "merge --ff-only": () => assert.fail("no trae el código") };
+  npm = () => {
+    instala();
+    throw Object.assign(new Error("Command failed: npm ci"), { code: 1, stderr: "npm error gyp ERR! stack Error: not found: make\n" });
+  };
+  await llegan("update");
+  assert.deepEqual(servidor.resultados.map((r) => [r.ok, r.text]), [
+    [false, "Mis paquetes no son los que pide package-lock.json (@whiskeysockets/baileys 7.0.0-rc14 en vez de 7.0.1) y npm ci falló: no cambié nada, sigo con el código y los paquetes de antes.\nnpm error gyp ERR! stack Error: not found: make"],
+  ]);
+  assert.deepEqual(paquetesEnDisco(), DE_ANTES);
+  assert.equal(fs.existsSync(Q.PEDIDOS.CARPETA_PAQUETES), false);
+  assert.deepEqual(salidas, []);
 });
 
 test("pedidos: en Termux, npm ci compila con el GYP_DEFINES del README, salvo que ya haya uno", async () => {

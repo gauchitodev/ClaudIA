@@ -36,6 +36,10 @@ before(async () => {
 beforeEach(() => {
   Q._olvidar();
   fs.rmSync(A.ACTUALIZAR.ARCHIVO, { recursive: true, force: true });
+  // Without a lock there's no telling whether the packages match (lib/paquetes.js): the tests that look at that write
+  // their own. In the folder prepararBase made, never in the repo's.
+  assert.match(path.basename(process.cwd()), /^claudia-test-actualizar-/);
+  fs.rmSync("package-lock.json", { force: true });
   configuracion.owners = ["59899111222"];
   configuracion.botVersion = "v3.24.0";
   // git, answered by what was asked of it: { "rev-parse HEAD": "…" }, a function (which may wait), or an error to throw.
@@ -210,6 +214,86 @@ test("actualizar: si npm no termina bien, después del aviso de los paquetes dic
   assert.match(dicho, /^❌ No pude actualizarme:\nLa actualización \(a4fac2e → c44f3d0\) cambia los paquetes y npm ci falló: no cambié nada, sigo con el código y los paquetes de antes\.\nnpm error gyp ERR! stack Error: not found: make$/);
   assert.deepEqual(fs.readdirSync("node_modules"), ["de-antes"]);
   assert.deepEqual(salidas, []);
+});
+
+// ---------- packages that aren't the ones the lock asks for ----------
+
+// The checkout's package-lock.json, with 3.21's Baileys, and node_modules with the Baileys of before: code brought
+// without npm ci (lib/paquetes.js).
+function conPaquetesDesparejos(baileys = "7.0.0-rc14") {
+  fs.rmSync("node_modules", { recursive: true, force: true });
+  fs.writeFileSync("package-lock.json", lock("3.24.0", { "node_modules/@whiskeysockets/baileys": { version: "7.0.1" } }));
+  for (const [nombre, version] of [["pino", "10.3.1"], ["@whiskeysockets/baileys", baileys]]) {
+    fs.mkdirSync(path.join("node_modules", nombre), { recursive: true });
+    fs.writeFileSync(path.join("node_modules", nombre, "package.json"), JSON.stringify({ name: nombre, version }));
+  }
+}
+const DESPAREJOS = "@whiskeysockets/baileys 7.0.0-rc14 en vez de 7.0.1";
+
+test("actualizar: al día, pero con paquetes que no son los del lock, dice cuáles instala antes de que npm empiece, y se reinicia", async () => {
+  conPaquetesDesparejos();
+  git = {
+    "rev-parse HEAD": VIEJO,
+    "status --porcelain --untracked-files=no": "",
+    "fetch --quiet": "",
+    "rev-parse @{u}": VIEJO,
+    [`show ${VIEJO}:package.json`]: JSON.stringify({ name: "claudia-bot", version: "3.24.0" }),
+    [`show ${VIEJO}:package-lock.json`]: lock("3.24.0", { "node_modules/@whiskeysockets/baileys": { version: "7.0.1" } }),
+  };
+  const aviso = `📦 Mis paquetes no son los que pide package-lock.json (${DESPAREJOS}): los instalo (npm ci), y eso puede tardar unos minutos.`;
+  let alEmpezar = null;
+  npm = () => {
+    alEmpezar = globalThis.enviados.map((e) => e.msg.text);
+    reloj += 4 * 60 * 1000;
+    fs.mkdirSync(path.join(Q.PEDIDOS.CARPETA_PAQUETES, "node_modules", "nuevos"), { recursive: true });
+    return { stdout: "", stderr: "" };
+  };
+  const registro = [];
+  console.log = (...a) => registro.push(a.join(" "));
+  const dichos = await actualizar();
+  assert.deepEqual(alEmpezar, [aviso], "cuando npm empieza, ya lo dijo");
+  assert.deepEqual(dichos, [aviso, `🔄 Ya estaba al día (a4fac2e), pero mis paquetes no eran los que pide package-lock.json (${DESPAREJOS}): los instalé (npm ci, 4 min). Me reinicio ahora y te aviso acá cuando vuelva.`]);
+  assert.deepEqual(registro, ["🔄 Me reinicio: instalé mis paquetes con .actualizar (a4fac2e)."]);
+  assert.deepEqual(fs.readdirSync("node_modules"), ["nuevos"]);
+  assert.deepEqual(nota(), { por: "actualizar", antes: VIEJO, nuevo: VIEJO, chat: OWNER, avisos: true, momento: AHORA + 4 * 60 * 1000 });
+  assert.deepEqual(salidas.at(-1), "sale 1");
+});
+
+test("actualizar: si npm no termina bien instalando los que no coinciden, dice cuáles eran, y sigue como estaba", async () => {
+  conPaquetesDesparejos();
+  git = conCodigoNuevo({
+    [`show ${NUEVO}:package.json`]: JSON.stringify({ name: "claudia-bot", version: "3.24.0" }),
+    [`show ${NUEVO}:package-lock.json`]: lock("3.24.0", { "node_modules/@whiskeysockets/baileys": { version: "7.0.1" } }),
+    "merge-base --is-ancestor": "",
+    "merge --ff-only": () => assert.fail("no trae el código"),
+  });
+  npm = () => {
+    throw Object.assign(new Error("Command failed: npm ci"), { code: 1, stderr: "npm error gyp ERR! stack Error: not found: make\n" });
+  };
+  const [, dicho] = await actualizar();
+  assert.equal(dicho, `❌ No pude actualizarme:\nMis paquetes no son los que pide package-lock.json (${DESPAREJOS}) y npm ci falló: no cambié nada, sigo con el código y los paquetes de antes.\nnpm error gyp ERR! stack Error: not found: make`);
+  assert.deepEqual(fs.readdirSync("node_modules").sort(), ["@whiskeysockets", "pino"]);
+  assert.deepEqual(salidas, []);
+});
+
+test("al arrancar: con paquetes que no son los del lock, después del aviso de arranque el owner se entera de cuáles, cada vez que arranca", async () => {
+  conPaquetesDesparejos();
+  const PAQUETES = { texto: `⚠️ Mis paquetes no son los que pide package-lock.json: ${DESPAREJOS}. Pasa cuando el código se actualiza sin npm ci: con .actualizar los instalo, y a mano es npm ci (README, «Actualizar»).`, clave: "paquetes" };
+  await A.avisarAlArrancar(clienteFalso());
+  await A.avisarAlArrancar(clienteFalso());
+  assert.deepEqual(avisos, [ARRANQUE(), PAQUETES, ARRANQUE(), PAQUETES]);
+  avisos = [];
+  conPaquetesDesparejos("7.0.1");
+  await A.avisarAlArrancar(clienteFalso());
+  assert.deepEqual(avisos, [ARRANQUE()], "con los del lock, el de siempre");
+});
+
+test("al arrancar después de un .actualizar que solo instaló los paquetes: el owner se entera de eso", async () => {
+  fs.mkdirSync(path.dirname(A.ACTUALIZAR.ARCHIVO), { recursive: true });
+  fs.writeFileSync(A.ACTUALIZAR.ARCHIVO, JSON.stringify({ por: "actualizar", chat: GRUPO, avisos: false, antes: VIEJO, nuevo: VIEJO, momento: AHORA }));
+  await A.avisarAlArrancar(clienteFalso());
+  assert.deepEqual(globalThis.enviados, [{ chat: GRUPO, msg: { text: "✅ Volví: estoy en v3.24.0 (c44f3d0)." } }]);
+  assert.deepEqual(avisos, [{ texto: `Arranqué (v3.24.0, Node ${process.version}), después de instalar mis paquetes con .actualizar.`, clave: "arranque" }]);
 });
 
 // ---------- one at a time ----------
