@@ -141,3 +141,28 @@ test("consistencia: ninguna descarga junta los pedazos copiando todo lo anterior
   }
   assert.deepEqual(culpables, [], "x = Buffer.concat([x, pedazo]) en un bucle es cuadrático: 32 MB tardaban 5 s");
 });
+
+// .s turns down a video longer than 7 seconds, but one sent as a document says nothing of how long it is: ffmpeg went
+// through all of it, and palettegen held every frame until the end (365 MB and 12 s for 40 s of video, more the longer
+// it is). The input is read up to the sticker's 7 seconds, and ffmpeg is stopped if it doesn't finish.
+test(".s: ffmpeg lee solo los segundos de un sticker, y se corta si no termina", async () => {
+  const S = await import("../lib/sticker.js");
+  for (const tipo of [{ mime: "video/mp4", ext: "mp4" }, { mime: "image/gif", ext: "gif" }, { mime: "image/png", ext: "png" }]) {
+    const args = S.argumentosWebp("entrada", "salida.webp", tipo, 320);
+    assert.equal(args[args.indexOf("-t") + 1], "7", tipo.mime);
+    assert.ok(args.indexOf("-t") < args.indexOf("-i"), `${tipo.mime}: -t va antes de -i, para la entrada`);
+  }
+  // An ffmpeg that never finishes: a node that waits forever, stopped at the limit.
+  const { spawn } = await import("child_process");
+  const original = { ...S._dep, ...S.STICKER };
+  S._dep.spawn = () => spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"]);
+  S.STICKER.TIMEOUT_MS = 300;
+  try {
+    const desde = Date.now();
+    await assert.rejects(S.ffmpegWebp("entrada", "salida.webp", { mime: "video/mp4", ext: "mp4" }, 320), /tardó más de 0.3 s y lo corté/);
+    assert.ok(Date.now() - desde < 5000);
+  } finally {
+    S._dep.spawn = original.spawn;
+    S.STICKER.TIMEOUT_MS = original.TIMEOUT_MS;
+  }
+});
