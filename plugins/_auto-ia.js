@@ -9,7 +9,7 @@ import { tratoPara, generoDe, tratoDeQuienesAparecen, personasDe } from "../lib/
 import { textoRedesParaPrompt } from "../lib/redes.js";
 import { sinMenciones, conNombres, nombreDe } from "../lib/menciones.js";
 import { esElBot, lidsMencionadosActual, idsDe } from "../lib/identidad.js";
-import { recordarMensaje, editarMensaje, esComando } from "../lib/contexto-chat.js";
+import { recordarMensaje, editarMensaje, esComando, fueBorrado } from "../lib/contexto-chat.js";
 import { entradasDelHilo, lineasDelHilo, leyendaDe } from "../lib/hilo.js";
 import { conMarca } from "../lib/adjuntos.js";
 import { sinRecordar, yaReaccionoElBot } from "../lib/envios.js";
@@ -505,6 +505,9 @@ async function contestar(m, { client, participants, isAdmin, isMod, isOwner, use
       const ahoraChat = getChat(m.chat);
       callada = Boolean(ahoraChat?.isBanned || ahoraChat?.charla === 0 || (m.isGroup && ahoraChat?.adminMode && !isMod) || getUser(m.sender)?.banned);
     }
+    // A message deleted while she thought gets nothing either, the owner's too: she answered it all the same, and a
+    // reply of hers quoting it showed again what had been taken back.
+    if (!callada && fueBorrado(m.chat, m.id ?? m.key?.id)) callada = true;
     return !callada;
   };
 

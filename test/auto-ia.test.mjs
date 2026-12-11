@@ -559,6 +559,17 @@ test("pedido a Claudia: si mientras piensa le ponen .banchat, .modoadmin o .char
   }
 });
 
+// A message deleted while she thought got its answer all the same, and a reply quoting it showed again what had been
+// taken back.
+test("pedido a Claudia: si borran el mensaje mientras piensa, no lo contesta", async () => {
+  const { olvidarMensaje } = await import("../lib/contexto-chat.js");
+  clasificacion = { comando: "ninguno", respuesta: "Uh, qué garrón" };
+  const r = await hablarle({ text: "claudia, ¿viste lo que hice?", id: "BORRADO-1", key: { id: "BORRADO-1" } }, { alPensar: () => olvidarMensaje(C, "BORRADO-1") });
+  assert.deepEqual([r.consultas, r.textos], [1, []]);
+  const otro = await hablarle({ text: "claudia, ¿viste lo que hice?", id: "QUEDA-1", key: { id: "QUEDA-1" } });
+  assert.deepEqual(otro.textos, ["Uh, qué garrón"], "uno que sigue ahí, sí");
+});
+
 // The system decided after she spoke: "¡Ahí van todos!" and then "menciones deshabilitadas", "¡Dale, ya lo llamo!" with
 // nobody to call, "lo dejo anotado" and then "no tengo nada para reintentar".
 test("pedido a Claudia: anuncia solo lo que va a pasar", async () => {
