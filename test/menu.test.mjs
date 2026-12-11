@@ -208,6 +208,16 @@ test("menú: no ofrece lo que los interruptores del grupo apagan, y si se lo pid
   assert.equal(temas({ isBotAdmin: false, datosChat: COMPRAVENTA }), enVentas);
   assert.equal(temas({ isBotAdmin: false }), temas({}));
   assert.match(temas({ isGroup: false, chatId: "59899111222@s.whatsapp.net", datosChat: null }), /🗳️ temáticas · 🪙 coins · 🎰 casino/);
+
+  // The marketplace off (.compraventa off, .modo amigos): .menuventas leaves the other menus, and its commands the
+  // ranking. In buy-and-sell mode it's offered, as before.
+  const otros = (opciones) => menu(opciones).match(/🗂️ \*Otros menús:\* (.*)$/m)?.[1] ?? "";
+  assert.match(otros({}), /^\.menuventas · /);
+  assert.match(otros({ datosChat: { ...COMPRAVENTA, compraventa: 1 } }), /^\.menuventas · /);
+  assert.doesNotMatch(otros({ datosChat: { ...ABIERTO, compraventa: 0 } }), /menuventas/);
+  assert.equal(M.puedeCorrerAca("vendo", { isGroup: true, datosChat: { ...ABIERTO, compraventa: 0 } }), false);
+  assert.equal(M.puedeCorrerAca("calificar", { isGroup: true, datosChat: { ...ABIERTO, compraventa: 0 } }), false);
+  assert.equal(M.puedeCorrerAca("vendo", { isGroup: true, datosChat: ABIERTO }), true);
 });
 
 // A switch stops only what's marked for it, so whatever is marked nothing runs in a buy-and-sell group: .orsi, .tts,
@@ -381,7 +391,7 @@ test("menú: la línea de .info dice lo que cuenta .info", () => {
 test("consistencia: puedeCorrerAca mira los mismos interruptores que handle-message", () => {
   // The ranking leaves out what wouldn't run here. If handle-message checks change, lib/menu.js has to follow.
   const fuente = fs.readFileSync(path.join(RAIZ, "handle-message.js"), "utf8");
-  for (const condicion of ["plugin.onlyGroup && !m.isGroup", "plugin.botAdmin && !isBotAdmin", "plugin.juego && !chat.games", "plugin.casino && m.isGroup && chat.casino === 0", "juegoApagadoPara(chat, command, args)", "plugin.economia && m.isGroup && chat.monedas === 0", "plugin.diversion && m.isGroup && chat.diversion === 0", "plugin.convertidores && m.isGroup && chat.convertidores === 0"]) {
+  for (const condicion of ["plugin.onlyGroup && !m.isGroup", "plugin.botAdmin && !isBotAdmin", "plugin.juego && !chat.games", "plugin.casino && m.isGroup && chat.casino === 0", "juegoApagadoPara(chat, command, args)", "plugin.economia && m.isGroup && chat.monedas === 0", "plugin.diversion && m.isGroup && chat.diversion === 0", "plugin.convertidores && m.isGroup && chat.convertidores === 0", "plugin.compraventa && m.isGroup && chat.compraventa === 0"]) {
     assert.ok(fuente.includes(condicion), `handle-message ya no chequea «${condicion}»: revisá puedeCorrerAca en lib/menu.js`);
   }
 });

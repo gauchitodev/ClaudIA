@@ -6,6 +6,8 @@ import { textoMenuVentas } from "../lib/menu-ventas.js";
 const plugin = {};
 plugin.cmd = ["menuventas", "menuventa", "menucompraventa", "ventas"];
 plugin.onlyGroup = true;
+// Off with the group's marketplace (.compraventa off, .modo amigos: handle-message.js).
+plugin.compraventa = true;
 
 plugin.run = async (m, { client, chat }) => {
   // The same test the loose sales are read by (plugins/_compraventa.js): this menu used to call a group buy-and-sell

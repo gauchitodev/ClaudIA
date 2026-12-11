@@ -27,18 +27,23 @@ test("modo: interruptores nuevos prendidos por defecto, .modo compraventa y .mod
   const aca = { ...msg, chat };
   F.initDataDB({ ...persona(111), chat });
   let c = F.getChat(chat);
-  assert.deepEqual([c.charla, c.saludos, c.saludoCumple, c.monedas, c.ascensos, c.diversion, c.convertidores], [1, 1, 1, 1, 1, 1, 1]);
+  assert.deepEqual([c.charla, c.saludos, c.saludoCumple, c.monedas, c.ascensos, c.diversion, c.convertidores, c.compraventa], [1, 1, 1, 1, 1, 1, 1, 1]);
+  // The marketplace on, as in every group before it had a switch: still "amigos", with it shown on its own.
   assert.equal(M.modoActual(c), "amigos");
   await Modo.run(aca, { client: conexion.client, text: "" });
   assert.match(ultimo(), /Modo actual: \*amigos\*\n✅ juegos · ✅ diversión · ✅ stickers y convertidores · ✅ charla de Claudia/);
+  assert.match(ultimo(), / · ✅ recap semanal · ✅ compraventa\n/);
   F.updateChat(chat, { iniciativa: 1, reactions: 1, diarioDesde: Date.now() }); // opt-in, like the daily question: compraventa turns them off too
   await Modo.run(aca, { client: conexion.client, text: "compraventa" });
-  assert.match(ultimo(), /quedó en modo \*compraventa\*: sin juegos ni casino, sin diversión \(parejas, familias, frases como \.orsi, horóscopo, versículos, temáticas, el ranking del mes…\), sin stickers ni convertidores \(\.s, \.tts, \.qr, efectos de audio…\), sin charla/);
+  assert.match(ultimo(), /quedó en modo \*compraventa\*: la compraventa prendida \(\.vendo, #vendo, \.catalogo, \.calificar…\), sin juegos ni casino, sin diversión \(parejas, familias, frases como \.orsi, horóscopo, versículos, temáticas, el ranking del mes…\), sin stickers ni convertidores \(\.s, \.tts, \.qr, efectos de audio…\), sin charla/);
   assert.match(ultimo(), /sin saludo automático ni de cumpleaños, sin economía/);
   assert.match(ultimo(), /y sin recap, pregunta del día, trivia, iniciativa, reacciones ni diario\. Quedan /);
   c = F.getChat(chat);
   assert.deepEqual([c.games, c.diversion, c.convertidores, c.charla, c.saludos, c.saludoCumple, c.monedas, c.ascensos, c.recapSemanal, c.preguntaDia, c.triviaRelampago, c.iniciativa, c.reactions, c.diarioDesde], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  assert.equal(c.compraventa, 1);
   assert.equal(M.modoActual(c), "compraventa");
+  // Everything off and the marketplace too is no buy-and-sell group: there's nothing to buy or sell with.
+  assert.equal(M.modoActual({ ...c, compraventa: 0 }), "mixto");
   await Modo.run(aca, { client: conexion.client, text: "cualquiera" });
   assert.match(ultimo(), /Modos disponibles/);
   // a single switch flipped from .config leaves it "mixto"
@@ -47,10 +52,16 @@ test("modo: interruptores nuevos prendidos por defecto, .modo compraventa y .mod
   assert.equal(F.getChat(chat).charla, 1);
   assert.equal(M.modoActual(F.getChat(chat)), "mixto");
   await Modo.run(aca, { client: conexion.client, text: "amigos" });
+  assert.match(ultimo(), /quedó en modo \*amigos\*: juegos y casino, .* avisos de ascenso y recap semanal prendidos, y la compraventa apagada \(\.vendo, #vendo, \.catalogo, \.calificar…\)\.$/);
   c = F.getChat(chat);
-  assert.deepEqual([c.games, c.diversion, c.convertidores, c.charla, c.saludos, c.saludoCumple, c.monedas, c.ascensos, c.recapSemanal], [1, 1, 1, 1, 1, 1, 1, 1, 1]);
+  assert.deepEqual([c.games, c.diversion, c.convertidores, c.charla, c.saludos, c.saludoCumple, c.monedas, c.ascensos, c.recapSemanal, c.compraventa], [1, 1, 1, 1, 1, 1, 1, 1, 1, 0]);
+  assert.equal(M.modoActual(c), "amigos");
   // What comes off unless a group asks for it stays off: those are turned on one by one.
   assert.deepEqual([c.preguntaDia, c.triviaRelampago, c.iniciativa, c.reactions, c.diarioDesde], [0, 0, 0, 0, 0]);
+  // And back to buy-and-sell: the marketplace comes back on with it.
+  await Modo.run(aca, { client: conexion.client, text: "compraventa" });
+  assert.equal(F.getChat(chat).compraventa, 1);
+  assert.equal(M.modoActual(F.getChat(chat)), "compraventa");
 });
 
 test("modo: con la economía apagada nada reparte coins, pero lo social sigue", () => {
@@ -243,7 +254,7 @@ test(".diversion: prendida por defecto, la apaga y la prende un admin, y .config
   assert.match(await panel(), /\n✅ Saludo automático \(\.saludos\)\n✅ Saludo de cumpleaños \(\.saludocumple\)\n/);
   await Modo.run({ ...msg, chat }, { client: conexion.client, text: "" });
   assert.match(ultimo(), /Modo actual: \*mixto\*\n✅ juegos · ❌ diversión · ✅ stickers y convertidores · ✅ charla de Claudia/);
-  assert.match(ultimo(), /\nCada cosa suelta: \.juegos, \.diversion, \.convertidores, \.charla, \.saludos, \.saludocumple, \.monedas, \.ascensos y \.recapsemanal\.$/);
+  assert.match(ultimo(), /\nCada cosa suelta: \.juegos, \.diversion, \.convertidores, \.charla, \.saludos, \.saludocumple, \.monedas, \.ascensos, \.recapsemanal y \.compraventa\.$/);
 
   await config(["on"], { isAdmin: false, isMod: true });
   assert.equal(ultimo(), txt.onlyAdmin, "un moderador no");
@@ -288,6 +299,50 @@ test(".convertidores: prendidos por defecto, los apaga y los prende un admin, y 
   await config(["cualquiera"]);
   assert.equal(ultimo(), "Usá .convertidores on o .convertidores off (sin nada, lo invierte).");
   assert.equal(F.getChat(chat).convertidores, 1);
+});
+
+// .compraventa: the marketplace (plugin.compraventa, plugins/_compraventa.js), on as it was in every group before it had
+// a switch, an admin's to turn. .modo compraventa turns it on and .modo amigos off; .config and .modo say how it is.
+test(".compraventa: prendida por defecto, la apaga y la prende un admin, y .config y .modo la muestran", async () => {
+  const chat = "compraventa-interruptor@g.us";
+  F.initDataDB({ chat, sender: "111@lid", senderJid: "111@s.whatsapp.net" });
+  assert.equal(F.getChat(chat).compraventa, 1);
+  assert.ok(Config.cmd.includes("compraventa"));
+  assert.equal(M.COMPRAVENTA_APAGADA, "🏷️ La compraventa está apagada en este grupo. Un admin la prende con .compraventa on");
+  const config = (args, quien = { isAdmin: true }) => Config.run({ ...msg, chat }, { client: conexion.client, command: "compraventa", args, isOwner: false, isAdmin: false, ...quien, chat: F.getChat(chat), botSettings: {} });
+  const VerConfig = (await import("../plugins/grupo-config.js")).default;
+  const panel = async () => {
+    await VerConfig.run({ ...msg, chat }, { client: conexion.client, groupMetadata: { id: chat, subject: "Grupo" }, chat: F.getChat(chat) });
+    return ultimo();
+  };
+  const verModo = async () => {
+    await Modo.run({ ...msg, chat }, { client: conexion.client, text: "" });
+    return ultimo();
+  };
+  // Right over the catalogue's switch, the one thing of the marketplace that had one.
+  assert.match(await panel(), /\n✅ Compraventa: \.vendo, #vendo, \.catalogo, \.avisame, \.calificar \(\.compraventa\)\n✅ Catálogo cada tanto, en modo compraventa \(\.catalogoauto\)\n/);
+
+  await config(["off"]);
+  assert.match(ultimo(), /Opción: `compraventa`\n• Estado: Desactivado$/);
+  assert.equal(F.getChat(chat).compraventa, 0);
+  assert.match(await panel(), /\n❌ Compraventa: \.vendo, #vendo, \.catalogo, \.avisame, \.calificar \(\.compraventa\)\n/);
+  // All the rest on: still a group of friends, the marketplace shown apart.
+  assert.match(await verModo(), /^⚙️ Modo actual: \*amigos\*\n.* · ✅ recap semanal · ❌ compraventa\n🏷️ Con la compraventa apagada no leo ventas, ni sueltas ni con #vendo, y sus comandos no andan \(\.compraventa on la prende\)\.\n/);
+  // With the games and the economy off too, it isn't a buy-and-sell group: no loose sales, no catalogue unasked.
+  F.updateChat(chat, { games: 0, monedas: 0 });
+  assert.equal(M.esGrupoDeVentas(F.getChat(chat)), false);
+  assert.match(await verModo(), /\n🏷️ Con la compraventa apagada no leo ventas/);
+
+  await config(["on"], { isAdmin: false, isMod: true });
+  assert.equal(ultimo(), txt.onlyAdmin, "un moderador no");
+  assert.equal(F.getChat(chat).compraventa, 0);
+  await config(["on"]);
+  assert.match(ultimo(), /Estado: Activado$/);
+  assert.equal(M.esGrupoDeVentas(F.getChat(chat)), true);
+  assert.match(await verModo(), /\n🏷️ Leo las ventas sueltas/);
+  await config(["cualquiera"]);
+  assert.equal(ultimo(), "Usá .compraventa on o .compraventa off (sin nada, lo invierte).");
+  assert.equal(F.getChat(chat).compraventa, 1);
 });
 
 // .saludocumple: the birthdays' greeting (lib/cumpleanos.js), a switch apart from .saludos, the answer to a "hola". On

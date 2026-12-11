@@ -406,6 +406,32 @@ test(".catalogoauto off lo apaga y on lo vuelve a prender; .config y .modo lo mu
   assert.equal(F.getChat(chat).catalogoAuto, 1);
 });
 
+// With the marketplace off (.compraventa off; .modo amigos turns it off) the group gets neither the catalogue nor the
+// day's round: its answers aren't read there, and whoever said "sigue" would lose the post for not answering. Back on,
+// both come back, and the posts are as they were.
+test("con la compraventa apagada no sale el catálogo ni el «¿sigue en pie?», y vuelven al prenderla", async () => {
+  const chat = "cat-apagada@g.us";
+  const [numero] = grupo(chat);
+  const ahora = hoyALas(13);
+  escriben(chat, 10, ahora - HORA);
+  F.actualizarPublicacion(chat, numero, { actualizada: ahora - 8 * DIA });
+  F.updateChat(chat, { compraventa: 0 });
+  let antes = globalThis.enviados.length;
+  await C.mostrarCatalogos(ahora);
+  await C.chequearPublicaciones(ahora);
+  assert.deepEqual(enviadosA(chat, antes), []);
+  assert.deepEqual([F.getPublicacion(chat, numero).aviso, F.getChat(chat).catalogoMostrado], [0, 0]);
+
+  F.updateChat(chat, { compraventa: 1 });
+  antes = globalThis.enviados.length;
+  await C.mostrarCatalogos(ahora);
+  await C.chequearPublicaciones(ahora);
+  const dichos = enviadosA(chat, antes).map((e) => e.text);
+  assert.equal(dichos.length, 2, dichos.join("\n---\n"));
+  assert.match(dichos[0], /^🛒 \*CATÁLOGO DEL GRUPO\*/);
+  assert.match(dichos[1], /¿sigue en pie/);
+});
+
 test("mensajesDespuesDe cuenta lo escrito después de una hora de un día, sin esa hora y solo en ese grupo", () => {
   const chat = "cat-cuenta@g.us";
   const otro = "cat-cuenta-otro@g.us";

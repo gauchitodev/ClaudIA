@@ -1370,6 +1370,34 @@ test("con los convertidores apagados no andan .s, .tts, .qr, .morse ni los efect
   assert.ok((await mandar(".morse hola")).includes(hola));
 });
 
+// .compraventa off (.modo amigos turns it off): the marketplace's commands, the ratings and the sales menu don't run in
+// the group, and say who turns them back on; a #vendo there is talk (plugins/_compraventa.js). They were on with .modo
+// amigos, since the marketplace had no switch.
+test("con la compraventa apagada no andan .vendo, .bajar, .catalogo, .calificar ni .menuventas, ni publica un #vendo", async (t) => {
+  const { COMPRAVENTA_APAGADA } = await import("../lib/modo.js");
+  cargados.plugins = Object.fromEntries(["_compraventa.js", "compraventa.js", "calificar.js", "menu-ventas.js"].map((archivo) => [archivo, carpeta[archivo]]));
+  const client = cliente();
+  t.after(() => F.updateChat(GRUPO, { compraventa: 1 }));
+  const mandar = async (texto) => {
+    globalThis.enviados = [];
+    await llega(client, ANA, texto).hecho;
+    return globalThis.enviados.map((e) => e.msg?.react?.text ?? e.msg?.text).join("\n");
+  };
+  const publicadas = () => F.publicacionesActivas(GRUPO).length;
+  const antes = publicadas();
+
+  F.updateChat(GRUPO, { compraventa: 0 });
+  // An ad no other test here posts: the same one again would renew it, not post it.
+  for (const texto of [".vendo ventilador de pie $ 1.900", ".vender", ".catalogo", ".bajar 1", ".avisame ventilador", ".calificar", ".reputacion", ".menuventas", ".ventas"]) assert.equal(await mandar(texto), COMPRAVENTA_APAGADA, texto);
+  assert.equal(await mandar("#vendo ventilador de pie $ 1.900"), "", "el hashtag tampoco");
+  assert.equal(publicadas(), antes);
+
+  F.updateChat(GRUPO, { compraventa: 1 });
+  assert.match(await mandar("#vendo ventilador de pie $ 1.900"), /^🏷️ \*Vendo #\d+\* registrada\. Precio: \$ 1\.900\./);
+  assert.equal(publicadas(), antes + 1);
+  assert.match(await mandar(".catalogo"), /ventilador de pie/);
+});
+
 // ---------- what a command is (lib/comandos.js) ----------
 // The prefix with the name against it, or after a space for a command that exists: "...pero bueno" was the command
 // "..pero", and the bot answered that it doesn't exist, and so did ". hola", ".5 kilos" and a mention of someone.

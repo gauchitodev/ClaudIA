@@ -5,6 +5,8 @@ import { calificar, textoReputacion, textoCalificaciones, borrarCalificacion, ed
 const plugin = {};
 plugin.cmd = ["calificar", "reputacion", "calificaciones"];
 plugin.onlyGroup = true;
+// Off with the group's marketplace (.compraventa off, .modo amigos: handle-message.js).
+plugin.compraventa = true;
 
 // .calificar @persona 5 <comentario> (o respondiendo a un mensaje suyo) · .reputacion [@persona] ·
 // .calificaciones [@person] lists them numbered · .calificaciones borrar N · .calificaciones editar N <stars> [comment]

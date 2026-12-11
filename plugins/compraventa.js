@@ -6,6 +6,8 @@ import { modoDeNombre, nombrandoPor } from "../lib/menciones.js";
 const plugin = {};
 plugin.cmd = ["vendo", "vender", "compro", "catalogo", "buscar", "vendido", "baja", "bajar", "reservado", "sigue", "precio", "editar", "corregir", "mias", "avisame"];
 plugin.onlyGroup = true;
+// Off with the group's marketplace (.compraventa off, .modo amigos: handle-message.js).
+plugin.compraventa = true;
 
 // .vendo / .compro: with nothing → that type's catalogue; with text → it posts; quoting a message → it posts what
 // that message says (a photo's caption, for instance), under the name of whoever sent it · .catalogo [N] [numero] ·

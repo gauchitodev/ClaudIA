@@ -4,7 +4,7 @@ import { leerInterruptor, limpiarPalabra } from "../lib/comandos.js";
 import { cambiarJuego } from "../lib/juegos-apagados.js";
 
 const plugin = {};
-plugin.cmd = ["antiestados", "antistatus", "modoadmin", "adminmode", "welcome", "detect", "delete", "antieliminar", "modoadulto", "18", "adultmode", "mentions", "menciones", "bc", "banchat", "autoread", "antiprivate", "antiprivado", "anticanales", "antigrupos", "allantilink", "antilink2", "antitiktok", "antitt", "antitelegram", "antitg", "antiinstagram", "antiig", "antiubicacion", "antivistaunica", "antiviewonce", "avu", "antiflood", "reactions", "reacciones", "juegos", "games", "preguntadeldia", "triviarelampago", "recapsemanal", "charla", "saludos", "saludocumple", "monedas", "ascensos", "casino", "diversion", "convertidores", "respuestastickers", "catalogoauto", "mercadosauto"];
+plugin.cmd = ["antiestados", "antistatus", "modoadmin", "adminmode", "welcome", "detect", "delete", "antieliminar", "modoadulto", "18", "adultmode", "mentions", "menciones", "bc", "banchat", "autoread", "antiprivate", "antiprivado", "anticanales", "antigrupos", "allantilink", "antilink2", "antitiktok", "antitt", "antitelegram", "antitg", "antiinstagram", "antiig", "antiubicacion", "antivistaunica", "antiviewonce", "avu", "antiflood", "reactions", "reacciones", "juegos", "games", "preguntadeldia", "triviarelampago", "recapsemanal", "charla", "saludos", "saludocumple", "monedas", "ascensos", "casino", "diversion", "convertidores", "compraventa", "respuestastickers", "catalogoauto", "mercadosauto"];
 plugin.botAdmin = true;
 
 plugin.run = async (m, { client, command, args = [], usedPrefix = ".", isOwner, isAdmin, chat, botSettings }) => {
@@ -56,6 +56,8 @@ plugin.run = async (m, { client, command, args = [], usedPrefix = ".", isOwner, 
     diversion: { key: "diversion", from: "chat" },
     // The stickers and converters (plugin.convertidores): .s, .ttp, .tts, .qr, the audio effects…
     convertidores: { key: "convertidores", from: "chat" },
+    // The marketplace: its commands (plugin.compraventa), #vendo and the loose sales (plugins/_compraventa.js).
+    compraventa: { key: "compraventa", from: "chat" },
     recapsemanal: { key: "recapSemanal", from: "chat" },
     // marketplace mode switches: Claudia's automatic chat, the automatic greeting,
     // the UruCoins economy and promotion notices

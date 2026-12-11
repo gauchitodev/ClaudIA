@@ -5,7 +5,8 @@ import { loHabriaBorrado } from "../lib/memoria-corta.js";
 import { isCommandBlacklisted, getPublicacionPorMensaje } from "../database-functions.js";
 import { esComando } from "../lib/comandos.js";
 
-// #vendo / #compro (and #busco, #venta, #necesito) in a group message record the post with a number, in any group. In a
+// #vendo / #compro (and #busco, #venta, #necesito) in a group message record the post with a number, in any group with
+// the marketplace on (.compraventa, which .modo amigos turns off: then none of this reads anything). In a
 // buy-and-sell group (esGrupoDeVentas, lib/modo.js) it reads loose messages too: one that opens with "vendo…" or "se
 // vende…" is posted the same way, and a request ("busco…", "¿alguien vende…?") gets reminded of who sells something
 // like it. There too, what those rules read as nothing a small classifier may still read as an offer or a request
@@ -18,6 +19,9 @@ const plugin = (m) => m;
 plugin.before = async (m, { client, chat, user, isOwner, isMod }) => {
   try {
     if (!m.isGroup || m.fromMe || m.isBaileys) return;
+    // The marketplace off (lib/modo.js): no #vendo, no loose sale and no answer about a post, which its commands don't
+    // take either (handle-message.js); in a group of friends, "vendo la play" is talk.
+    if (chat?.compraventa === 0) return;
     const edicion = edicionDe(m);
     const texto = edicion ? edicion.texto : m.text;
     if (!texto) return;

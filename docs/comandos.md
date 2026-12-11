@@ -376,6 +376,7 @@ _Para moderadores y admins. Se abre con `.menu config`, `.menu configuracion`, `
 | `.saludocumple on\|off` 🎂 | Claudia saluda el día de su cumpleaños a quien lo anotó con .cumple. |
 | `.monedas on\|off` 🪙 | Economía de UruCoins del grupo. |
 | `.ascensos on\|off` 🎖️ | Avisos de ascenso de rango. |
+| `.compraventa on\|off` 🏷️ | Publicar y buscar ventas (.vendo, #vendo, .catalogo, .avisame…) y calificar a quien te vendió (.calificar, .reputacion). Viene prendida; .modo amigos la apaga y .modo compraventa la prende. |
 | `.modo compraventa\|amigos` ⚙️ | Apaga o prende todo eso de una, según el tipo de grupo. |
 | `.catalogoauto on\|off` 🛒 | En modo compraventa, el catálogo con los teléfonos sale solo cada 4 horas, de 11 a 21, si el grupo estuvo escribiendo. |
 | `.mercadosauto on\|off` ⚽ | Los mercados que abro sola un día antes de cada partido de Peñarol o Nacional; vienen apagados. |
@@ -475,7 +476,8 @@ _Para todos. Es el menú de `.menuventas`, para los grupos de compra y venta (`.
 - .perfil · .rango · .reglas · .plantilla
 
 🛡️ **Admins**
-- .modo compraventa — apaga juegos, diversión, stickers y convertidores, economía, charla, saludos, saludo de cumpleaños, ascensos, recap, pregunta del día, trivia relámpago, iniciativa, reacciones y diario (.modo amigos vuelve a prender juegos, diversión, stickers y convertidores, economía, charla, saludos, saludo de cumpleaños, ascensos y recap)
+- .modo compraventa — prende la compraventa y apaga juegos, diversión, stickers y convertidores, economía, charla, saludos, saludo de cumpleaños, ascensos, recap, pregunta del día, trivia relámpago, iniciativa, reacciones y diario (.modo amigos vuelve a prender juegos, diversión, stickers y convertidores, economía, charla, saludos, saludo de cumpleaños, ascensos y recap, y apaga la compraventa)
+- .compraventa off — apaga todo este menú en el grupo: sus comandos, los #vendo y las calificaciones (on la vuelve a prender)
 - .catalogoauto off — dejo de mostrar el catálogo por mi cuenta (on lo vuelve a prender)
 - Los moderadores corrigen la publicación de cualquiera (.precio 12 $ 3.500 · .editar 12 &lt;texto&gt;), y le aviso a quien la publicó
 - .baja 12 &lt;motivo&gt;, de un moderador sobre una ajena — la saco del catálogo y le aviso a quien la publicó, con el motivo. Solo un moderador la devuelve (.sigue 12), y ese mismo aviso no vuelve a entrar por 30 días

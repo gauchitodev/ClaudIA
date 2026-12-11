@@ -441,3 +441,25 @@ test("en un grupo de amigos lo suelto sigue sin leerse: ni marcas ni explicacion
   }
   assert.deepEqual(activas(chat), []);
 });
+
+// With the marketplace off (.compraventa off; .modo amigos turns it off), nothing of it is read in the group: no
+// hashtag, no loose sale, not even in buy-and-sell mode otherwise, and no answer about a post without the dot. Its
+// commands don't run there either (handle-message.js). Back on, it reads again.
+test("con la compraventa apagada no se lee nada: ni #vendo, ni lo suelto, ni las respuestas sobre una publicación", async () => {
+  const chat = grupo("regla-apagada@g.us");
+  const { numero } = C.publicar(chat, "111@lid", "vendo", "bici rodado 26 $ 4.000");
+  F.updateChat(chat, { compraventa: 0 });
+  for (const texto of ["#vendo mesa de luz $ 800", "Vendo campera de cuero $ 2.500", "busco una bici", `sigue ${numero}`, `vendido ${numero}`, `precio ${numero} $ 3.500`]) {
+    const r = await alEscribir(chat, "111@lid", texto);
+    assert.deepEqual([r.dice, r.marcas, Boolean(r.m.respuestaDeVenta)], [[], [], false], texto);
+  }
+  assert.deepEqual(activas(chat), [numero]);
+  assert.deepEqual([F.getPublicacion(chat, numero).estado, F.getPublicacion(chat, numero).precio], ["activa", "$ 4.000"]);
+
+  F.updateChat(chat, { compraventa: 1 });
+  const r = await alEscribir(chat, "111@lid", `precio ${numero} $ 3.500`);
+  assert.equal(r.m.respuestaDeVenta, true);
+  assert.equal(F.getPublicacion(chat, numero).precio, "$ 3.500");
+  await alEscribir(chat, "222@lid", "Vendo campera de cuero $ 2.500");
+  assert.equal(activas(chat).length, 2);
+});

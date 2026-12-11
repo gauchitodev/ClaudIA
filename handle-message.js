@@ -4,7 +4,7 @@ import { initDataDB, getUser, getChat, getBotSettings, updateUser, syncUserInfo,
 import { juegosAbiertos, enHorarioDeJuegos, mensajeJuegosCerrados, correspondeAvisar } from "./lib/horario-juegos.js";
 import { juegoApagadoPara, correspondeAvisarApagado, textoJuegoApagado } from "./lib/juegos-apagados.js";
 import { CASINO_APAGADO } from "./lib/casino.js";
-import { DIVERSION_APAGADA, CONVERTIDORES_APAGADOS } from "./lib/modo.js";
+import { DIVERSION_APAGADA, CONVERTIDORES_APAGADOS, COMPRAVENTA_APAGADA } from "./lib/modo.js";
 import { parsearComando, pareceComando, esComando } from "./lib/comandos.js";
 import { permisosDe } from "./lib/roles.js";
 import { metadataDe } from "./lib/cache-grupos.js";
@@ -397,6 +397,13 @@ export async function handleMessage(nMsg) {
       // .convertidores.
       if (plugin.convertidores && m.isGroup && chat.convertidores === 0) {
         rechazar(() => this.sendText(m.chat, CONVERTIDORES_APAGADOS, m));
+        continue;
+      }
+
+      // The marketplace (plugin.compraventa): .vendo, .catalogo, .avisame, .calificar, .menuventas… The same, with
+      // .compraventa, which .modo amigos turns off (#vendo and the loose sales stop in plugins/_compraventa.js).
+      if (plugin.compraventa && m.isGroup && chat.compraventa === 0) {
+        rechazar(() => this.sendText(m.chat, COMPRAVENTA_APAGADA, m));
         continue;
       }
 
