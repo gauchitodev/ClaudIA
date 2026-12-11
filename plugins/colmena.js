@@ -1,4 +1,4 @@
-import { conectar, salir, latir, estadoDeLaColmena, estadoDeLasColmenas, colmenasConocidas, pareceDireccion, nombreDelServidor, seLlamaComoSuDireccion, ritmoDe, DEBUG, fijarDebug, fijarChat, fijarAvisos, pedidosAnotados, PRINCIPAL } from "../lib/colmena.js";
+import { conectar, salir, latir, estadoDeLaColmena, estadoDeLasColmenas, colmenasConocidas, pareceDireccion, nombreDelServidor, seLlamaComoSuDireccion, ritmoDe, DEBUG, fijarDebug, fijarChat, fijarAvisos, fijarRegistro, pedidosAnotados, PRINCIPAL } from "../lib/colmena.js";
 import { estadoDelTimbre } from "../lib/colmena-timbre.js";
 import { CATALOGO, PEDIDOS } from "../lib/colmena-pedidos.js";
 import { appsDeLaColmena, appsDeCadaColmena, aprobar, revocar } from "../lib/colmena-apps.js";
@@ -25,6 +25,13 @@ import { duracion, fechaYHora } from "../lib/tiempo.js";
 // hour): .colmena verbose off stops those notices, .colmena verbose on brings them back, and .colmena verbose says how
 // it is. On until the owner says otherwise, and the owner's alone: no request of the hive's changes it, trust and debug
 // leave it be, and the hive isn't told. What was asked is noted all the same, where .colmena debug shows it.
+// And devmode, a development session at the owner's word, for whoever develops the hive and no one else:
+// .colmena devmode on first asks to confirm, out loud and changing nothing (like .k inactivos confirmar), and only
+// .colmena devmode on confirmar within a few minutes applies it: debug todo, chats on, verbose off.
+// It stays until .colmena devmode off puts the four back to their safe values (debug off, chats
+// off, verbose on); bare .colmena devmode says how it stands. The session is read off those four switches,
+// never stored as a fifth: changing any by hand leaves it "a medias". Trust still leaves the notices and the note
+// be, because devmode is the word that says otherwise out loud.
 //
 // An install may be in several hives (config.toml: [colmena] is "principal", and each [colmenas.<nombre>] one more;
 // one connected by its address goes by that address). With one, everything is typed as above. With several, .colmena
@@ -332,6 +339,69 @@ async function verboseDeAca(m, client, palabras) {
   return client.sendText(m.chat, textoVerbose({ ...k, avisos: si }), m);
 }
 
+// ---------- devmode: a development session, asked for first ----------
+
+// How much of devmode a hive is in: debug todo, chats on.
+// Read off those four switches, never stored as a fifth: 4 is on, 0 is off, and anything between is "a medias"
+// (trust turned on, or a switch by hand).
+const partesDevmode = (k) => [k.debug === DEBUG.TODO, k.chat === true, k.avisos === false, k.registro === false].filter(Boolean).length;
+const etiquetaDevmode = (k) => { const n = partesDevmode(k); return n === 4 ? "🛠️ devmode" : n === 0 ? "devmode apagado" : "devmode a medias"; };
+// How long a ".colmena devmode on" waits for its confirmar, like .k inactivos confirmar's preview.
+const CONFIRMAR_DEVMODE_MS = 5 * 60 * 1000;
+const devmodePendientes = new Map(); // servidor -> { en, quien }: a devmode on asked and not yet confirmed
+
+// Whether a hive is in devmode, and what switching it does. k: the hive, as estadoDeLasColmenas gives it.
+function textoDevmode(k) {
+  const quien = varias() ? `Quien lleva la colmena «${k.nombre}»` : "Quien lleva la colmena";
+  const partes = partesDevmode(k);
+  if (partes === 4) return `🛠️ ${quien} está en devmode.`;
+  if (partes === 0) return `🐝 ${quien} no está en devmode.`;
+  return `🐝 ${quien} está en devmode a medias.`;
+}
+
+// What turning devmode on would do, said before doing it: for whoever develops the hive, not for general use.
+function textoConfirmarDevmode(k) {
+  return `⚠️ \nPara prender esta opción, confirmá en los próximos ${CONFIRMAR_DEVMODE_MS / 60000} minutos: .colmena devmode${sufijo(k.nombre)} on confirmar.`;
+}
+
+async function devmodeDeAca(m, client, palabras) {
+  const { texto, conectadas, k, resto } = colmenaDeLaOrden(palabras);
+  if (texto) return client.sendText(m.chat, texto, m);
+  const orden = limpiarPalabra(resto[0]);
+  const comoVa = ".colmena devmode <colmena> on|off";
+  if (!k) {
+    // Several, and none said: how each stands. Never for all at once, as with the rest.
+    if (orden) return client.sendText(m.chat, cual(conectadas.map((una) => una.nombre), comoVa), m);
+    return client.sendText(m.chat, `🐝 Cómo está el devmode de cada colmena:\n${conectadas.map((una) => `• *${una.nombre}*: ${etiquetaDevmode(una)}`).join("\n")}\n\nPara ver uno o cambiarlo: ${comoVa}`, m);
+  }
+  if (!orden) return client.sendText(m.chat, textoDevmode(k), m);
+  const si = leerInterruptor(orden);
+  if (si === null) return client.sendText(m.chat, `🐝 No entendí «${orden}». Va así: .colmena devmode${sufijo(k.nombre)} on · .colmena devmode${sufijo(k.nombre)} off`, m);
+  if (si) {
+    // Already on, nothing to confirm. Otherwise the first "on" only warns (and changes nothing): the session is for
+    // whoever develops the hive, and nobody turns it on by a stray word. Only the same owner, within a few minutes
+    // and with "confirmar" after the on, turns it on.
+    if (partesDevmode(k) === 4) { devmodePendientes.delete(k.servidor); return client.sendText(m.chat, textoDevmode(k), m); }
+    const quien = m?.senderJid || m?.sender || "";
+    const pendiente = devmodePendientes.get(k.servidor);
+    const confirmado = limpiarPalabra(resto[1]) === "confirmar" && pendiente && pendiente.quien === quien && Date.now() - pendiente.en <= CONFIRMAR_DEVMODE_MS;
+    if (!confirmado) {
+      devmodePendientes.set(k.servidor, { en: Date.now(), quien });
+      return client.sendText(m.chat, textoConfirmarDevmode(k), m);
+    }
+    devmodePendientes.delete(k.servidor);
+  } else devmodePendientes.delete(k.servidor);
+  // On silences and un-notes first, so a failure midway grants nothing quietly; off takes the permissions away first,
+  // and brings the note and the notices back last. Either way the hive is told at once of debug and chats (the
+  // heartbeat it gets carries those, never whether the owner hears or what is noted).
+  const puesto = si
+    ? fijarAvisos(false, k.servidor) && fijarRegistro(false, k.servidor) && fijarDebug(DEBUG.TODO, k.servidor) && fijarChat(true, k.servidor)
+    : fijarDebug(DEBUG.NO, k.servidor) && fijarChat(false, k.servidor) && fijarRegistro(true, k.servidor) && fijarAvisos(true, k.servidor);
+  if (!puesto) return client.sendText(m.chat, textoEstado(), m);
+  await latir(client, k.servidor);
+  return client.sendText(m.chat, textoDevmode(si ? { ...k, debug: DEBUG.TODO, chat: true, avisos: false, registro: false } : { ...k, debug: DEBUG.NO, chat: false, avisos: true, registro: true }), m);
+}
+
 // ---------- the hives' apps ----------
 
 const comandosDe = (app) => app.comandos.map((c) => `.${c.nombre}`).join(", ");
@@ -420,6 +490,7 @@ plugin.run = async (m, { client, args = [] }) => {
     if (orden === "trust") return await confiarAca(m, client, args.slice(1));
     if (orden === "chats" || orden === "chat") return await chatsDeAca(m, client, args.slice(1));
     if (orden === "verbose") return await verboseDeAca(m, client, args.slice(1));
+    if (orden === "devmode") return await devmodeDeAca(m, client, args.slice(1));
     return await client.sendText(m.chat, textoEstado(), m);
   } catch (e) {
     console.error("[colmena] ERROR:", e);

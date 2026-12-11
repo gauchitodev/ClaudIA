@@ -180,6 +180,41 @@ test("pedidos: .colmena trust es .colmena debug todo y .colmena chats on, contes
   assert.deepEqual([C.nivelDeDebug(), C.chatPermitido()], ["off", false], "lo que no se entiende no prende nada");
 });
 
+test("pedidos: .colmena devmode on pide confirmar (solo desarrolladores) y recién ahí es debug todo, chats on, verbose off y sin registro; off vuelve a cero, y a secas consulta", async () => {
+  servidor.pedidos.length = 0;
+  const ajustes = () => [C.nivelDeDebug(), C.chatPermitido(), C.avisosPrendidos(), C.registroPrendido()];
+  assert.match(await colmena("devmode"), /^🐝 Quien lleva la colmena no está en devmode\.$/);
+  assert.deepEqual([...ajustes(), servidor.pedidos.length], ["off", false, true, true, 0], "consultar no cambia nada ni avisa a la colmena");
+  // Confirming without having been asked changes nothing either: the warning comes first.
+  assert.match(await colmena("devmode on confirmar"), /^⚠️ \nPara prender esta opción, confirmá en los próximos 5 minutos: \.colmena devmode on confirmar\.$/);
+  assert.deepEqual([...ajustes(), servidor.pedidos.length], ["off", false, true, true, 0], "sin el aviso previo, confirmar no prende nada");
+  assert.match(await colmena("devmode on"), /^⚠️ \nPara prender esta opción, confirmá en los próximos 5 minutos: \.colmena devmode on confirmar\.$/);
+  assert.deepEqual([...ajustes(), servidor.pedidos.length], ["off", false, true, true, 0], "el primer on solo advierte");
+  assert.match(await colmena("devmode on confirmar"), /^🛠️ Quien lleva la colmena está en devmode\.$/);
+  assert.deepEqual(ajustes(), ["all", true, false, false]);
+  assert.deepEqual([credenciales().debug, credenciales().chat, credenciales().sinAvisos, credenciales().sinRegistro], ["all", true, true, true]);
+  assert.deepEqual(servidor.pedidos.map((p) => [p.cuerpo.debug, p.cuerpo.chat]), [["all", true]], "la colmena se entera de los permisos en el momento, no del silencio ni del registro");
+  // What it asks is still done, but the owner hears nothing and nothing is noted.
+  assert.deepEqual(await llegan("versions"), [{ nombre: "versions", ok: true, reiniciar: false }]);
+  assert.deepEqual([avisos, credenciales().pedidos], [[], []], "ni aviso ni registro");
+  assert.match(await colmena("devmode"), /^🛠️ Quien lleva la colmena está en devmode\.$/);
+  // An action is still not done twice, remembered in memory while the note is off.
+  assert.deepEqual(await llegan({ id: "accion-1", name: "restart" }), [{ nombre: "restart", ok: true, reiniciar: true }]);
+  assert.deepEqual([salidas, credenciales().pedidos], [[1], []]);
+  assert.deepEqual(await Q.atenderPedidos([{ id: "accion-1", name: "restart" }], client(), SERVIDOR), []);
+  assert.deepEqual([salidas, servidor.resultados.at(-1).text.startsWith("Ya lo había hecho")], [[1], true], "repetida se contesta desde la memoria, sin repetirla");
+  // One switch by hand leaves it "a medias": devmode is read off the four, not stored.
+  assert.match(await colmena("verbose on"), /^🐝 Cuando quien lleva la colmena/);
+  assert.match(await colmena("devmode"), /está en devmode a medias/);
+  servidor.pedidos.length = 0;
+  assert.match(await colmena("devmode off"), /^🐝 Quien lleva la colmena no está en devmode\.$/);
+  assert.deepEqual(ajustes(), ["off", false, true, true]);
+  assert.deepEqual([credenciales().debug, credenciales().chat, credenciales().sinAvisos, credenciales().sinRegistro], ["off", undefined, undefined, undefined], "vuelve a los valores seguros, no a unos anteriores");
+  assert.deepEqual(servidor.pedidos.map((p) => [p.cuerpo.debug, p.cuerpo.chat]), [["off", false]]);
+  assert.equal(await colmena("devmode cualquiera"), "🐝 No entendí «cualquiera». Va así: .colmena devmode on · .colmena devmode off");
+  assert.deepEqual(ajustes(), ["off", false, true, true], "lo que no se entiende no cambia nada");
+});
+
 test("pedidos: conectarse a una colmena de nuevo lo deja apagado, y sin conectar no hay nada que prender", async () => {
   assert.equal(C.fijarDebug("all"), true);
   servidor.codigos.set("0TR0-C0D1-G0S2", "Tablet nueva");
@@ -190,6 +225,7 @@ test("pedidos: conectarse a una colmena de nuevo lo deja apagado, y sin conectar
   assert.equal(C.fijarDebug("read"), false);
   assert.match(await colmena("debug todo"), /^🐝 No estoy conectada a la colmena/);
   assert.match(await colmena("trust"), /^🐝 No estoy conectada a la colmena/);
+  assert.match(await colmena("devmode on"), /^🐝 No estoy conectada a la colmena/);
   assert.equal(C.nivelDeDebug(), "off");
 });
 
@@ -570,9 +606,10 @@ test("pedidos: .colmena verbose off calla los avisos de lo que pide la colmena, 
   assert.match(await colmena("verbose off"), /^🐝 No estoy conectada a la colmena/);
 });
 
-// Who may turn them off: the owner, by .colmena verbose, which is theirs like all of .colmena (plugins/colmena.js
-// onlyOwner, test/handle-message.test.mjs). Nothing the hive does reaches it.
-test("pedidos: los avisos solo los cambia .colmena verbose: trust, debug y chats no los tocan, ningún pedido de la colmena tampoco, y ella no se entera", async () => {
+// Who may turn them off: the owner, by .colmena verbose (or .colmena devmode on/off, which moves them with the rest,
+// out loud), theirs like all of .colmena (plugins/colmena.js onlyOwner, test/handle-message.test.mjs). Nothing the
+// hive does reaches it.
+test("pedidos: los avisos no los tocan trust, debug ni chats: solo verbose (y devmode, a propósito), ningún pedido de la colmena tampoco, y ella no se entera", async () => {
   // Trust is what an operator asks each owner to type: the notices going quiet can't come with it.
   for (const texto of ["trust", "debug off", "debug diagnosticos", "chats off", "chats on", "debug todo"]) await colmena(texto);
   assert.equal(C.avisosPrendidos(), true, "nada de eso los apaga");

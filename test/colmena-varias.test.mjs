@@ -521,6 +521,31 @@ test("varias: .colmena trust se le dice a una por su nombre, y sin nombre solo s
   assert.equal(C.nivelDeDebug(OTRA), "off", "lo que no se entiende no prende nada");
 });
 
+test("varias: .colmena devmode se consulta y se cambia por colmena, nunca todas a la vez", async () => {
+  await enLasDos();
+  const comoEstan = (trabajo) => `🐝 Cómo está el devmode de cada colmena:\n• *principal*: devmode apagado\n• *trabajo*: ${trabajo}\n\nPara ver uno o cambiarlo: .colmena devmode <colmena> on|off`;
+  const enPrincipal = () => [C.nivelDeDebug(UNA), C.chatPermitido(UNA), C.avisosPrendidos(UNA), C.registroPrendido(UNA)];
+  const enTrabajo = () => [C.nivelDeDebug(OTRA), C.chatPermitido(OTRA), C.avisosPrendidos(OTRA), C.registroPrendido(OTRA)];
+  assert.equal(await colmena("devmode"), comoEstan("devmode apagado"));
+  assert.equal(await colmena("devmode on"), "🐝 ¿Cuál? Son principal y trabajo. Va así: .colmena devmode <colmena> on|off");
+  assert.deepEqual([enPrincipal(), enTrabajo(), pedidos.length], [["off", false, true, true], ["off", false, true, true], 0], "consultar y preguntar cuál no cambian nada");
+  assert.match(await colmena("devmode trabajo on"), /^⚠️ \nPara prender esta opción, confirmá en los próximos 5 minutos: \.colmena devmode trabajo on confirmar\.$/);
+  assert.deepEqual([enPrincipal(), enTrabajo(), pedidos.length], [["off", false, true, true], ["off", false, true, true], 0], "el primer on solo advierte, en esa colmena");
+  assert.match(await colmena("devmode trabajo on confirmar"), /^🛠️ Quien lleva la colmena «trabajo» está en devmode\.$/);
+  assert.deepEqual(enPrincipal(), ["off", false, true, true], "la otra no se toca");
+  assert.deepEqual(enTrabajo(), ["all", true, false, false]);
+  assert.deepEqual(viajes(), [`POST ${OTRA}/v1/nodes/heartbeat token-b1`], "y se entera esa sola");
+  assert.equal(await colmena("devmode"), comoEstan("🛠️ devmode"));
+  assert.match(await colmena("devmode trabajo"), /^🛠️ Quien lleva la colmena «trabajo» está en devmode\.$/);
+  assert.equal(await colmena("devmode trabajo cualquiera"), "🐝 No entendí «cualquiera». Va así: .colmena devmode trabajo on · .colmena devmode trabajo off");
+  assert.deepEqual(enTrabajo(), ["all", true, false, false], "lo que no se entiende no cambia nada");
+  pedidos.length = 0;
+  assert.match(await colmena("devmode trabajo off"), /^🐝 Quien lleva la colmena «trabajo» no está en devmode\.$/);
+  assert.deepEqual(enTrabajo(), ["off", false, true, true]);
+  assert.deepEqual(enPrincipal(), ["off", false, true, true]);
+  assert.deepEqual(viajes(), [`POST ${OTRA}/v1/nodes/heartbeat token-b1`]);
+});
+
 test("varias: lo que le dejo pedir a una colmena no se lo dejo a la otra", async () => {
   await enLasDos();
   assert.equal(await colmena("debug"), "🐝 Lo que le dejo pedirme a quien lleva cada colmena:\n• *principal*: nada\n• *trabajo*: nada\n\nPara ver una o cambiarla: .colmena debug <colmena> diagnosticos|todo|off");
