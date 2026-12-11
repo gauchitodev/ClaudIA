@@ -91,12 +91,30 @@ test(".res: lee las dimensiones del encabezado y frena una imagen gigante sin de
   let c = cliente(pngDe(12000, 12000));
   const antes = Date.now();
   await correr("tools-change-resolution", c, citando(c, imagen, ".res 100"), { text: "100" });
-  assert.equal(c.textos.at(-1), "Esa imagen es de 12000 x 12000: como mucho 25 megapíxeles.");
+  assert.equal(c.textos.at(-1), "Esa imagen es de 12000 x 12000: como mucho 13 megapíxeles.");
   assert.ok(Date.now() - antes < 1000, "sin decodificar 144 megapíxeles");
+  // 16 megapixels, within the old ceiling of 25: decoded twice, it froze the bot 8 s and took 860 MB.
+  c = cliente(pngDe(4000, 4000));
+  await correr("tools-change-resolution", c, citando(c, imagen, ".res 100"), { text: "100" });
+  assert.equal(c.textos.at(-1), "Esa imagen es de 4000 x 4000: como mucho 13 megapíxeles.");
 
-  c = cliente(await chica.getBuffer(JimpMime.png));
-  await correr("tools-change-resolution", c, citando(c, imagen, ".res 4096"), { text: "4096" });
+  // What's asked is read before downloading: a wrong size downloads nothing.
+  for (const pedido of ["4096", "abc", "300x", "0"]) {
+    c = cliente(await chica.getBuffer(JimpMime.png));
+    await correr("tools-change-resolution", c, citando(c, imagen, `.res ${pedido}`), { text: pedido });
+    assert.match(c.textos.at(-1), pedido === "abc" || pedido === "300x" ? /INGRESE UNA RESOLUCIÓN/ : /Tamaño inválido: cada lado tiene que estar entre 1 y 2048 píxeles\./, pedido);
+    assert.equal(c.descargas, 0, `${pedido}: no bajó nada`);
+  }
+
+  // A width that keeps the proportions past the limit is known once the picture is read: refused, nothing sent.
+  const ancha = new Jimp({ width: 300, height: 10, color: 0xff0000ff });
+  c = cliente(await ancha.getBuffer(JimpMime.png));
+  c.archivos = [];
+  c.sendFile = async (chat, archivo, nombre, caption) => c.archivos.push(caption);
+  await correr("tools-change-resolution", c, citando(c, imagen, ".res 100"), { text: "100" });
   assert.equal(c.textos.at(-1), "Tamaño inválido: cada lado tiene que estar entre 1 y 2048 píxeles.");
+  await correr("tools-change-resolution", c, citando(c, imagen, ".res 20"), { text: "20" });
+  assert.match(c.archivos.at(-1), /NUEVA RESOLUCIÓN :\*_ 600 x 20/);
 });
 
 test(".ttp y .ttp2: un texto largo se rechaza, y la librería igual lo corta", async () => {

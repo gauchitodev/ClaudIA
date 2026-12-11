@@ -62,8 +62,14 @@ test("canvas: líneas de texto, sticker de texto y cuadros arcoíris", async () 
 
 test("canvas: redimensionar y foto de perfil", async () => {
   const rojo = await png(1200, 800, 0xff0000ff);
-  const chica = await Jimp.read(await C.redimensionar(rojo, 60, 40));
-  assert.deepEqual([chica.width, chica.height], [60, 40]);
+  const hecha = await C.redimensionar(rojo, 60, 40);
+  const chica = await Jimp.read(hecha.buffer);
+  assert.deepEqual([chica.width, chica.height, hecha.ancho, hecha.alto], [60, 40, 60, 40]);
+  // With the height alone, the proportions; a side past the limit isn't made.
+  const proporcional = await C.redimensionar(rojo, null, 100);
+  assert.deepEqual([proporcional.ancho, proporcional.alto], [150, 100]);
+  assert.deepEqual([(await Jimp.read(proporcional.buffer)).width], [150]);
+  assert.deepEqual(await C.redimensionar(rojo, null, 100, { maxLado: 120 }), { buffer: null, ancho: 150, alto: 100 });
   const perfil = await Jimp.read(await C.fotoDePerfil(rojo, 720));
   assert.deepEqual([perfil.width, perfil.height], [720, 480]);
   assert.equal(perfil.mime, "image/jpeg");
