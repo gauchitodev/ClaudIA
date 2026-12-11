@@ -219,6 +219,30 @@ test("servicios: el sueldo de un herido es la mitad, y cobrarlo lo deja pago", (
   assert.equal(P.estaHerido(chat, ANA), false);
 });
 
+// Cured by their wage meanwhile, they were charged the cure all the same: when the deal ran out the town's own charged
+// the pocket, and a nurse picked afterwards was paid for nothing.
+test("servicios: curado por el sueldo, el trato de la curación ya no cobra", () => {
+  const chat = "curado@g.us";
+  grupo(chat);
+  oficio(chat, ANA, "mozo", 0);
+  oficio(chat, DANI, "enfermero", 12);
+  assert.ok(S.quizasHerido(chat, ANA), "volvió herido, con el trato abierto");
+  L.cobrar(chat, ANA);
+  assert.equal(P.estaHerido(chat, ANA), false, "el sueldo lo curó");
+  fijarSaldo(F, chat, ANA, 100);
+  const id = S.servicioDe(chat, ANA).id;
+  assert.ok(S.elegirServicio(chat, ANA, 1).ok && S.ponerPrecio(chat, DANI, 20).ok, "la enfermera le pone precio");
+  assert.deepEqual(S.aceptar(chat, ANA), { ok: false, error: "Ya te curaste: no hace falta nadie.", anulado: true });
+  assert.equal(S.vencerServicio(id, Date.now() + DIA), null, "y al vencer no lo cura el del pueblo");
+  assert.deepEqual([F.getSaldoCoins(chat, ANA), F.getSaldoCoins(chat, DANI)], [100, 0]);
+
+  // Still hurt when it runs out, the town's own cures and charges, as before.
+  S.quizasHerido(chat, CARLA);
+  fijarSaldo(F, chat, CARLA, 100);
+  assert.match(S.vencerServicio(S.servicioDe(chat, CARLA).id, Date.now() + DIA).texto, /se encargó de una curación/);
+  assert.ok(F.getSaldoCoins(chat, CARLA) < 100);
+});
+
 test("servicios: el número suelto no se lo roba a un juego ni a un mensaje citado", async () => {
   const chat = "numero@g.us";
   grupo(chat);
