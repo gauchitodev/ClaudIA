@@ -559,8 +559,8 @@ async function contestar(m, { client, participants, isAdmin, isMod, isOwner, use
   // A voice note enters the thread as what it said, so a later "¿y vos qué opinás?" has something to go on. Where
   // it was sent, not where she got through hearing it: what was said meanwhile came after it. It's there already, as
   // its mark (lib/memoria-corta.js): that becomes what it said, as an edit by whoever sent it. Stored here only if it
-  // wasn't.
-  if (notaDeVoz && resumenAudio) {
+  // wasn't, and not if it was deleted while she listened: it came back as what it said, for .resumen and the diary.
+  if (notaDeVoz && resumenAudio && !fueBorrado(m.chat, m.id ?? m.key?.id)) {
     const id = m.id ?? m.key?.id;
     const dicho = conMarca("audio", resumenAudio);
     if (!editarMensaje(m.chat, id, dicho, [m.sender, m.senderJid, m.key?.participant])) {

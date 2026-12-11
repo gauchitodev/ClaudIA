@@ -92,6 +92,17 @@ test("nota de voz respondiéndole: lo último que se dijo antes sigue en el cont
   assert.match(textoDe(pedidos[0]), /- Beto \(recién\): ¿alguien sabe a qué hora abre el museo\?/);
 });
 
+// Deleted while she listened, the voice note came back to her memory as what it said, and she answered it.
+test("nota de voz borrada mientras la escucha: no vuelve a la memoria, y no la contesta", async () => {
+  const { olvidarMensaje } = await import("../lib/contexto-chat.js");
+  clasificacion = { comando: "ninguno", respuesta: "Uh, qué garrón", resumenAudio: "cuenta que lo echaron del laburo" };
+  const borrar = async () => (olvidarMensaje(C, "AUD-BORRADO"), AUDIO);
+  const textos = await mandar({ id: "AUD-BORRADO", key: { id: "AUD-BORRADO" }, mtype: "audioMessage", msg: { seconds: 8, mimetype: "audio/ogg; codecs=opus" }, download: borrar, quoted: { id: "CL-9", fromMe: true, text: "¿Cómo andan?" } });
+  assert.equal(pedidos.length, 1, "la escuchó");
+  assert.deepEqual(textos, []);
+  assert.ok(!(contextoChat.get(C) || []).some((x) => /lo echaron del laburo/.test(x.texto)));
+});
+
 test("los demás audios del grupo no los escucha", async () => {
   clasificacion = { comando: "ninguno", respuesta: "no debería salir" };
   assert.deepEqual(await mandar({ mtype: "audioMessage", msg: { seconds: 8 }, download: async () => AUDIO }), [], "una nota de voz suelta");
