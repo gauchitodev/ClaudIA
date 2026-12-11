@@ -16,14 +16,16 @@ plugin.before = async (m, { client, chat }) => {
     if (m.fromMe || m.isBaileys) return;
     if (m.moderado) return; // deleted by the moderation: it isn't an entry
 
-    const hashtagsEncontrados = [...m.text.matchAll(/#(\w+)/gi)].map((match) => match[1].toLowerCase());
+    // Each hashtag once, however many times it's written, and one answer for all of them: "#recomendado" repeated a
+    // thousand times in a message was a thousand entries and a thousand answers, hours of the bot's messages queued in
+    // the group, with whatever else it had to say there behind them.
+    const hashtagsEncontrados = [...new Set([...m.text.matchAll(/#(\w+)/gi)].map((match) => match[1].toLowerCase()))].filter((tag) => HASHTAGS_CONFIG[tag]);
     if (hashtagsEncontrados.length === 0) return;
 
+    const semana = semanaDe(Date.now());
+    const lineas = [];
     for (const tag of hashtagsEncontrados) {
       const config = HASHTAGS_CONFIG[tag];
-      if (!config) continue;
-
-      const semana = semanaDe(Date.now());
       const numero = agregarEntradaHashtag({
         chat: m.chat,
         hashtag: tag,
@@ -40,8 +42,9 @@ plugin.before = async (m, { client, chat }) => {
         premio = ` 🪙 +${COINS.HASHTAG}`;
       }
 
-      await client.sendText(m.chat, `${config.emoji} *${config.nombre} #${numero}* registrada.${premio}`, m);
+      lineas.push(`${config.emoji} *${config.nombre} #${numero}* registrada.${premio}`);
     }
+    await client.sendText(m.chat, lineas.join("\n"), m);
   } catch (e) {
     console.error("[hashtags] ERROR:", e);
   }

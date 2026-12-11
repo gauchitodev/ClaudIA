@@ -271,3 +271,18 @@ test("ver una vez: se borra solo con .antivistaunica, y dice por qué", async ()
   await correrHooks(m, { chat: { antiLiveLocation: 1 } });
   assert.equal(avisos().length, 1);
 });
+
+// A hashtag repeated in a message counts once, and the message gets one answer for all its hashtags: "#recomendado"
+// written a thousand times was a thousand entries and a thousand answers, hours of the bot's messages in the group.
+test("hashtags: uno repetido cuenta una vez, y el mensaje tiene una sola respuesta", async () => {
+  const H = "hooks-hashtags@g.us"; // a group of its own: other tests count G's entries
+  const { semanaDe } = await import("../lib/hashtags.js");
+  const client = cliente();
+  const texto = `${"#recomendado ".repeat(40)}la parrilla de la esquina #QuejaDeLunes #nolaconozco`;
+  await hooks._hashtags.before({ ...mensaje("777@lid", texto), chat: H }, { client, chat: {} });
+  const semana = semanaDe(Date.now());
+  assert.equal(F.obtenerEntradasHashtag(H, "recomendado", semana).length, 1);
+  assert.equal(F.obtenerEntradasHashtag(H, "quejadelunes", semana).length, 1);
+  assert.equal(globalThis.enviados.length, 1, "una sola respuesta");
+  assert.match(globalThis.enviados[0].msg.text, /^⭐ \*Recomendación #1\* registrada\..*\n😤 \*Queja de Lunes #1\* registrada\./);
+});
