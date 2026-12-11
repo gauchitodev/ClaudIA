@@ -9,6 +9,8 @@ plugin.botAdmin = true;
 
 plugin.run = async (m, { client, participants, isMod, isOwner, isWaAdmin }) => {
   if (!m.quoted) return client.sendText(m.chat, txt.deleteMessageNull, m);
+  // A message of another chat (lib/wa-socket.js doesn't delete it): from here, only this group's.
+  if (m.quoted.chat && m.quoted.chat !== m.chat) return client.sendText(m.chat, "Ese mensaje no es de este grupo: desde acá borro solo los de acá.", m);
   // m.quoted.sender usually arrives as @lid, so it's compared against both of the sender's formats.
   const esPropio = [m.sender, m.senderJid].includes(m.quoted.sender);
   if (!esPropio && !isMod && !isOwner) return client.sendText(m.chat, txt.deleteMessageOnlyMe, m);

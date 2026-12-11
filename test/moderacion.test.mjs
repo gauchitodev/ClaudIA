@@ -766,3 +766,31 @@ test("enlaces: tieneEnlace ve todo lo que borran los anti-links, y no las palabr
     assert.equal(E.tieneEnlace(texto), true);
   }
 });
+
+// A quote names the chat of the message it quotes (contextInfo.remoteJid), and whoever quotes writes it: forged to name
+// a message of another group where the bot is an admin, .del and .kick deleted it there, anyone's, from a group where
+// the one asking was a moderator or an admin. Through the real serializer (lib/wa-socket.js): a quoted message is
+// deleted only in the chat it's quoted from.
+test(".del y .kick no borran un mensaje de otro grupo con una cita armada", async () => {
+  const { serialize, smsg } = await import("../lib/wa-socket.js");
+  serialize();
+  const Del = (await import("../plugins/grupo-delete-message.js")).default;
+  const B = "otro-grupo@g.us";
+  // Its own client, that keeps everything it's asked to send: some test before may have swapped the connection's.
+  const enviados = [];
+  const client = { ...conexion.client, sendMessage: async (chat, msg) => (enviados.push({ chat, msg }), { key: { id: "X" } }), sendText: async (chat, text) => (enviados.push({ chat, msg: { text } }), { key: { id: "X" } }) };
+  const cita = (texto, remoteJid) => smsg(client, { key: { remoteJid: G, fromMe: false, id: `CMD${Math.random()}`, participant: "100@lid" }, message: { extendedTextMessage: { text: texto, contextInfo: { stanzaId: "MSG_EN_B", participant: "adminDeB@lid", ...(remoteJid ? { remoteJid } : {}), quotedMessage: { conversation: "algo de otro grupo" } } } } });
+  const borrados = () => enviados.filter((e) => e.msg?.delete?.id === "MSG_EN_B").map((e) => [e.chat, e.msg.delete.remoteJid]);
+
+  await Del.run(cita(".del", B), { client, participants, isMod: true, isOwner: false, isWaAdmin: true });
+  assert.deepEqual(borrados(), [], ".del de un admin de WhatsApp de este grupo");
+  assert.match(enviados.at(-1).msg.text, /no es de este grupo/);
+
+  await Kick.run(cita(".kick", B), { client, participants, text: "", groupMetadata, usedPrefix: ".", command: "kick", isOwner: false, isWaAdmin: false, isAdmin: false });
+  assert.deepEqual(borrados(), [], ".kick de un moderador");
+  assert.equal(await cita(".del", B).quoted.react("👍"), null, "ni reacciona allá");
+
+  // The same quote without another chat in it is this group's, and goes as always.
+  await cita(".del", "").quoted.delete();
+  assert.deepEqual(borrados(), [[G, G]]);
+});
