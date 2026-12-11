@@ -1244,6 +1244,33 @@ test("pedidos: un diagnóstico que llega de nuevo se hace de nuevo, y uno que es
   assert.equal(credenciales().pedidos.length, 1, "una nota por pedido");
 });
 
+test("pedidos: uno que llega de nuevo mientras su respuesta va en camino no se hace otra vez", async () => {
+  C.fijarDebug("read");
+  let llegar;
+  const llego = new Promise((resolve) => (llegar = resolve));
+  let soltar;
+  const compuerta = new Promise((resolve) => (soltar = resolve));
+  // The first answer is held at the server, as a long log going up from a tablet.
+  servidor.espera = (ruta) => {
+    if (!ruta.endsWith("/result")) return null;
+    servidor.espera = null;
+    llegar();
+    return compuerta;
+  };
+  const pedido = [{ id: "pedido-r", name: "log" }];
+  let primero;
+  try {
+    primero = Q.atenderPedidos(pedido);
+    await aTiempo(llego, "la primera respuesta, en camino");
+    // The hive hands it over again with every heartbeat until its answer arrives.
+    assert.deepEqual(await aTiempo(Q.atenderPedidos(pedido), "el mismo, de nuevo"), [], "su respuesta va en camino: no se hace otra vez");
+  } finally {
+    soltar();
+  }
+  assert.equal((await aTiempo(primero, "la primera respuesta")).length, 1);
+  assert.deepEqual(servidor.resultados.map((r) => r.id), ["pedido-r"], "una sola respuesta");
+});
+
 // ---------- what the log keeps ----------
 
 test("registro: lo que podría ser una clave no se guarda: objetos sin sus claves, buffers sin bytes, números tapados", async () => {
