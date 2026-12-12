@@ -381,6 +381,36 @@ test("puestos: los que da la categoría, y de gerente, contador y los de apoyo, 
   assert.match(texto, /un sueldo, más uno cada 5 jornadas, hasta 6\./);
 });
 
+test("con la racha doble, el patrón paga el sueldo y otro tanto lo pone el bot, con tope", () => {
+  const G = "sueldoracha@g.us";
+  const e = patron(G, "ana@lid", "camionero", "Fletes Ana", 1000);
+  E.depositar(G, "ana@lid", 1000);
+  laburante(G, "beto@lid", "mozo", { cobros: 0 });
+  contratado(G, "ana@lid", "beto@lid", "chofer", 40);
+  const otroDia = () => {
+    db.prepare(`UPDATE laburos SET ultimo_cobro = '' WHERE chat = ?`).run(G);
+    db.prepare(`UPDATE empresas_bienes SET usado = '' WHERE empresa = ?`).run(e.id);
+  };
+  const puso = () => db.prepare(`SELECT COALESCE(SUM(cantidad), 0) AS n FROM urucoins_log WHERE chat = ? AND motivo = 'empresa_racha'`).get(G).n;
+  F.agregarItem(G, "beto@lid", "racha", 1, String(Date.now() + 3600000));
+
+  const r = E.cobrarComoEmpleado(G, "beto@lid");
+  assert.match(r.mensaje, /Cobraste \*40 UruCoins\* de sueldo, de la caja de @ana, y \*40\* más que pongo yo por la racha doble 🔥\. Tenés 80\./);
+  assert.deepEqual([fila(e).caja, puso()], [1000 - 40 + 90, 40], "de la caja sale el sueldo de siempre, no el doble");
+
+  // A wage over the cap: the bot puts in what a trade can pay at most with the streak, and no more.
+  assert.equal(L.jornalMaximoConRacha(), 131);
+  db.prepare(`UPDATE empresas_empleados SET sueldo = 300 WHERE empresa = ?`).run(e.id);
+  otroDia();
+  assert.match(E.cobrarComoEmpleado(G, "beto@lid").mensaje, /\*300 UruCoins\* de sueldo, de la caja de @ana, y \*131\* más que pongo yo por la racha doble 🔥 \(es el máximo\)\. Tenés 511\./);
+
+  // Expired, it adds nothing.
+  db.prepare(`UPDATE inventario SET extra = ? WHERE chat = ? AND usuario = ? AND item = 'racha'`).run(String(Date.now() - 1000), G, "beto@lid");
+  otroDia();
+  assert.doesNotMatch(E.cobrarComoEmpleado(G, "beto@lid").mensaje, /racha/);
+  assert.equal(puso(), 171);
+});
+
 test("el empleado cobra de la caja del patrón, le factura a la empresa y sube de nivel en el oficio del puesto", () => {
   const G = "sueldo@g.us";
   const e = patron(G, "ana@lid", "camionero", "Fletes Ana", 500);
