@@ -571,7 +571,7 @@ test("varias: leer los chats se le deja a una por su nombre, y la otra no los le
   assert.equal(await colmena("chats"), "🐝 Quién puede leer los mensajes de mis grupos:\n• *principal*: no\n• *trabajo*: no\n\nPara ver una o cambiarla: .colmena chats <colmena> on|off");
   assert.equal(await colmena("chats on"), "🐝 ¿Cuál? Son principal y trabajo. Va así: .colmena chats <colmena> on|off");
   assert.deepEqual([C.chatPermitido(UNA), C.chatPermitido(OTRA), pedidos.length], [false, false, 0], "a todas a la vez no se prende");
-  assert.match(await colmena("chats trabajo on"), /^💬 Quien lleva la colmena «trabajo» me puede pedir los últimos 10 mensajes .*\n\n\.colmena chats trabajo on · \.colmena chats trabajo off$/s);
+  assert.match(await colmena("chats trabajo on"), /^💬 Quien lleva la colmena «trabajo» me puede pedir los últimos mensajes .*\n\n\.colmena chats trabajo on · \.colmena chats trabajo off$/s);
   assert.deepEqual([C.chatPermitido(UNA), C.chatPermitido(OTRA)], [false, true]);
   assert.deepEqual(viajes(), [`POST ${OTRA}/v1/nodes/heartbeat token-b1`], "y se entera esa sola");
   assert.equal(colmenas.trabajo.nodos.values().next().value.estado.chat, true);

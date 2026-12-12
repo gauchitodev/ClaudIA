@@ -276,7 +276,7 @@ async function confiarAca(m, client, palabras) {
 
 // ---------- whether a hive's operator may read the groups ----------
 
-const QUE_LEE = `los últimos ${PEDIDOS.MENSAJES_DEL_CHAT} mensajes de uno de mis grupos, el que me pida por su ID: con el nombre de quien escribió cada uno, o sin nombres ni números si los pide así`;
+const QUE_LEE = `los últimos mensajes de uno de mis grupos, los que me pida por su ID (${PEDIDOS.MENSAJES_DEL_CHAT} si no dice cuántos): con el nombre de quien escribió cada uno, o sin nombres ni números si los pide así`;
 
 // Whether one hive's operator may read the groups, and the last ones read. k: the hive, as estadoDeLasColmenas gives it.
 function textoChats(k) {

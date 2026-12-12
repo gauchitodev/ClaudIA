@@ -447,14 +447,14 @@ test("pedidos: .colmena chats viene apagado, lo prende y lo apaga el owner, la c
   assert.ok(!("chat" in credenciales()), "apagado, el archivo queda como era");
   assert.equal(
     await colmena("chats"),
-    "🐝 Quien lleva la colmena no puede leer los mensajes de mis grupos.\nSi lo prendés, me puede pedir los últimos 10 mensajes de uno de mis grupos, el que me pida por su ID: con el nombre de quien escribió cada uno, o sin nombres ni números si los pide así, y cada vez que lee un grupo te aviso por privado. También lo prende .colmena trust; .colmena debug, no.\n\n.colmena chats on · .colmena chats off",
+    "🐝 Quien lleva la colmena no puede leer los mensajes de mis grupos.\nSi lo prendés, me puede pedir los últimos mensajes de uno de mis grupos, los que me pida por su ID (10 si no dice cuántos): con el nombre de quien escribió cada uno, o sin nombres ni números si los pide así, y cada vez que lee un grupo te aviso por privado. También lo prende .colmena trust; .colmena debug, no.\n\n.colmena chats on · .colmena chats off",
   );
   assert.match(await colmena("debug todo"), /^🔧 Quien lleva la colmena me puede pedir diagnósticos /);
   assert.equal(C.chatPermitido(), false, "debug no lo prende");
   assert.equal(servidor.nodos.values().next().value.estado.chat, false, "y el aviso lo dice");
 
   servidor.pedidos.length = 0;
-  assert.match(await colmena("chats on"), /^💬 Quien lleva la colmena me puede pedir los últimos 10 mensajes de uno de mis grupos, .* De un grupo donde me apagaron \(\.claudia off\) o que baneaste \(\.banchat\) no lee nada: ahí no guardo lo que se dice\. Cada vez que lee un grupo te aviso por privado\.\n\n\.colmena chats on · \.colmena chats off$/);
+  assert.match(await colmena("chats on"), /^💬 Quien lleva la colmena me puede pedir los últimos mensajes de uno de mis grupos, los que me pida por su ID \(10 si no dice cuántos\): .* De un grupo donde me apagaron \(\.claudia off\) o que baneaste \(\.banchat\) no lee nada: ahí no guardo lo que se dice\. Cada vez que lee un grupo te aviso por privado\.\n\n\.colmena chats on · \.colmena chats off$/);
   assert.equal(credenciales().chat, true);
   assert.equal(servidor.pedidos.length, 1, "se lo dijo a la colmena en el momento");
   assert.equal(servidor.nodos.values().next().value.estado.chat, true);
@@ -513,6 +513,28 @@ test("pedidos: un chat pedido anónimo va sin nombres ni números: cada persona 
     await llegan({ id: `raro-${anonymous}`, name: "chat", group: GRUPO, anonymous });
     assert.equal(servidor.resultados.at(-1).text, anonymous === null ? CON_NOMBRES : SIN_NOMBRES, `anonymous: ${JSON.stringify(anonymous)}`);
   }
+});
+
+test("pedidos: la cantidad de un chat la pide la colmena, sin tope más allá de la memoria; si no dice una que sirva, van 10", async () => {
+  C.fijarChat(true);
+  unGrupo();
+  await llegan({ id: "pedido-1", name: "chat", group: GRUPO, anonymous: false, count: 3 });
+  assert.equal(servidor.resultados.at(-1).text.split("\n").length, 4, "encabezado y 3 mensajes");
+  assert.match(servidor.resultados.at(-1).text, /^Los últimos 3 mensajes de «Los del barrio», con el nombre/);
+  assert.match(servidor.resultados.at(-1).text, /El Tano: jaja$/);
+  assert.equal(avisos[0].texto, "🐝 La colmena de colmena.example.org me pidió los últimos 3 mensajes de «Los del barrio», con nombres, y se los mandé.\nCada vez que lee un grupo te aviso. Se apaga con .colmena chats off");
+  assert.equal(credenciales().pedidos[0].resumen, "los últimos 3 mensajes de «Los del barrio», con nombres");
+  await llegan({ id: "pedido-2", name: "chat", group: GRUPO, anonymous: false, count: 1 });
+  assert.match(servidor.resultados.at(-1).text, /^El último mensaje de «Los del barrio», con el nombre/);
+  await llegan({ id: "pedido-3", name: "chat", group: GRUPO, anonymous: false, count: 9999 });
+  assert.match(servidor.resultados.at(-1).text, /^Los últimos 12 mensajes de «Los del barrio», con el nombre[\s\S]*hola, soy nueva/);
+  assert.equal(servidor.resultados.at(-1).text.split("\n").length, 13, "sin tope de Claudia: todo lo que la memoria tiene");
+  for (const [i, count] of [0, -2, "abc"].entries()) {
+    await llegan({ id: `raro-${i}`, name: "chat", group: GRUPO, anonymous: false, count });
+    assert.equal(servidor.resultados.at(-1).text, CON_NOMBRES, `count: ${JSON.stringify(count)} no sirve y van los 10 de siempre`);
+  }
+  await llegan({ id: "pedido-4", name: "chat", group: GRUPO, anonymous: false, count: 2.9 });
+  assert.match(servidor.resultados.at(-1).text, /^Los últimos 2 mensajes de «Los del barrio», con el nombre/);
 });
 
 test("pedidos: un chat que no se puede leer dice por qué: no es un grupo, no está en él, la apagaron o lo banearon, no tiene mensajes, o no hay WhatsApp", async () => {
@@ -575,7 +597,7 @@ test("pedidos: sin avisos lo que pide la colmena se hace y se anota pero no se a
   assert.match(await colmena("chats"), / ahí no guardo lo que se dice\. No te aviso cuando lee un grupo\.\n\nLo último que pidió:\n• 01\/12\/2026 12:00 · los últimos 10 mensajes de «Los del barrio», con nombres\n\n/);
   assert.match(await colmena(), /\n💬 Me puede pedir los últimos mensajes de mis grupos \(\.colmena chats\)\.\n🔕 No te aviso lo que me pide\.\nSus apps/);
   C.fijarChat(false);
-  assert.match(await colmena("chats"), /\nSi lo prendés, me puede pedir los últimos 10 mensajes .* si los pide así\. No te aviso cuando lee un grupo\. También lo prende \.colmena trust; \.colmena debug, no\./);
+  assert.match(await colmena("chats"), /\nSi lo prendés, me puede pedir los últimos mensajes .* si los pide así\. No te aviso cuando lee un grupo\. También lo prende \.colmena trust; \.colmena debug, no\./);
   C.fijarChat(true);
   // An action too: it's done, and the bot restarts without a word.
   assert.deepEqual(await llegan("restart"), [{ nombre: "restart", ok: true, reiniciar: true }]);
