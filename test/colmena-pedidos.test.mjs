@@ -229,9 +229,8 @@ test("pedidos: permissions se contesta siempre, aunque no se deje pedir nada má
       text: "Permisos con esta colmena:\nDebug: off\nChats: off\nAvisos: on\nRegistro local: on\nDevmode: no\nTrusted: no",
     },
   ]);
-  assert.equal(avisos.length, 1, "el aviso de un diagnóstico, como siempre");
-  assert.match(avisos[0].texto, /me pidió qué permisos tengo con esta colmena/);
-  assert.deepEqual(credenciales().pedidos.map((p) => [p.nombre, p.ok]), [["permissions", true]], "y queda anotado, como un diagnóstico");
+  assert.deepEqual(avisos, [], "estado de avisos");
+  assert.deepEqual(credenciales().pedidos, [], "estado de registros");
 });
 
 test("pedidos: permissions dice trusted como deja trust, devmode como deja devmode, y a medias en el medio", async () => {
@@ -247,14 +246,15 @@ test("pedidos: permissions dice trusted como deja trust, devmode como deja devmo
   C.fijarAvisos(false);
   C.fijarRegistro(false);
   assert.match(await texto(), /\nAvisos: off\nRegistro local: off\nDevmode: sí \(4\/4\)\nTrusted: no$/, "devmode entero, y sin avisar ni anotar");
-  assert.equal(avisos.length, 1, "solo aviso el primero: con las avisos apagadas, ninguno");
-  assert.deepEqual(credenciales().pedidos.map((p) => p.nombre), ["permissions"], "y solo el primero quedó anotado");
+  assert.deepEqual(avisos, [], "estado de avisos, trusted y devmode off");
+  assert.deepEqual(credenciales().pedidos, [], "estado de anotaciones, trusted y devmode off");
   C.fijarAvisos(true);
   assert.match(await texto(), /\nDevmode: a medias \(3\/4\)\nTrusted: sí$/, "con los avisos prendidos ya es trusted, registro o no");
   C.fijarDebug("read");
   C.fijarChat(false);
   C.fijarRegistro(true);
   assert.match(await texto(), /\nDebug: diagnósticos\nChats: off\nAvisos: on\nRegistro local: on\nDevmode: no\nTrusted: no$/);
+  assert.deepEqual(avisos, [], "estado de avisos, en todos los modos");
 });
 
 test("pedidos: conectarse a una colmena de nuevo lo deja apagado, y sin conectar no hay nada que prender", async () => {
