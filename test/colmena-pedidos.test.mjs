@@ -482,6 +482,20 @@ const SIN_NOMBRES = [
   "• 01/12/2026 11:59 · Persona 2: jaja",
 ].join("\n");
 
+const CON_NUMEROS = [
+  "Los últimos 10 mensajes de «Los del barrio», con el nombre y el número que tengo de quien escribió cada uno:",
+  "• 01/12/2026 11:50 · Ana <59899000100@s.whatsapp.net · 300000000000100@lid>: @El Tano me pasás el número? el mío es 099 123 456",
+  "• 01/12/2026 11:51 · El Tano <59899000101@s.whatsapp.net · 300000000000101@lid>: dale @Ana: +598 99 765 432, o a beto.tano@gmail.com",
+  "• 01/12/2026 11:52 · Claudia: 🎡 salió el 14 rojo",
+  "• 01/12/2026 11:53 · Ana <59899000100@s.whatsapp.net · 300000000000100@lid>: @Caro venís el sábado?",
+  "• 01/12/2026 11:54 · Ana <59899000100@s.whatsapp.net · 300000000000100@lid>: perdón, escribo desde el otro teléfono",
+  "• 01/12/2026 11:55 · El Tano <59899000101@s.whatsapp.net · 300000000000101@lid>: @Dani no vino más",
+  "• 01/12/2026 11:56 · Ana <59899000100@s.whatsapp.net · 300000000000100@lid>: a las 10 en lo de @Beto",
+  "• 01/12/2026 11:57 · El Tano <59899000101@s.whatsapp.net · 300000000000101@lid>: 📷 (foto) así quedó el asado",
+  "• 01/12/2026 11:58 · Ana <59899000100@s.whatsapp.net · 300000000000100@lid>: @Claudia tirame la ruleta",
+  "• 01/12/2026 11:59 · El Tano <59899000101@s.whatsapp.net · 300000000000101@lid>: jaja",
+].join("\n");
+
 test("pedidos: .colmena chats viene apagado, lo prende y lo apaga el owner, la colmena se entera en el momento, y debug no lo prende", async () => {
   assert.equal(C.chatPermitido(), false);
   assert.ok(!("chat" in credenciales()), "apagado, el archivo queda como era");
@@ -575,6 +589,22 @@ test("pedidos: la cantidad de un chat la pide la colmena, sin tope más allá de
   }
   await llegan({ id: "pedido-4", name: "chat", group: GRUPO, anonymous: false, count: 2.9 });
   assert.match(servidor.resultados.at(-1).text, /^Los últimos 2 mensajes de «Los del barrio», con el nombre/);
+});
+
+test("pedidos: un chat pedido con numbers va con el número y los JID/LID de quien escribió, y el owner se entera así", async () => {
+  C.fijarChat(true);
+  unGrupo();
+  await llegan({ id: "pedido-1", name: "chat", group: GRUPO, anonymous: false, numbers: true });
+  assert.equal(servidor.resultados.at(-1).text, CON_NUMEROS);
+  assert.match(avisos[0].texto, /me pidió los últimos 10 mensajes de «Los del barrio», con nombres y números, y se los mandé/);
+  assert.equal(credenciales().pedidos[0].resumen, "los últimos 10 mensajes de «Los del barrio», con nombres y números");
+  // Only an exact true says so, and anonymous always wins over it.
+  for (const [i, numbers] of ["true", 1].entries()) {
+    await llegan({ id: `raro-${i}`, name: "chat", group: GRUPO, anonymous: false, numbers });
+    assert.equal(servidor.resultados.at(-1).text, CON_NOMBRES, `numbers: ${JSON.stringify(numbers)} no sirve y van solo los nombres`);
+  }
+  await llegan({ id: "pedido-2", name: "chat", group: GRUPO, anonymous: true, numbers: true });
+  assert.equal(servidor.resultados.at(-1).text, SIN_NOMBRES, "anónimo gana: sin nombres ni números");
 });
 
 test("pedidos: un chat que no se puede leer dice por qué: no es un grupo, no está en él, la apagaron o lo banearon, no tiene mensajes, o no hay WhatsApp", async () => {
