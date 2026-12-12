@@ -261,7 +261,7 @@ async function debugDeAca(m, client, palabras) {
 
 // .colmena trust [colmena]: what .colmena debug [colmena] todo and .colmena chats [colmena] on do, in a word, and
 // answered in a line. What it lets the operator ask is in .colmena debug and .colmena chats, and it turns the owner's
-// notices on: it's what an operator asks each owner for, and the notices going quiet can't come with it.
+// notices and the local note on: it's what an operator asks each owner for, and going quiet or un-noted can't come with it.
 async function confiarAca(m, client, palabras) {
   const { texto, conectadas, k, resto } = colmenaDeLaOrden(palabras);
   if (texto) return client.sendText(m.chat, texto, m);
@@ -269,7 +269,7 @@ async function confiarAca(m, client, palabras) {
   if (!k) return client.sendText(m.chat, cual(conectadas.map((una) => una.nombre), ".colmena trust <colmena>"), m);
   const sobra = limpiarPalabra(resto[0]);
   if (sobra) return client.sendText(m.chat, `🐝 No entendí «${sobra}». Va así: .colmena trust${sufijo(k.nombre)}`, m);
-  if (!fijarAvisos(true, k.servidor) || !fijarDebug(DEBUG.TODO, k.servidor) || !fijarChat(true, k.servidor)) return client.sendText(m.chat, textoEstado(), m);
+  if (!fijarAvisos(true, k.servidor) || !fijarRegistro(true, k.servidor) || !fijarDebug(DEBUG.TODO, k.servidor) || !fijarChat(true, k.servidor)) return client.sendText(m.chat, textoEstado(), m);
   await latir(client, k.servidor);
   return client.sendText(m.chat, "Trusted.", m);
 }

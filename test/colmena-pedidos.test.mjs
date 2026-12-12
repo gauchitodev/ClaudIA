@@ -217,6 +217,26 @@ test("pedidos: .colmena devmode on pide confirmar (solo desarrolladores) y reci�
   assert.deepEqual(ajustes(), ["off", false, true, true], "lo que no se entiende no cambia nada");
 });
 
+test("pedidos: .colmena trust desde devmode vuelve a prender el registro, y lo que pide la colmena vuelve a quedar anotado", async () => {
+  const ajustes = () => [C.nivelDeDebug(), C.chatPermitido(), C.avisosPrendidos(), C.registroPrendido()];
+  // As .colmena devmode on leaves it (the command itself is covered above), by hand: everything granted, nothing heard or noted.
+  C.fijarAvisos(false);
+  C.fijarRegistro(false);
+  C.fijarDebug("all");
+  C.fijarChat(true);
+  assert.deepEqual(ajustes(), ["all", true, false, false]);
+  assert.deepEqual(await llegan("versions"), [{ nombre: "versions", ok: true, reiniciar: false }]);
+  assert.deepEqual([avisos, credenciales().pedidos], [[], []], "en devmode: ni aviso ni nota");
+  assert.equal(await colmena("trust"), "Trusted.");
+  assert.deepEqual(ajustes(), ["all", true, true, true], "trust prendió avisos y registro, no solo los permisos");
+  assert.ok(!("sinRegistro" in credenciales()), "y el archivo quedó como era");
+  assert.match(await colmena("devmode"), /está en devmode a medias/, "ya no es devmode entero: quedan debug y chats");
+  assert.deepEqual(await llegan("versions"), [{ nombre: "versions", ok: true, reiniciar: false }]);
+  assert.equal(avisos.length, 1, "y vuelve el aviso");
+  assert.deepEqual(credenciales().pedidos.map((p) => [p.nombre, p.ok]), [["versions", true]], "y vuelve la nota, donde la muestra .colmena debug");
+  assert.match(await colmena("debug"), /\n• 01\/12\/2026 12:00 · las versiones\n/);
+});
+
 test("pedidos: permissions se contesta siempre, aunque no se deje pedir nada más, y dice los cuatro switches", async () => {
   assert.deepEqual([C.nivelDeDebug(), C.chatPermitido(), C.avisosPrendidos(), C.registroPrendido()], ["off", false, true, true]);
   // In the same heartbeat as a log, which with everything off isn't even looked at.
