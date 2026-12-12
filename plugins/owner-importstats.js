@@ -4,7 +4,8 @@
 // over this group's; or add what each one chose there to what they chose here. .importartodo does the six at once
 // (lib/importar-todo.js). In three steps, like .k inactivos:
 // - .importstats sends the owner, in private, the groups that have them, numbered: the bot's other groups are none of
-//   this one's business. The ones it left are there too, by their id: what they had is still in the database.
+//   this one's business. Only the ones it's still in: a bot that has been in many has the list full of ids nobody
+//   knows. What the ones it left had is still in the database, and .importstats viejos sends those, by their id.
 // - .importstats <número> says here what it would bring and what this group would lose, and changes nothing.
 // - .importstats confirmar does it, from the same owner and within a few minutes, after a copy of the database.
 // The others go the same way, each with a list and an import waiting of its own: a number picks from the list of its
@@ -384,13 +385,19 @@ const lineaDe = (tipo, g, i, ahora) => {
   return `${i + 1}. ${nombre}${fuera} · ${tipo.detalle(g)}${ultimo}`;
 };
 
-async function listar(m, client, tipo) {
+// viejos: the groups the bot left, instead of the ones it's in. With none it's in, the ones it left go right away.
+async function listar(m, client, tipo, { viejos = false } = {}) {
   const ahora = _dep.ahora();
-  const grupos = tipo.grupos(m.chat);
-  if (!grupos.length) return client.sendText(m.chat, `${tipo.emoji} No hay otro grupo con ${tipo.tienen} para traer acá.`, m);
-  const nombrados = await nombrar(client, grupos);
+  const todos = tipo.grupos(m.chat);
+  if (!todos.length) return client.sendText(m.chat, `${tipo.emoji} No hay otro grupo con ${tipo.tienen} para traer acá.`, m);
+  const conNombre = await nombrar(client, todos);
+  const dejados = conNombre.filter((g) => g.fuera);
+  if (viejos && !dejados.length) return client.sendText(m.chat, `${tipo.emoji} No hay grupos con ${tipo.tienen} de los que me haya ido.`, m);
+  const actuales = conNombre.filter((g) => !g.fuera);
+  const grupos = viejos || !actuales.length ? dejados : actuales;
   const aca = await nombreDeGrupo(client, m.chat);
-  const texto = `${tipo.emoji} *Grupos con ${tipo.tienen}*, para traer a *${aca}*:\n\n${nombrados.map((g, i) => lineaDe(tipo, g, i, ahora)).join("\n")}\n\nEn el grupo, elegí uno con *.${tipo.cmd} <número>*: antes de traer nada te digo qué cambiaría.`;
+  const aparte = grupos === actuales && dejados.length ? `\n\n${dejados.length === 1 ? "Hay 1 más donde ya no estoy: te lo paso" : `Hay ${dejados.length} más donde ya no estoy: te los paso`} con *.${tipo.cmd} viejos*.` : "";
+  const texto = `${tipo.emoji} *Grupos con ${tipo.tienen}*, para traer a *${aca}*:\n\n${grupos.map((g, i) => lineaDe(tipo, g, i, ahora)).join("\n")}\n\nEn el grupo, elegí uno con *.${tipo.cmd} <número>*: antes de traer nada te digo qué cambiaría.${aparte}`;
   try {
     // In private, by sendMessage: the names go as they are, an "@" and digits in one tag nobody.
     await client.sendMessage(m.senderJid || m.sender, { text: texto });
@@ -398,7 +405,7 @@ async function listar(m, client, tipo) {
     console.error(`[${tipo.cmd}] no pude mandar la lista por privado:`, e?.message || e);
     return client.sendText(m.chat, "No te pude mandar por privado la lista de grupos. Probá de nuevo en un rato.", m);
   }
-  listas.set(clave(tipo, m), { quien: idsDe(m), grupos: nombrados.map(({ chat, nombre, fuera }) => ({ chat, nombre, fuera })), en: ahora });
+  listas.set(clave(tipo, m), { quien: idsDe(m), grupos: grupos.map(({ chat, nombre, fuera }) => ({ chat, nombre, fuera })), en: ahora });
   const cuantos = grupos.length === 1 ? `el grupo que tiene ${tipo.tienen}` : `los ${grupos.length} grupos que tienen ${tipo.tienen}`;
   return client.sendText(m.chat, `${tipo.emoji} Te mandé por privado ${cuantos}. Elegí uno con *.${tipo.cmd} <número>*.`, m);
 }
@@ -445,9 +452,10 @@ plugin.run = async (m, { client, args, command }) => {
   const tipo = TIPOS[String(command || "").toLowerCase()] || TIPOS.importstats;
   const orden = String(args?.[0] || "").toLowerCase();
   if (!orden) return listar(m, client, tipo);
+  if (orden === "viejos" && !args[1]) return listar(m, client, tipo, { viejos: true });
   if (orden === "confirmar") return confirmar(m, client, tipo);
   if (/^\d+$/.test(orden) && !args[1]) return mostrar(m, client, Number(orden), tipo);
-  return client.sendText(m.chat, `${tipo.emoji} Va así: *.${tipo.cmd}* (te mando por privado los grupos que tienen ${tipo.tienen}), *.${tipo.cmd} <número>* (qué traería) y *.${tipo.cmd} confirmar* (lo hace).`, m);
+  return client.sendText(m.chat, `${tipo.emoji} Va así: *.${tipo.cmd}* (te mando por privado los grupos que tienen ${tipo.tienen}), *.${tipo.cmd} viejos* (los de los que ya me fui), *.${tipo.cmd} <número>* (qué traería) y *.${tipo.cmd} confirmar* (lo hace).`, m);
 };
 
 // For the tests: as when the process starts.

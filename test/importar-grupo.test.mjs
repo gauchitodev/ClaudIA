@@ -739,7 +739,7 @@ test(".importantecedentes, .importconfig y .importmemoria: cada comando tiene su
   await pedir("importantecedentes", ["1"]);
   assert.match((await pedir("importmemoria", ["confirmar"]))[0].text, /^🧠 No hay nada para confirmar/);
   assert.match((await pedir("importstats", ["confirmar"]))[0].text, /^📊 No hay nada para confirmar/);
-  assert.equal((await pedir("importmemoria", ["todo"]))[0].text, "🧠 Va así: *.importmemoria* (te mando por privado los grupos que tienen memoria de Claudia), *.importmemoria <número>* (qué traería) y *.importmemoria confirmar* (lo hace).");
+  assert.equal((await pedir("importmemoria", ["todo"]))[0].text, "🧠 Va así: *.importmemoria* (te mando por privado los grupos que tienen memoria de Claudia), *.importmemoria viejos* (los de los que ya me fui), *.importmemoria <número>* (qué traería) y *.importmemoria confirmar* (lo hace).");
   // Left without anything between the list and the number.
   await pedir("importmemoria", []);
   persona(ANA, { [VIEJO]: { warn: 1 } });

@@ -492,7 +492,7 @@ test(".importstatspueblo: cada comando tiene su lista, y uno que se quedó sin p
   await pedir("importstatspueblo", []);
   assert.match((await pedir("importstats", ["1"]))[0].text, /^📊 Primero pedí la lista con \*\.importstats\*/);
   assert.equal((await pedir("importstatspueblo", ["2"]))[0].text, "🏘️ Ese número no está en la lista: elegí uno del 1 al 1.");
-  assert.equal((await pedir("importstatspueblo", ["todo"]))[0].text, "🏘️ Va así: *.importstatspueblo* (te mando por privado los grupos que tienen pueblo), *.importstatspueblo <número>* (qué traería) y *.importstatspueblo confirmar* (lo hace).");
+  assert.equal((await pedir("importstatspueblo", ["todo"]))[0].text, "🏘️ Va así: *.importstatspueblo* (te mando por privado los grupos que tienen pueblo), *.importstatspueblo viejos* (los de los que ya me fui), *.importstatspueblo <número>* (qué traería) y *.importstatspueblo confirmar* (lo hace).");
   F.db.prepare(`DELETE FROM pueblos WHERE chat = ?`).run(VIEJO);
   assert.equal((await pedir("importstatspueblo", ["1"]))[0].text, "🏘️ *Los de siempre* ya no tiene pueblo: no hay nada para traer.");
   assert.deepEqual(await pedir("importstatspueblo", []), [{ chat: NUEVO, text: "🏘️ No hay otro grupo con pueblo para traer acá.", mentions: undefined }]);

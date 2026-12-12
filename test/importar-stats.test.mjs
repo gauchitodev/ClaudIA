@@ -228,9 +228,9 @@ test(".importstats: la lista va por privado, el número muestra qué cambiaría 
 
   const [privado, aviso] = await importstats([]);
   assert.equal(privado.chat, OWNER.senderJid, "por privado, a quien lo pidió");
-  assert.equal(privado.text, `📊 *Grupos con stats*, para traer a *Los de siempre 2*:\n\n1. *Los de siempre @59899123456* · 2 personas\n2. ${OTRO} (ya no estoy ahí) · 1 persona\n\nEn el grupo, elegí uno con *.importstats <número>*: antes de traer nada te digo qué cambiaría.`);
+  assert.equal(privado.text, `📊 *Grupos con stats*, para traer a *Los de siempre 2*:\n\n1. *Los de siempre @59899123456* · 2 personas\n\nEn el grupo, elegí uno con *.importstats <número>*: antes de traer nada te digo qué cambiaría.\n\nHay 1 más donde ya no estoy: te lo paso con *.importstats viejos*.`);
   assert.equal(privado.mentions, undefined, "los nombres van como son: no arroban a nadie");
-  assert.deepEqual(aviso, { chat: NUEVO, text: "📊 Te mandé por privado los 2 grupos que tienen stats. Elegí uno con *.importstats <número>*.", mentions: undefined });
+  assert.deepEqual(aviso, { chat: NUEVO, text: "📊 Te mandé por privado el grupo que tiene stats. Elegí uno con *.importstats <número>*.", mentions: undefined });
 
   const [muestra] = await importstats(["1"]);
   assert.equal(muestra.chat, NUEVO);
@@ -266,13 +266,29 @@ test(".importstats: sin la lista, con un número que no está, o algo que no ent
   const nuevo = filasDe(NUEVO);
   assert.match((await importstats(["1"]))[0].text, /^📊 Primero pedí la lista con \*\.importstats\*/);
   await importstats([]);
-  assert.equal((await importstats(["3"]))[0].text, "📊 Ese número no está en la lista: elegí uno del 1 al 2.");
-  assert.equal((await importstats(["0"]))[0].text, "📊 Ese número no está en la lista: elegí uno del 1 al 2.");
+  assert.equal((await importstats(["3"]))[0].text, "📊 Ese número no está en la lista: elegí uno del 1 al 1.");
+  assert.equal((await importstats(["0"]))[0].text, "📊 Ese número no está en la lista: elegí uno del 1 al 1.");
   assert.match((await importstats(["1", "ya"]))[0].text, /^📊 Va así: \*\.importstats\*/);
   assert.match((await importstats(["todo"]))[0].text, /^📊 Va así: \*\.importstats\*/);
   // Another owner's list isn't theirs to pick from.
   assert.match((await importstats(["1"], { m: enElGrupo({ sender: "otro@lid", senderJid: "59899000000@s.whatsapp.net" }) }))[0].text, /^📊 Primero pedí la lista/);
   assert.deepEqual(filasDe(NUEVO), nuevo);
+});
+
+test(".importstats: los grupos que el bot dejó van aparte, con viejos, y el número elige de la última lista", async () => {
+  tresGrupos();
+  const [privado, aviso] = await importstats(["viejos"]);
+  assert.equal(privado.text, `📊 *Grupos con stats*, para traer a *Los de siempre 2*:\n\n1. ${OTRO} (ya no estoy ahí) · 1 persona\n\nEn el grupo, elegí uno con *.importstats <número>*: antes de traer nada te digo qué cambiaría.`);
+  assert.match(aviso.text, /^📊 Te mandé por privado el grupo que tiene stats\./);
+  assert.ok((await importstats(["1"]))[0].text.startsWith(`📊 Traería acá las stats de *${OTRO}*: 1 persona`));
+  // In none of them any more: the ones it left go without asking.
+  const fuera = cliente({ participando: { [NUEVO]: { id: NUEVO, subject: "Los de siempre 2" } } });
+  const [todos] = await importstats([], { client: fuera });
+  assert.equal(todos.text.match(/\(ya no estoy ahí\)/g).length, 2);
+  assert.doesNotMatch(todos.text, /viejos/);
+  // Still in all of them.
+  const dentro = cliente({ participando: { [VIEJO]: { id: VIEJO, subject: "A" }, [OTRO]: { id: OTRO }, [NUEVO]: { id: NUEVO, subject: "C" } } });
+  assert.deepEqual(await importstats(["viejos"], { client: dentro }), [{ chat: NUEVO, text: "📊 No hay grupos con stats de los que me haya ido.", mentions: undefined }]);
 });
 
 test(".importstats: la lista y lo mostrado se vencen", async () => {
