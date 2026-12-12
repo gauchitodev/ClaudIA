@@ -198,7 +198,7 @@ test("varias: una sección con un nombre que no se puede escribir, o repetida no
 test("varias: con una sola, aunque esté en [colmenas.<nombre>], todo se escribe sin nombre", async () => {
   configuracion.colmena = { servidor: "" };
   assert.equal(await colmena(), "🐝 No estoy conectada a la colmena de *otra.example.net*. Pedile un código a quien la lleva y mandámelo por privado: .colmena conectar CÓDIGO");
-  assert.equal(await colmena("conectar C0D1-G0DE-0TRA"), `🐝 Listo: quedé conectada a la colmena de *otra.example.net* como «Tablet en el trabajo».\nCada 5 min le mando ${QUE_MANDA}. El primero ya llegó.\n.colmena muestra cómo va, y .colmena salir me saca.\nQuien la lleva todavía no me puede pedir nada: eso se prende con .colmena trust`);
+  assert.equal(await colmena("conectar C0D1-G0DE-0TRA"), `🐝 Listo: quedé conectada a la colmena de *otra.example.net* como «Tablet en el trabajo».\nCada 5 min le mando ${QUE_MANDA}. El primero ya llegó.\n.colmena muestra cómo va, y .colmena salir me saca.\nQuien la lleva todavía no me puede pedir diagnósticos ni acciones: eso se prende con .colmena trust`);
   // The file, as an install with one hive always had it.
   assert.deepEqual(archivo(), { servidor: OTRA, nodo: "nodo-b1", nombre: "Tablet en el trabajo", token: TOKEN.trabajo, desde: AHORA, debug: "off", pedidos: [] });
   assert.match(await colmena("debug todo"), /^🔧 Quien lleva la colmena me puede pedir diagnósticos/);
@@ -219,7 +219,7 @@ test("varias: conectar pide el nombre de la colmena, y sin él no gasta el códi
   assert.equal(await colmena("conectar trabajo"), "🐝 Falta el código: .colmena conectar <colmena> CÓDIGO (te lo pasa quien lleva la colmena).");
   assert.deepEqual(pedidos, []);
   assert.equal(archivo(), null);
-  assert.equal(await colmena("conectar TRABAJO c0d1 g0de 0tra"), `🐝 Listo: quedé conectada a la colmena «trabajo» (*otra.example.net*) como «Tablet en el trabajo».\nCada 5 min le mando ${QUE_MANDA}. El primero ya llegó.\n.colmena muestra cómo va, y .colmena salir trabajo me saca.\nQuien la lleva todavía no me puede pedir nada: eso se prende con .colmena trust trabajo`);
+  assert.equal(await colmena("conectar TRABAJO c0d1 g0de 0tra"), `🐝 Listo: quedé conectada a la colmena «trabajo» (*otra.example.net*) como «Tablet en el trabajo».\nCada 5 min le mando ${QUE_MANDA}. El primero ya llegó.\n.colmena muestra cómo va, y .colmena salir trabajo me saca.\nQuien la lleva todavía no me puede pedir diagnósticos ni acciones: eso se prende con .colmena trust trabajo`);
   assert.deepEqual(viajes(), [`POST ${OTRA}/v1/nodes/enroll`, `POST ${OTRA}/v1/nodes/heartbeat token-b1`], "nada a la otra");
   assert.equal(pedidos[0].cuerpo.code, "c0d1 g0de 0tra", "el código, sin el nombre de la colmena");
   // A code of one hive is no good at the other, and says where.
@@ -243,7 +243,7 @@ test("varias: una colmena conectada por su dirección es una más, que se nombra
   const texto = await colmena("conectar tercera.example.com C0D1-G0DE-TRES");
   assert.equal(
     texto,
-    `🐝 Listo: quedé conectada a la colmena de *tercera.example.com* como «Tablet en la tercera».\nCada 5 min le mando ${QUE_MANDA}. El primero ya llegó.\n.colmena muestra cómo va, y .colmena salir tercera.example.com me saca.\nQuien la lleva todavía no me puede pedir nada: eso se prende con .colmena trust tercera.example.com`,
+    `🐝 Listo: quedé conectada a la colmena de *tercera.example.com* como «Tablet en la tercera».\nCada 5 min le mando ${QUE_MANDA}. El primero ya llegó.\n.colmena muestra cómo va, y .colmena salir tercera.example.com me saca.\nQuien la lleva todavía no me puede pedir diagnósticos ni acciones: eso se prende con .colmena trust tercera.example.com`,
   );
   // Connecting to a third gave up neither of the other two.
   assert.deepEqual(viajes(), [`POST ${TERCERA}/v1/nodes/enroll`, `POST ${TERCERA}/v1/nodes/heartbeat token-c1`]);
@@ -452,7 +452,7 @@ test("varias: .colmena las muestra todas, cada una con cómo le va", async () =>
       "*principal* · colmena.example.org",
       "Conectada como «Tablet en la principal», desde el 1/12.",
       "Todavía no le mandé ningún aviso desde que arranqué: el primero sale al minuto.",
-      "Quien lleva la colmena no me puede pedir nada (.colmena debug principal).",
+      "Quien lleva la colmena no me puede pedir diagnósticos ni acciones (.colmena debug principal).",
       "",
       "*trabajo* · otra.example.net",
       "Conectada como «Tablet en el trabajo», desde el 1/12.",
@@ -555,7 +555,7 @@ test("varias: lo que le dejo pedir a una colmena no se lo dejo a la otra", async
   assert.deepEqual([C.nivelDeDebug(UNA), C.nivelDeDebug(OTRA)], ["off", "all"]);
   assert.deepEqual(viajes(), [`POST ${OTRA}/v1/nodes/heartbeat token-b1`], "y se entera esa sola");
   assert.equal(await colmena("debug"), "🐝 Lo que le dejo pedirme a quien lleva cada colmena:\n• *principal*: nada\n• *trabajo*: 🔧 diagnósticos, reiniciarme y actualizarme\n\nPara ver una o cambiarla: .colmena debug <colmena> diagnosticos|todo|off");
-  assert.match(await colmena("debug principal"), /^🐝 Quien lleva la colmena «principal» no me puede pedir nada/);
+  assert.match(await colmena("debug principal"), /^🐝 Quien lleva la colmena «principal» no me puede pedir diagnósticos ni acciones/);
   assert.equal(await colmena("debug trabajo cualquiera"), "🐝 No entendí «cualquiera». Va así: .colmena debug trabajo diagnosticos · .colmena debug trabajo todo · .colmena debug trabajo off");
   // Connecting to one again turns its own off, and not the other's.
   C.fijarDebug("read", UNA);
@@ -576,7 +576,7 @@ test("varias: leer los chats se le deja a una por su nombre, y la otra no los le
   assert.deepEqual(viajes(), [`POST ${OTRA}/v1/nodes/heartbeat token-b1`], "y se entera esa sola");
   assert.equal(colmenas.trabajo.nodos.values().next().value.estado.chat, true);
   assert.equal(await colmena("chats"), "🐝 Quién puede leer los mensajes de mis grupos:\n• *principal*: no\n• *trabajo*: 💬 sí\n\nPara ver una o cambiarla: .colmena chats <colmena> on|off");
-  assert.match(await colmena(), /\nQuien lleva la colmena no me puede pedir nada \(\.colmena debug principal\)\.\n\n\*trabajo\*[^]*\nQuien lleva la colmena no me puede pedir diagnósticos ni acciones \(\.colmena debug trabajo\)\.\n💬 Me puede pedir los últimos mensajes de mis grupos \(\.colmena chats trabajo\)\.\n/);
+  assert.match(await colmena(), /\nQuien lleva la colmena no me puede pedir diagnósticos ni acciones \(\.colmena debug principal\)\.\n\n\*trabajo\*[^]*\nQuien lleva la colmena no me puede pedir diagnósticos ni acciones \(\.colmena debug trabajo\)\.\n💬 Me puede pedir los últimos mensajes de mis grupos \(\.colmena chats trabajo\)\.\n/);
   // The one that may not asks: what it brings isn't even looked at. The other's is checked, and its owner told.
   const chat = { id: "pedido-1", name: "chat", group: "120363000000000001@g.us" };
   assert.deepEqual(await llegan("principal", chat), []);

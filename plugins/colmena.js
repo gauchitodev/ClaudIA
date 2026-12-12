@@ -79,7 +79,7 @@ const lineaSinAvisos = () => `\n🔕 No te aviso lo que me pide.`;
 const lineaDeDebug = (nivel, nombre, chat = false, avisos = true) =>
   `${
     {
-      [DEBUG.NO]: `Quien lleva la colmena no me puede pedir ${chat ? "diagnósticos ni acciones" : "nada"} (.colmena debug${sufijo(nombre)}).`,
+      [DEBUG.NO]: `Quien lleva la colmena no me puede pedir diagnósticos ni acciones (.colmena debug${sufijo(nombre)}).`,
       [DEBUG.LEER]: `🔎 Quien lleva la colmena me puede pedir diagnósticos (.colmena debug${sufijo(nombre)}).`,
       [DEBUG.TODO]: `🔧 Quien lleva la colmena me puede pedir diagnósticos, reiniciarme y actualizarme (.colmena debug${sufijo(nombre)}).`,
     }[nivel]
@@ -166,7 +166,7 @@ async function conectarAca(m, client, palabras) {
     const cada = duracion(ritmoDe(r.servidor));
     // A new connection lets its operator ask nothing (lib/colmena.js), and with several, what another hive's operator
     // may ask says nothing of this one's: said outright, with the word that lets it all.
-    const sinPedir = `\nQuien la lleva todavía no me puede pedir nada: eso se prende con .colmena trust${sufijo(r.colmena)}`;
+    const sinPedir = `\nQuien la lleva todavía no me puede pedir diagnósticos ni acciones: eso se prende con .colmena trust${sufijo(r.colmena)}`;
     return client.sendText(m.chat, `🐝 Listo: quedé conectada a ${laColmena(r.colmena, r.servidor)} como «${r.nombre}».${antes}\nCada ${cada} le mando ${QUE_MANDA}. ${llego}\n.colmena muestra cómo va, y .colmena salir${sufijo(r.colmena)} me saca.${sinPedir}${sinCifrar(r.servidor)}`, m);
   }
   if (r.motivo === "cual") return client.sendText(m.chat, `${cual(r.colmenas, ".colmena conectar <colmena> CÓDIGO")}\nEl código no se gastó.`, m);
@@ -216,7 +216,7 @@ const lineaDePedido = (p) => `• ${fechaYHora(p.en)} · ${queFue(p)}${p.ok ? ""
 function textoDebug(nivel, k) {
   const quien = varias() ? `Quien lleva la colmena «${k.nombre}»` : "Quien lleva la colmena";
   // With debug off, what they may still ask: a group's chat, when the owner lets them read them (.colmena chats).
-  const nada = k.chat ? `no me puede pedir diagnósticos ni acciones (sí los últimos mensajes de mis grupos: .colmena chats${sufijo(k.nombre)})` : "no me puede pedir nada: solo recibe mis avisos";
+  const nada = k.chat ? `no me puede pedir diagnósticos ni acciones (sí los últimos mensajes de mis grupos: .colmena chats${sufijo(k.nombre)})` : "no me puede pedir diagnósticos ni acciones: solo recibe mis avisos";
   const que = {
     [DEBUG.NO]: `🐝 ${quien} ${nada}.\nSi lo prendés, me puede pedir diagnósticos (${DIAGNOSTICOS}) y, con «todo», también ${ACCIONES}. Son pedidos de una lista fija: no me puede mandar comandos propios.`,
     [DEBUG.LEER]: `🔎 ${quien} me puede pedir diagnósticos: ${DIAGNOSTICOS}. No me puede reiniciar ni actualizar.`,

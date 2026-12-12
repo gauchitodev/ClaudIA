@@ -15,7 +15,7 @@ const SERVIDOR = "https://colmena.example.org";
 const COMMIT = "a4fac2e0c1b2d3e4f5a6b7c8d9e0f1a2b3c4d5e6";
 const AHORA = new Date(2026, 10, 30, 12, 0, 0).getTime();
 const MIN = 60 * 1000;
-const SIN_DEBUG = "Quien lleva la colmena no me puede pedir nada (.colmena debug).";
+const SIN_DEBUG = "Quien lleva la colmena no me puede pedir diagnósticos ni acciones (.colmena debug).";
 const NINGUNA = "🐝 No estoy en ninguna colmena. Para conectarme, mandame por privado su dirección y el código que te pase quien la lleva: .colmena conectar <dirección> CÓDIGO";
 const QUE_MANDA = "lo que muestra .estado, en qué versión del código estoy y cuánto se usa por día, en totales; nada de lo que se dice, ni de quién, ni en qué grupo";
 
@@ -140,7 +140,7 @@ test("colmena: .colmena conectar CÓDIGO por privado la conecta, guarda sus cred
   const texto = await colmena("conectar buen c0d1 g0s1");
   assert.equal(
     texto,
-    `🐝 Listo: quedé conectada a la colmena de *colmena.example.org* como «Tablet de Gabriel».\nCada 5 min le mando ${QUE_MANDA}. El primero ya llegó.\n.colmena muestra cómo va, y .colmena salir me saca.\nQuien la lleva todavía no me puede pedir nada: eso se prende con .colmena trust`,
+    `🐝 Listo: quedé conectada a la colmena de *colmena.example.org* como «Tablet de Gabriel».\nCada 5 min le mando ${QUE_MANDA}. El primero ya llegó.\n.colmena muestra cómo va, y .colmena salir me saca.\nQuien la lleva todavía no me puede pedir diagnósticos ni acciones: eso se prende con .colmena trust`,
   );
   assert.deepEqual(rutas(), ["POST /v1/nodes/enroll", "POST /v1/nodes/heartbeat"]);
   const [alta, latido] = servidor.pedidos;
@@ -159,7 +159,7 @@ test("colmena: si el primer aviso no llega, queda conectada igual y lo dice, con
   servidor.falla = (ruta) => (ruta.endsWith("/heartbeat") ? sinRespuesta("ECONNRESET") : null);
   assert.equal(
     await colmena(`conectar ${CODIGO}`),
-    `🐝 Listo: quedé conectada a la colmena de *colmena.example.org* como «Tablet de Gabriel».\nCada 2 min le mando ${QUE_MANDA}. El primero no llegó (se cortó la conexión): vuelvo a probar en unos minutos.\n.colmena muestra cómo va, y .colmena salir me saca.\nQuien la lleva todavía no me puede pedir nada: eso se prende con .colmena trust`,
+    `🐝 Listo: quedé conectada a la colmena de *colmena.example.org* como «Tablet de Gabriel».\nCada 2 min le mando ${QUE_MANDA}. El primero no llegó (se cortó la conexión): vuelvo a probar en unos minutos.\n.colmena muestra cómo va, y .colmena salir me saca.\nQuien la lleva todavía no me puede pedir diagnósticos ni acciones: eso se prende con .colmena trust`,
   );
   assert.equal(credenciales().nodo, "nodo-1");
   assert.deepEqual(C.estadoDeLaColmena().ultimo, { en: AHORA, ok: false, motivo: "se cortó la conexión", esperaMs: 2 * MIN });
@@ -334,7 +334,7 @@ test("colmena: con una dirección http, conectar y .colmena avisan que viaja sin
 
 // ---------- connecting by its address, with no config.toml ----------
 
-const LISTO = `🐝 Listo: quedé conectada a la colmena de *colmena.example.org* como «Tablet de Gabriel».\nCada 5 min le mando ${QUE_MANDA}. El primero ya llegó.\n.colmena muestra cómo va, y .colmena salir me saca.\nQuien la lleva todavía no me puede pedir nada: eso se prende con .colmena trust`;
+const LISTO = `🐝 Listo: quedé conectada a la colmena de *colmena.example.org* como «Tablet de Gabriel».\nCada 5 min le mando ${QUE_MANDA}. El primero ya llegó.\n.colmena muestra cómo va, y .colmena salir me saca.\nQuien la lleva todavía no me puede pedir diagnósticos ni acciones: eso se prende con .colmena trust`;
 
 test("colmena: con su dirección, .colmena conectar la conecta sin tocar config.toml, y sigue conectada al reiniciar", async () => {
   configuracion.colmena = { servidor: "" };

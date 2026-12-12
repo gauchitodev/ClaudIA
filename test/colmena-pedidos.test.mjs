@@ -152,7 +152,7 @@ test("pedidos: viene apagado, y apagado lo que traiga un aviso ni se mira", asyn
 });
 
 test("pedidos: .colmena debug dice cómo está, lo cambia el owner y la colmena se entera en el momento", async () => {
-  assert.match(await colmena("debug"), /^🐝 Quien lleva la colmena no me puede pedir nada: solo recibe mis avisos\.\nSi lo prendés, me puede pedir diagnósticos \(.*\) y, con «todo», también reiniciarme y actualizar mi código .*no me puede mandar comandos propios\.\n\n\.colmena debug diagnosticos · \.colmena debug todo · \.colmena debug off$/);
+  assert.match(await colmena("debug"), /^🐝 Quien lleva la colmena no me puede pedir diagnósticos ni acciones: solo recibe mis avisos\.\nSi lo prendés, me puede pedir diagnósticos \(.*\) y, con «todo», también reiniciarme y actualizar mi código .*no me puede mandar comandos propios\.\n\n\.colmena debug diagnosticos · \.colmena debug todo · \.colmena debug off$/);
   servidor.pedidos.length = 0;
   assert.match(await colmena("debug diagnosticos"), /^🔎 Quien lleva la colmena me puede pedir diagnósticos: .*con las claves y los números tapados; puede traer datos sin anonimizar\).*No me puede reiniciar ni actualizar\.\n\nTodavía no pidió nada\./);
   assert.equal(credenciales().debug, "read");
@@ -162,7 +162,7 @@ test("pedidos: .colmena debug dice cómo está, lo cambia el owner y la colmena 
   assert.match(await colmena(), /\n🔧 Quien lleva la colmena me puede pedir diagnósticos, reiniciarme y actualizarme \(\.colmena debug\)\.\n/);
   assert.equal(await colmena("debug cualquiera"), "🐝 No entendí «cualquiera». Va así: .colmena debug diagnosticos · .colmena debug todo · .colmena debug off");
   assert.equal(C.nivelDeDebug(), "all", "lo que no se entiende no cambia nada");
-  assert.match(await colmena("debug off"), /^🐝 Quien lleva la colmena no me puede pedir nada/);
+  assert.match(await colmena("debug off"), /^🐝 Quien lleva la colmena no me puede pedir diagnósticos ni acciones/);
   assert.equal(credenciales().debug, "off");
 });
 
@@ -215,6 +215,46 @@ test("pedidos: .colmena devmode on pide confirmar (solo desarrolladores) y reci�
   assert.deepEqual(servidor.pedidos.map((p) => [p.cuerpo.debug, p.cuerpo.chat]), [["off", false]]);
   assert.equal(await colmena("devmode cualquiera"), "🐝 No entendí «cualquiera». Va así: .colmena devmode on · .colmena devmode off");
   assert.deepEqual(ajustes(), ["off", false, true, true], "lo que no se entiende no cambia nada");
+});
+
+test("pedidos: permissions se contesta siempre, aunque no se deje pedir nada más, y dice los cuatro switches", async () => {
+  assert.deepEqual([C.nivelDeDebug(), C.chatPermitido(), C.avisosPrendidos(), C.registroPrendido()], ["off", false, true, true]);
+  // In the same heartbeat as a log, which with everything off isn't even looked at.
+  assert.deepEqual(await llegan("log", "permissions"), [{ nombre: "permissions", ok: true, reiniciar: false }]);
+  assert.deepEqual(servidor.resultados, [
+    {
+      id: "pedido-2",
+      token: servidor.resultados[0]?.token,
+      ok: true,
+      text: "Permisos con esta colmena:\nDebug: off\nChats: off\nAvisos: on\nRegistro local: on\nDevmode: no\nTrusted: no",
+    },
+  ]);
+  assert.equal(avisos.length, 1, "el aviso de un diagnóstico, como siempre");
+  assert.match(avisos[0].texto, /me pidió qué permisos tengo con esta colmena/);
+  assert.deepEqual(credenciales().pedidos.map((p) => [p.nombre, p.ok]), [["permissions", true]], "y queda anotado, como un diagnóstico");
+});
+
+test("pedidos: permissions dice trusted como deja trust, devmode como deja devmode, y a medias en el medio", async () => {
+  const texto = async () => {
+    await llegan("permissions");
+    return servidor.resultados.at(-1).text;
+  };
+  C.fijarDebug("all");
+  C.fijarChat(true);
+  C.fijarAvisos(true);
+  C.fijarRegistro(true);
+  assert.match(await texto(), /^Permisos con esta colmena:\nDebug: todo\nChats: on\nAvisos: on\nRegistro local: on\nDevmode: a medias \(2\/4\)\nTrusted: sí$/);
+  C.fijarAvisos(false);
+  C.fijarRegistro(false);
+  assert.match(await texto(), /\nAvisos: off\nRegistro local: off\nDevmode: sí \(4\/4\)\nTrusted: no$/, "devmode entero, y sin avisar ni anotar");
+  assert.equal(avisos.length, 1, "solo aviso el primero: con las avisos apagadas, ninguno");
+  assert.deepEqual(credenciales().pedidos.map((p) => p.nombre), ["permissions"], "y solo el primero quedó anotado");
+  C.fijarAvisos(true);
+  assert.match(await texto(), /\nDevmode: a medias \(3\/4\)\nTrusted: sí$/, "con los avisos prendidos ya es trusted, registro o no");
+  C.fijarDebug("read");
+  C.fijarChat(false);
+  C.fijarRegistro(true);
+  assert.match(await texto(), /\nDebug: diagnósticos\nChats: off\nAvisos: on\nRegistro local: on\nDevmode: no\nTrusted: no$/);
 });
 
 test("pedidos: conectarse a una colmena de nuevo lo deja apagado, y sin conectar no hay nada que prender", async () => {
@@ -782,7 +822,7 @@ test("pedidos: lo que no está en la lista no corre nada, venga como venga", asy
   // What isn't a request at all is skipped: no id to answer under, an id that would change the path, no name.
   assert.deepEqual(await Q.atenderPedidos([null, "log", { name: "log" }, { id: "../../me", name: "log" }, { id: "pedido-9" }, { id: 7, name: "log" }]), []);
   assert.deepEqual(servidor.resultados, []);
-  assert.deepEqual(Object.keys(Q.CATALOGO), ["log", "git", "versions", "system", "groups", "chat", "restart", "update"]);
+  assert.deepEqual(Object.keys(Q.CATALOGO), ["log", "git", "versions", "system", "groups", "permissions", "chat", "restart", "update"]);
   assert.ok(Object.isFrozen(Q.CATALOGO));
 });
 
