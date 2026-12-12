@@ -11,6 +11,9 @@ const ANA = "ana@lid";
 const BETO = "beto@lid";
 const CARO = "caro@lid";
 const DANI = "dani@lid";
+const EVA = "eva@lid";
+const NUMERO_CARO = "59899000003@s.whatsapp.net";
+const NUMERO_EVA = "59899000005@s.whatsapp.net";
 const OWNER = { sender: "owner@lid", senderJid: "59899111222@s.whatsapp.net" };
 const DIA = 86400e3;
 
@@ -34,7 +37,7 @@ before(async () => {
 });
 
 beforeEach(() => {
-  for (const tabla of ["users", "chats", "antecedentes", "lista_negra", "roles_grupo", "chat_blacklist", "colmena_apps_grupos", "memoria_grupo", "diario_grupo", "iniciativa_estado", "actividad_diaria", "cierres_grupo"]) F.db.prepare(`DELETE FROM ${tabla}`).run();
+  for (const tabla of ["users", "chats", "antecedentes", "lista_negra", "roles_grupo", "chat_blacklist", "colmena_apps_grupos", "memoria_grupo", "diario_grupo", "iniciativa_estado", "actividad_diaria", "cierres_grupo", "alertas_compraventa", "espias_agentes"]) F.db.prepare(`DELETE FROM ${tabla}`).run();
   P._olvidar();
   P._dep.ahora = () => Date.now();
 });
@@ -126,8 +129,8 @@ test("copiarAntecedentes: todo o nada, si algo falla en el medio no cambia nada"
   assert.equal(enGrupo(ANA, NUEVO), undefined);
 });
 
-test("copiarAntecedentes, copiarConfig y copiarMemoria: solo entre dos grupos distintos", async () => {
-  for (const copiar of [G.copiarAntecedentes, G.copiarMemoria]) {
+test("copiarAntecedentes, copiarConfig, copiarMemoria y sumarPreferencias: solo entre dos grupos distintos", async () => {
+  for (const copiar of [G.copiarAntecedentes, G.copiarMemoria, G.sumarPreferencias]) {
     assert.throws(() => copiar(VIEJO, VIEJO), /dos grupos distintos/);
     assert.throws(() => copiar("59899000001@s.whatsapp.net", NUEVO), /dos grupos distintos/);
     assert.throws(() => copiar(VIEJO, "59899000001@s.whatsapp.net"), /dos grupos distintos/);
@@ -449,6 +452,137 @@ test("gruposConMemoria y queHariaMemoria: los grupos de los que sabe algo, y qu�
   assert.deepEqual(enGrupo(BETO, NUEVO), { memoria: [{ dato: "es de Peñarol", fecha: 3 }] });
 });
 
+// ---------- what each one chose ----------
+
+function alerta(chat, usuario, palabra, creada) {
+  F.db.prepare(`INSERT INTO alertas_compraventa (chat, usuario, palabra, creada) VALUES (?, ?, ?, ?)`).run(chat, usuario, palabra, creada);
+}
+const alertas = (chat) => filas(`SELECT usuario, palabra, creada FROM alertas_compraventa WHERE chat = ? ORDER BY rowid`, chat);
+function espia(chat, usuario, emoji, desde, jid = "") {
+  F.db.prepare(`INSERT INTO espias_agentes (chat, usuario, jid, emoji, desde) VALUES (?, ?, ?, ?, ?)`).run(chat, usuario, jid, emoji, desde);
+}
+const espias = (chat) => filas(`SELECT usuario, jid, emoji, desde FROM espias_agentes WHERE chat = ? ORDER BY usuario`, chat);
+const conNumero = (lid, numero) => F.db.prepare(`UPDATE users SET jid = ? WHERE lid = ?`).run(numero, lid);
+
+test("sumarPreferencias: suma lo que cada uno eligió allá y no acá (.notagall, .noaura, .misredes, .avisame y .espia, con su disfraz); lo que eligió acá, lo demás de cada uno y el otro grupo quedan como estaban", () => {
+  const REDES_ANA = { instagram: "https://instagram.com/ana", discord: "ana#1" };
+  // Ana chose all of it there and nothing here, where she's been talking already.
+  persona(ANA, { [VIEJO]: { sinTagall: true, sinAura: true, redes: REDES_ANA, messageCount: 9 }, [NUEVO]: { messageCount: 2, desde: 1000 } });
+  // Beto chose otherwise here: he came back to the calls and took his networks away.
+  persona(BETO, { [VIEJO]: { sinTagall: true, redes: { x: "https://x.com/beto" } }, [NUEVO]: { sinTagall: false, redes: {} } });
+  // Caro came back to all of it there, and has a network here; Eva is out of the aura here and out of the calls there,
+  // where she took her networks away.
+  persona(CARO, { [VIEJO]: { sinTagall: false, sinAura: false, redes: {} }, [NUEVO]: { redes: { github: "https://github.com/caro" } } });
+  conNumero(CARO, NUMERO_CARO);
+  persona(EVA, { [VIEJO]: { sinTagall: true, redes: {} }, [NUEVO]: { sinAura: true }, [OTRO]: { sinAura: true } });
+  // Dani, there with what a group's data starts with and nothing else: none of it comes.
+  persona(DANI, { [VIEJO]: { afk: -1, afkReason: "", mute: false, messageCount: 5 } });
+  // The alerts: Ana's two come, in the order she set them; not Beto's, who has one here, nor Caro's, kept there under her
+  // number, with one here under her LID.
+  alerta(VIEJO, ANA, "bici", 20);
+  alerta(VIEJO, ANA, "mate", 10);
+  alerta(VIEJO, BETO, "tele", 30);
+  alerta(NUEVO, BETO, "radio", 40);
+  alerta(VIEJO, NUMERO_CARO, "libros", 50);
+  alerta(NUEVO, CARO, "discos", 60);
+  // The spies: Ana comes as 🦊; Beto is signed up here already, as 🐸, and Eva too, by her number; Caro's 🦉 is Dani's
+  // here.
+  espia(VIEJO, ANA, "🦊", 100);
+  espia(VIEJO, BETO, "🐊", 200);
+  espia(VIEJO, CARO, "🦉", 300, NUMERO_CARO);
+  espia(VIEJO, EVA, "🐢", 400, NUMERO_EVA);
+  espia(NUEVO, BETO, "🐸", 500);
+  espia(NUEVO, DANI, "🦉", 600);
+  espia(NUEVO, NUMERO_EVA, "🐝", 700);
+  const alla = { ana: enGrupo(ANA, VIEJO), alertas: alertas(VIEJO), espias: espias(VIEJO) };
+
+  assert.deepEqual(G.sumarPreferencias(VIEJO, NUEVO), { sinTagall: 2, sinAura: 1, redes: 1, alertas: 2, conAlertas: 1, espias: 1, sinDisfraz: 1 });
+
+  assert.deepEqual(enGrupo(ANA, NUEVO), { messageCount: 2, desde: 1000, sinTagall: true, sinAura: true, redes: REDES_ANA });
+  assert.deepEqual(enGrupo(BETO, NUEVO), { sinTagall: false, redes: {} });
+  assert.deepEqual(enGrupo(CARO, NUEVO), { redes: { github: "https://github.com/caro" } });
+  assert.deepEqual(enGrupo(EVA, NUEVO), { sinAura: true, sinTagall: true });
+  assert.equal(enGrupo(DANI, NUEVO), undefined);
+  assert.deepEqual(alertas(NUEVO), [
+    { usuario: BETO, palabra: "radio", creada: 40 },
+    { usuario: CARO, palabra: "discos", creada: 60 },
+    { usuario: ANA, palabra: "mate", creada: 10 },
+    { usuario: ANA, palabra: "bici", creada: 20 },
+  ]);
+  assert.deepEqual(espias(NUEVO), [
+    { usuario: NUMERO_EVA, jid: "", emoji: "🐝", desde: 700 },
+    { usuario: ANA, jid: "", emoji: "🦊", desde: 100 },
+    { usuario: BETO, jid: "", emoji: "🐸", desde: 500 },
+    { usuario: DANI, jid: "", emoji: "🦉", desde: 600 },
+  ]);
+  // There and in the other group, as it was.
+  assert.deepEqual({ ana: enGrupo(ANA, VIEJO), alertas: alertas(VIEJO), espias: espias(VIEJO) }, alla);
+  assert.deepEqual(enGrupo(EVA, OTRO), { sinAura: true });
+  // Twice is once: there's nothing left to add.
+  assert.deepEqual(G.sumarPreferencias(VIEJO, NUEVO), { sinTagall: 0, sinAura: 0, redes: 0, alertas: 0, conAlertas: 0, espias: 0, sinDisfraz: 1 });
+});
+
+test("sumarPreferencias: el espía que viene trae su número, y se lo reconoce acá por él", () => {
+  persona(EVA, {});
+  espia(VIEJO, EVA, "🐢", 400, NUMERO_EVA);
+  assert.equal(G.sumarPreferencias(VIEJO, NUEVO).espias, 1);
+  assert.deepEqual(espias(NUEVO), [{ usuario: EVA, jid: NUMERO_EVA, emoji: "🐢", desde: 400 }]);
+  // Signed up here by another LID with the same number: the same person, signed up already.
+  F.db.prepare(`DELETE FROM espias_agentes WHERE chat = ?`).run(NUEVO);
+  espia(NUEVO, "eva-otra@lid", "🐝", 500, NUMERO_EVA);
+  assert.equal(G.queSumariaPreferencias(VIEJO, NUEVO).espias, 0);
+});
+
+test("sumarPreferencias: todo o nada, si algo falla en el medio no cambia nada", () => {
+  persona(ANA, { [VIEJO]: { sinTagall: true } });
+  alerta(VIEJO, ANA, "bici", 10);
+  espia(VIEJO, ANA, "🦊", 100);
+  fallaAlInsertar("espias_agentes");
+  try {
+    assert.throws(() => G.sumarPreferencias(VIEJO, NUEVO), /falla de prueba/);
+  } finally {
+    sinFalla("espias_agentes");
+  }
+  assert.equal(enGrupo(ANA, NUEVO), undefined);
+  assert.deepEqual(alertas(NUEVO), []);
+  assert.deepEqual(espias(NUEVO), []);
+});
+
+test("gruposConPreferencias, tienePreferencias y queSumariaPreferencias: los grupos donde alguien eligió algo, cada uno una vez, y qué sumaría, sin cambiar nada", () => {
+  persona(ANA, { [VIEJO]: { sinTagall: true }, [OTRO]: { sinTagall: false, sinAura: false, redes: {} } });
+  persona(BETO, { [VIEJO]: { redes: { x: "https://x.com/beto" } }, [NUEVO]: { sinAura: true } });
+  persona(CARO, { [OTRO]: { messageCount: 3 } });
+  conNumero(CARO, NUMERO_CARO);
+  // Caro, with an alert under her number and a sign-up under her LID: one person.
+  alerta(VIEJO, NUMERO_CARO, "bici", 10);
+  espia(VIEJO, CARO, "🦊", 100, NUMERO_CARO);
+  // A private chat isn't a group.
+  alerta("59899000009@s.whatsapp.net", ANA, "mate", 20);
+  F.db.prepare(`INSERT INTO actividad_diaria (chat, usuario, fecha, mensajes) VALUES (?, ?, ?, 1)`).run(VIEJO, ANA, "2026-12-10");
+
+  assert.equal(G.tienePreferencias(OTRO), false, "choosing back in is no choice to bring");
+  assert.deepEqual(G.gruposConPreferencias(NUEVO), [{ chat: VIEJO, personas: 3, ultimo: "2026-12-10" }]);
+  assert.deepEqual(G.gruposConPreferencias(VIEJO), [{ chat: NUEVO, personas: 1, ultimo: null }]);
+  // A spy alone, or an alert alone, is a group with something.
+  espia(OTRO, DANI, "🐝", 200);
+  assert.equal(G.tienePreferencias(OTRO), true);
+  F.db.prepare(`DELETE FROM espias_agentes WHERE chat = ?`).run(OTRO);
+  alerta(OTRO, DANI, "tele", 30);
+  assert.equal(G.tienePreferencias(OTRO), true);
+  assert.deepEqual(
+    G.gruposConPreferencias(NUEVO).map((g) => g.chat),
+    [VIEJO, OTRO],
+  );
+
+  const antes = { usuarios: filas(`SELECT lid, inGroup FROM users ORDER BY lid`), alertas: alertas(NUEVO), espias: espias(NUEVO) };
+  assert.deepEqual(G.queSumariaPreferencias(VIEJO, NUEVO), { sinTagall: 1, sinAura: 0, redes: 1, alertas: 1, conAlertas: 1, espias: 1, sinDisfraz: 0 });
+  assert.deepEqual({ usuarios: filas(`SELECT lid, inGroup FROM users ORDER BY lid`), alertas: alertas(NUEVO), espias: espias(NUEVO) }, antes);
+  assert.equal(G.haySuma(G.queSumariaPreferencias(VIEJO, NUEVO)), true);
+  const nada = { sinTagall: 0, sinAura: 0, redes: 0, alertas: 0, conAlertas: 0, espias: 0, sinDisfraz: 0 };
+  for (const k of ["sinTagall", "sinAura", "redes", "alertas", "espias"]) assert.equal(G.haySuma({ ...nada, [k]: 1 }), true, k);
+  assert.equal(G.haySuma({ ...nada, sinDisfraz: 2 }), false);
+});
+
 // ---------- the commands ----------
 
 const enElGrupo = (extra = {}) => ({ chat: NUEVO, isGroup: true, ...OWNER, ...extra });
@@ -615,4 +749,81 @@ test(".importantecedentes, .importconfig y .importmemoria: cada comando tiene su
   assert.deepEqual(await pedir("importantecedentes", []), [{ chat: NUEVO, text: "📋 No hay otro grupo con antecedentes para traer acá.", mentions: undefined }]);
   F.db.prepare(`DELETE FROM chats WHERE remoteJid = ?`).run(VIEJO);
   assert.deepEqual(await pedir("importconfig", []), [{ chat: NUEVO, text: "⚙️ No hay otro grupo con configuración para traer acá.", mentions: undefined }]);
+});
+
+test(".importpreferencias: el número muestra qué sumaría y qué espías no vienen, confirmar lo hace con una copia de la base antes, y avisa si los espías están apagados acá", async () => {
+  persona(ANA, { [VIEJO]: { sinTagall: true, sinAura: true, redes: { instagram: "https://instagram.com/ana" } } });
+  persona(BETO, { [VIEJO]: { sinTagall: true }, [NUEVO]: { sinTagall: false } });
+  alerta(VIEJO, ANA, "bici", 10);
+  alerta(VIEJO, ANA, "mate", 20);
+  alerta(VIEJO, BETO, "tele", 30);
+  espia(VIEJO, ANA, "🦊", 100);
+  espia(VIEJO, BETO, "🐊", 200);
+  espia(VIEJO, CARO, "🦉", 300);
+  espia(NUEVO, DANI, "🦉", 400);
+  grupo(NUEVO);
+
+  const [privado, aviso] = await pedir("importpreferencias", []);
+  assert.equal(privado.chat, OWNER.senderJid);
+  assert.equal(privado.text, "🙋 *Grupos con preferencias*, para traer a *Los de siempre 2*:\n\n1. *Los de siempre* · 3 personas con preferencias\n\nEn el grupo, elegí uno con *.importpreferencias <número>*: antes de traer nada te digo qué cambiaría.");
+  assert.deepEqual(aviso, { chat: NUEVO, text: "🙋 Te mandé por privado el grupo que tiene preferencias. Elegí uno con *.importpreferencias <número>*.", mentions: undefined });
+
+  const [muestra] = await pedir("importpreferencias", ["1"]);
+  assert.equal(
+    muestra.text,
+    "🙋 Sumaría acá lo que cada uno eligió en *Los de siempre*:\n• 1 persona fuera de los llamados a todos (.notagall)\n• 1 persona fuera de las batallas de aura (.noaura)\n• Las redes de 1 persona (.misredes)\n• 3 alertas de compraventa, de 2 personas (.avisame)\n• 2 espías, con el mismo disfraz que allá (.espia)\n\n⚠️ No borra nada: lo que alguien ya eligió acá queda como está, y de allá viene solo lo que acá no eligió. 1 espía de allá no viene, porque acá otro tiene su disfraz: con *.espia* por privado, cada uno ve dónde quedó anotado. *Los de siempre* conserva lo suyo.\n\nAntes hago una copia de la base. Para hacerlo, confirmá en los próximos 5 minutos: *.importpreferencias confirmar*",
+  );
+  assert.deepEqual(alertas(NUEVO), [], "mostrarlo no cambia nada");
+
+  const [hecho] = await pedir("importpreferencias", ["confirmar"]);
+  const copia = copiaDe(hecho.text, "importpreferencias");
+  assert.equal(
+    hecho.text,
+    `✅ Listo: sumé lo que cada uno eligió en *Los de siempre* (1 persona fuera de los llamados a todos, 1 persona fuera de las batallas de aura, las redes de 1 persona, 3 alertas de compraventa y 2 espías). La copia de la base de antes quedó en ${copia}.\n\n1 espía de allá no vino, porque acá otro tiene su disfraz: con *.espia* por privado, cada uno ve dónde quedó anotado.\n\nEl juego de espías está apagado acá: un admin lo prende con *.espias on*.`,
+  );
+  assert.deepEqual(enGrupo(ANA, NUEVO), { sinTagall: true, sinAura: true, redes: { instagram: "https://instagram.com/ana" } });
+  assert.deepEqual(enGrupo(BETO, NUEVO), { sinTagall: false });
+  const antes = new Database(copia, { readonly: true, fileMustExist: true });
+  try {
+    assert.deepEqual(antes.prepare(`SELECT usuario FROM espias_agentes WHERE chat = ?`).all(NUEVO), [{ usuario: DANI }]);
+  } finally {
+    antes.close();
+  }
+
+  // Nothing left to add: it says so, and that a spy still doesn't come.
+  await pedir("importpreferencias", []);
+  assert.deepEqual(await pedir("importpreferencias", ["1"]), [
+    { chat: NUEVO, text: "🙋 No hay nada que sumar de *Los de siempre*: lo que eligieron allá ya está acá, o acá eligieron otra cosa. 1 espía de allá no viene, porque acá otro tiene su disfraz: con *.espia* por privado, cada uno ve dónde quedó anotado.", mentions: undefined },
+  ]);
+  assert.match((await pedir("importpreferencias", ["confirmar"]))[0].text, /^🙋 No hay nada para confirmar/);
+
+  // With the game on here and every spy in, neither is said.
+  F.updateChat(NUEVO, { espias: 1 });
+  F.db.prepare(`DELETE FROM espias_agentes WHERE chat = ?`).run(NUEVO);
+  F.db.prepare(`DELETE FROM alertas_compraventa WHERE chat = ?`).run(NUEVO);
+  await pedir("importpreferencias", ["1"]);
+  const [otraVez] = await pedir("importpreferencias", ["confirmar"]);
+  assert.equal(otraVez.text, `✅ Listo: sumé lo que cada uno eligió en *Los de siempre* (3 alertas de compraventa y 3 espías). La copia de la base de antes quedó en ${copiaDe(otraVez.text, "importpreferencias")}.`);
+  assert.equal(new Set(espias(NUEVO).map((e) => e.emoji)).size, 3);
+
+  // Left without anything between the list and the number, and then not offered.
+  await pedir("importpreferencias", []);
+  persona(ANA, { [VIEJO]: {}, [NUEVO]: {} });
+  persona(BETO, { [VIEJO]: { sinTagall: false } });
+  F.db.prepare(`DELETE FROM alertas_compraventa WHERE chat = ?`).run(VIEJO);
+  F.db.prepare(`DELETE FROM espias_agentes WHERE chat = ?`).run(VIEJO);
+  assert.equal((await pedir("importpreferencias", ["1"]))[0].text, "🙋 *Los de siempre* ya no tiene preferencias: no hay nada para traer.");
+  assert.deepEqual(await pedir("importpreferencias", []), [{ chat: NUEVO, text: "🙋 No hay otro grupo con preferencias para traer acá.", mentions: undefined }]);
+});
+
+test(".importpreferencias: si entre la vista y confirmar ya no queda nada que sumar, lo dice, y no habla de los espías", async () => {
+  persona(ANA, { [VIEJO]: { sinTagall: true } });
+  grupo(NUEVO);
+  await pedir("importpreferencias", []);
+  await pedir("importpreferencias", ["1"]);
+  // Meanwhile Ana chose here.
+  persona(ANA, { [VIEJO]: { sinTagall: true }, [NUEVO]: { sinTagall: false } });
+  const [hecho] = await pedir("importpreferencias", ["confirmar"]);
+  assert.equal(hecho.text, `✅ Listo: sumé lo que cada uno eligió en *Los de siempre* (nada nuevo). La copia de la base de antes quedó en ${copiaDe(hecho.text, "importpreferencias")}.`);
+  assert.deepEqual(enGrupo(ANA, NUEVO), { sinTagall: false });
 });

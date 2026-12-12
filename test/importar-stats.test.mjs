@@ -216,7 +216,7 @@ async function importstats(args, { client = cliente(), m = enElGrupo() } = {}) {
 }
 
 test(".importstats: es del owner y en un grupo", () => {
-  assert.deepEqual(plugin.cmd, ["importstats", "importstatspueblo", "importantecedentes", "importconfig", "importmemoria"]);
+  assert.deepEqual(plugin.cmd, ["importstats", "importstatspueblo", "importantecedentes", "importconfig", "importmemoria", "importpreferencias"]);
   assert.equal(plugin.onlyOwner, true);
   assert.equal(plugin.onlyGroup, true);
 });

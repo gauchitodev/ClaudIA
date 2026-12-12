@@ -1,7 +1,7 @@
-// .importstats, .importstatspueblo, .importantecedentes, .importconfig and .importmemoria (the owner, in the group that
-// gets them): bring here another group's people's stats (lib/importar-stats.js says which ones), its town
-// (lib/importar-pueblo.js), its record, its settings or Claudia's memory of it (lib/importar-grupo.js), over this
-// group's. In three steps, like .k inactivos:
+// .importstats, .importstatspueblo, .importantecedentes, .importconfig, .importmemoria and .importpreferencias (the
+// owner, in the group that gets them): bring here another group's people's stats (lib/importar-stats.js says which
+// ones), its town (lib/importar-pueblo.js), its record, its settings or Claudia's memory of it (lib/importar-grupo.js),
+// over this group's; or add what each one chose there to what they chose here. In three steps, like .k inactivos:
 // - .importstats sends the owner, in private, the groups that have them, numbered: the bot's other groups are none of
 //   this one's business. The ones it left are there too, by their id: what they had is still in the database.
 // - .importstats <número> says here what it would bring and what this group would lose, and changes nothing.
@@ -10,7 +10,7 @@
 // own command.
 import { gruposConStats, queHariaImportar, copiarStats } from "../lib/importar-stats.js";
 import { gruposConPueblo, resumenPueblo, copiarPueblo } from "../lib/importar-pueblo.js";
-import { gruposConAntecedentes, resumenAntecedentes, copiarAntecedentes, gruposConConfig, cambiosDeConfig, hayCambios, copiarConfig, gruposConMemoria, queHariaMemoria, copiarMemoria } from "../lib/importar-grupo.js";
+import { gruposConAntecedentes, resumenAntecedentes, copiarAntecedentes, gruposConConfig, cambiosDeConfig, hayCambios, copiarConfig, gruposConMemoria, queHariaMemoria, copiarMemoria, gruposConPreferencias, queSumariaPreferencias, haySuma, tienePreferencias, sumarPreferencias } from "../lib/importar-grupo.js";
 import { respaldarAntesDe } from "../lib/backup.js";
 import { guardarVarios, nombreDeGrupo, ultimaCopia } from "../lib/cache-grupos.js";
 import { sinMenciones } from "../lib/menciones.js";
@@ -22,7 +22,7 @@ export const IMPORTAR = { LISTA_MS: 30 * 60 * 1000, CONFIRMAR_MS: 5 * 60 * 1000 
 export const _dep = { ahora: () => Date.now() };
 
 const plugin = {};
-plugin.cmd = ["importstats", "importstatspueblo", "importantecedentes", "importconfig", "importmemoria"];
+plugin.cmd = ["importstats", "importstatspueblo", "importantecedentes", "importconfig", "importmemoria", "importpreferencias"];
 plugin.onlyOwner = true;
 plugin.onlyGroup = true;
 
@@ -71,13 +71,28 @@ const rolesEnPalabras = (r) => enumerar([r.admin && cuenta(r.admin, "admin", "ad
 // What Claudia knows of a group: "lo que aprendió de 23 personas y las 12 notas del grupo".
 const memoriaEnPalabras = (personasConocidas, notas) =>
   enumerar([personasConocidas && `lo que aprendió de ${personas(personasConocidas)}`, notas && (notas === 1 ? "la nota del grupo" : `las ${notas} notas del grupo`)].filter(Boolean));
+// What was added of each one's choices (queSumariaPreferencias): "2 personas fuera de los llamados a todos, las redes de
+// 1 persona y 3 alertas de compraventa".
+const preferenciasEnPalabras = (c) =>
+  enumerar(
+    [
+      c.sinTagall && `${personas(c.sinTagall)} fuera de los llamados a todos`,
+      c.sinAura && `${personas(c.sinAura)} fuera de las batallas de aura`,
+      c.redes && `las redes de ${personas(c.redes)}`,
+      c.alertas && `${cuenta(c.alertas, "alerta", "alertas")} de compraventa`,
+      c.espias && cuenta(c.espias, "espía", "espías"),
+    ].filter(Boolean),
+  ) || "nada nuevo";
+// The spies who don't come, someone here having their emoji: who they are is a secret, so each one finds out in private.
+const sinDisfraz = (n, { viene = "viene", vienen = "vienen" } = {}) =>
+  `${n === 1 ? `1 espía de allá no ${viene}, porque acá otro tiene su disfraz` : `${n} espías de allá no ${vienen}, porque acá otros tienen sus disfraces`}: con *.espia* por privado, cada uno ve dónde quedó anotado.`;
 
 // What changes from one import to the other. tienen: what the groups offered have ("los grupos que tienen stats"); lo:
 // what's brought ("no pude traer las stats"); grupos(aca): the ones to offer; detalle(g): what their line says of them;
 // vista(g, nombre, aca): what it would do, as said in the group, or null with nothing to bring any more, which nada
-// (nombre) says if it's there; hacer(origen, aca, nombre, client): does it, and returns (or resolves to) { hecho,
-// despues, avisos, registro }: what «Listo» says it did, what goes after the copy's path, what else to tell the group
-// ([{ texto, mentions }]) and the log's line.
+// (nombre, g, aca) says if it's there and returns something; hacer(origen, aca, nombre, client): does it, and returns
+// (or resolves to) { hecho, despues, avisos, registro }: what «Listo» says it did, what goes after the copy's path,
+// what else to tell the group ([{ texto, mentions }]) and the log's line.
 const TIPOS = {
   importstats: {
     cmd: "importstats",
@@ -212,6 +227,48 @@ const TIPOS = {
       return { hecho: `traje lo que Claudia sabe de *${nombre}* (${memoriaEnPalabras(r.personas, r.notas)})`, despues: "", avisos: [], registro: `la memoria de Claudia de ${origen} pasó a ${aca}` };
     },
   },
+  importpreferencias: {
+    cmd: "importpreferencias",
+    emoji: "🙋",
+    tienen: "preferencias",
+    lo: "las preferencias",
+    grupos: gruposConPreferencias,
+    detalle: (g) => `${personas(g.personas)} con preferencias`,
+    // There's something there, and it's all here already, or here they chose otherwise.
+    nada(nombre, g, aca) {
+      if (!tienePreferencias(g.chat)) return null;
+      const c = queSumariaPreferencias(g.chat, aca);
+      return `🙋 No hay nada que sumar de *${nombre}*: lo que eligieron allá ya está acá, o acá eligieron otra cosa.${c.sinDisfraz ? ` ${sinDisfraz(c.sinDisfraz)}` : ""}`;
+    },
+    vista(g, nombre, aca) {
+      const c = queSumariaPreferencias(g.chat, aca);
+      if (!haySuma(c)) return null;
+      const lineas = [
+        c.sinTagall && `• ${personas(c.sinTagall)} fuera de los llamados a todos (.notagall)`,
+        c.sinAura && `• ${personas(c.sinAura)} fuera de las batallas de aura (.noaura)`,
+        c.redes && `• Las redes de ${personas(c.redes)} (.misredes)`,
+        c.alertas && `• ${cuenta(c.alertas, "alerta", "alertas")} de compraventa, de ${personas(c.conAlertas)} (.avisame)`,
+        c.espias && `• ${cuenta(c.espias, "espía", "espías")}, con el mismo disfraz que allá (.espia)`,
+      ].filter(Boolean);
+      return [
+        `🙋 Sumaría acá lo que cada uno eligió en *${nombre}*:\n${lineas.join("\n")}`,
+        `⚠️ No borra nada: lo que alguien ya eligió acá queda como está, y de allá viene solo lo que acá no eligió. ${c.sinDisfraz ? `${sinDisfraz(c.sinDisfraz)} ` : ""}*${nombre}* conserva lo suyo.`,
+      ].join("\n\n");
+    },
+    hacer(origen, aca, nombre) {
+      const c = sumarPreferencias(origen, aca);
+      const despues = [
+        c.sinDisfraz ? sinDisfraz(c.sinDisfraz, { viene: "vino", vienen: "vinieron" }) : "",
+        c.espias && getChat(aca)?.espias !== 1 ? "El juego de espías está apagado acá: un admin lo prende con *.espias on*." : "",
+      ].filter(Boolean);
+      return {
+        hecho: `sumé lo que cada uno eligió en *${nombre}* (${preferenciasEnPalabras(c)})`,
+        despues: despues.map((l) => `\n\n${l}`).join(""),
+        avisos: [],
+        registro: `las preferencias de ${origen} se sumaron a ${aca}`,
+      };
+    },
+  },
 };
 
 // Each group's name, by the list of the ones the bot is in (and whether it still is), asked once: a name for each
@@ -266,7 +323,7 @@ async function mostrar(m, client, numero, tipo) {
   // Named in the group without "@" and digits: sendText would tag whoever they are.
   const nombre = sinMenciones(g.nombre || g.chat);
   const vista = tipo.vista(g, nombre, m.chat);
-  if (!vista) return client.sendText(m.chat, tipo.nada ? tipo.nada(nombre) : `${tipo.emoji} *${nombre}* ya no tiene ${tipo.tienen}: no hay nada para traer.`, m);
+  if (!vista) return client.sendText(m.chat, tipo.nada?.(nombre, g, m.chat) || `${tipo.emoji} *${nombre}* ya no tiene ${tipo.tienen}: no hay nada para traer.`, m);
   pendientes.set(clave(tipo, m), { quien: idsDe(m), origen: g.chat, nombre, en: _dep.ahora() });
   return client.sendText(m.chat, `${vista}\n\nAntes hago una copia de la base. Para hacerlo, confirmá en los próximos ${minutos()} minutos: *.${tipo.cmd} confirmar*`, m);
 }
