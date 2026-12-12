@@ -53,7 +53,7 @@ _Para todos. Se abre con `.menu coins`, `.menu urucoins`, `.menu monedas`, `.men
 | Comando | Qué hace |
 |---|---|
 | `.bal [@mención]` 🪙 | Tu saldo de UruCoins, o el de otra persona; .baltop, los más ricos del grupo (con nombres o numeros al final, por nombre de WhatsApp o por número). |
-| `.regalar @mención 20` 🎁 | Le pasás coins a alguien. |
+| `.regalar @mención 20` 🎁 | Le pasás coins a alguien (también .dar, .transferir y .pay). |
 | `.tienda` 🛒 | Por góndolas (.tienda bienes, estatus, pueblo, servicios o juego): escudo, racha doble, voto doble, pase rápido (la mitad de espera en la música) y apodo; la reacción firma (te reacciono con tu emoji), la insignia (arranco cada respuesta a vos con tu símbolo) y la entrada triunfal (te recibo con tu frase); el aviso o el chisme en El Eco, la estatua en la plaza; el informante, el abogado y el guardaespaldas; casa, auto y mascota con nombre. Se compran con .comprar escudo, y .inventario [@mención] muestra lo tuyo o lo de otra persona. .playya y .videoya saltan la espera de la música por 15, que se devuelven si la descarga falla. |
 | `.avisos` 📢 | Los avisos y chismes pagos que salen el domingo en El Eco; un admin saca uno con .vetar &lt;número&gt;, y se le devuelve la plata a quien lo pagó. |
 | `.laburos` 💼 | Los 25 oficios por rubro y cuánto paga hoy cada uno; .laburos campo (o ruta, barrio, noche, oficina, vocacion) cuenta los de un rubro y la empresa que funda cada uno. .laburo &lt;oficio&gt; agarra uno, .cobrar cobra el sueldo del día y .renunciar lo deja; lo que aprendiste en cada oficio queda guardado para cuando vuelvas. Con el pueblo prendido, algunos cobros vienen con una escena del oficio: se contesta con el número (o .elegir 2), y lo que elegís paga más o menos y te hace fama, y un apodo. |

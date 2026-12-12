@@ -4,7 +4,7 @@ import { lidMencionadoActual } from "../lib/identidad.js";
 import { leerEntero } from "../lib/comandos.js";
 
 const plugin = {};
-plugin.cmd = ["regalar", "dar", "transferir"];
+plugin.cmd = ["regalar", "dar", "transferir", "pay"];
 plugin.economia = true;
 plugin.onlyGroup = true;
 
