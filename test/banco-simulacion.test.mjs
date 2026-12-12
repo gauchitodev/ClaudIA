@@ -47,7 +47,8 @@ test("simulación: la tasa sube en el boom y baja en la recesión, comparadas co
   assert.ok(Math.max(...primeras(boom)) > Math.max(...primeras(normal)), `boom ${primeras(boom)} vs normal ${primeras(normal)}`);
   assert.ok(media(recesion.semanas.map((s) => s.tasa)) < media(normal.semanas.map((s) => s.tasa)));
   assert.ok(media(recesion.semanas.map((s) => s.precios)) < media(boom.semanas.map((s) => s.precios)));
-  // Whoever didn't pay went through the clearing, and in a normal town a good of his was auctioned.
+  // Whoever didn't pay went through the clearing, and a good of his was auctioned. In a recession always; in a normal
+  // town it's up to the dice (with what companies bill since 3.27, 4 runs in 12), so it's asked of the two together.
   assert.ok(normal.final.embargos + recesion.final.embargos >= 1);
-  assert.ok(normal.final.remates >= 1);
+  assert.ok(normal.final.remates + recesion.final.remates >= 1);
 });

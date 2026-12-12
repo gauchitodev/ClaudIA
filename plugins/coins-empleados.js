@@ -1,4 +1,4 @@
-import { ofrecer, contratarNPC, firmar, contraofertar, rechazarOferta, despedir, textoOfertas } from "../lib/empresas.js";
+import { ofrecer, contratarNPC, firmar, contraofertar, rechazarOferta, despedir, textoOfertas, textoSueldos, cambiarSueldo, pedirAumento, empresaDe } from "../lib/empresas.js";
 import { lidMencionadoActual, esElBot } from "../lib/identidad.js";
 import { leerEntero } from "../lib/comandos.js";
 
@@ -6,9 +6,10 @@ import { leerEntero } from "../lib/comandos.js";
 // other one answers: .firmar takes it, .contraoferta 50 asks for another wage (the owner takes that with
 // .firmar @persona) and .rechazaroferta turns it down. .contratar claudia chofer brings one of Claudia's own.
 // .despedir @persona (or .despedir 2, the number on the board) fires with severance pay; .ofertas lists what's on
-// the table. .aceptar and .rechazar are the couples'. Each post is a trade (lib/laburos.js).
+// the table. .sueldo shows the wages; .sueldo @persona 60 changes one, and .sueldo 60 is an employee asking for a raise.
+// .aceptar and .rechazar are the couples'. Each post is a trade (lib/laburos.js).
 const plugin = {};
-plugin.cmd = ["contratar", "despedir", "firmar", "contraoferta", "rechazaroferta", "ofertas"];
+plugin.cmd = ["contratar", "despedir", "firmar", "contraoferta", "rechazaroferta", "ofertas", "sueldo", "sueldos"];
 plugin.economia = true;
 plugin.onlyGroup = true;
 
@@ -37,6 +38,15 @@ plugin.run = async (m, { client, command, args = [], text, participants }) => {
   if (cmd === "despedir") {
     // With a mention, that person; with a number alone, whoever has it on the board.
     return responder(despedir(m.chat, m.sender, who && !esElBot(who, client) ? { usuario: who } : { numero: monto }));
+  }
+
+  if (cmd === "sueldo" || cmd === "sueldos") {
+    const numeros = palabras.map((a) => leerEntero(a)).filter((n) => n !== null);
+    if (!who && !numeros.length) return client.sendText(m.chat, textoSueldos(m.chat, m.sender), m);
+    if (who && who !== m.sender && !esElBot(who, client)) return responder(cambiarSueldo(m.chat, m.sender, { usuario: who }, monto));
+    // With no one named: an owner says who by the number on the board and how much; an employee, how much they ask for.
+    if (empresaDe(m.chat, m.sender)) return responder(cambiarSueldo(m.chat, m.sender, { numero: numeros.length > 1 ? numeros[0] : null }, numeros[1] ?? null));
+    return responder(pedirAumento(m.chat, m.sender, monto));
   }
 
   const otro = who && !esElBot(who, client) && who !== m.sender ? who : null;

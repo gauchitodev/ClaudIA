@@ -105,18 +105,18 @@ test("la jornada del patrón: una por día, factura a la caja por su nivel y gas
   assert.equal(E.jornadaDelPatron(G, "nadie@lid"), null, "sin empresa no hay jornada");
   const r = E.jornadaDelPatron(G, "ana@lid");
   assert.ok(r.ok);
-  assert.equal(r.monto, 87, "60 del camión chico por el +45 % del nivel 10");
-  assert.match(r.mensaje, /^🚛 \*Transportes Feijó\*: 🛻 Camión chico hizo un flete de soja a Nueva Palmira \(\+87\)\.\n💰 Caja: 87\.$/);
-  assert.deepEqual([fila(e).caja, fila(e).facturado, fila(e).ultima_jornada], [87, 87, E.claveDia()]);
+  assert.equal(r.monto, 131, "90 del camión chico por el +45 % del nivel 10");
+  assert.match(r.mensaje, /^🚛 \*Transportes Feijó\*: 🛻 Camión chico hizo un flete de soja a Nueva Palmira \(\+131\)\.\n💰 Caja: 131\.$/);
+  assert.deepEqual([fila(e).caja, fila(e).facturado, fila(e).ultima_jornada], [131, 131, E.claveDia()]);
   assert.deepEqual(E.bienesDe(e).map((b) => [b.estado, b.usado]), [[96, E.claveDia()]]);
   assert.match(E.jornadaDelPatron(G, "ana@lid").error, /Hoy ya laburaste tu jornada/);
-  assert.equal(fila(e).caja, 87);
+  assert.equal(fila(e).caja, 131);
 
   // Without the company's trade (they changed jobs), they yield as a level 1.
   db.prepare(`UPDATE laburos SET laburo = 'mozo' WHERE chat = ? AND usuario = ?`).run(G, "ana@lid");
   db.prepare(`UPDATE empresas SET ultima_jornada = ? WHERE id = ?`).run(ayer(), e.id);
   db.prepare(`UPDATE empresas_bienes SET usado = ? WHERE empresa = ?`).run(ayer(), e.id);
-  assert.equal(E.jornadaDelPatron(G, "ana@lid").monto, 60);
+  assert.equal(E.jornadaDelPatron(G, "ana@lid").monto, 90);
 });
 
 test("desgaste y service: atrasado se rompe, roto no trabaja y arreglarlo sale el doble", () => {
@@ -145,7 +145,7 @@ test("desgaste y service: atrasado se rompe, roto no trabaja y arreglarlo sale e
   assert.equal(rota.monto, 0);
   assert.match(rota.mensaje, /💥 🛻 Camión chico se quedó tirado en la ruta 3, con el service vencido: no facturó nada\. Se arregla con \.service 1/);
   assert.equal(bien().roto, 1);
-  assert.match(E.textoEmpresa(E.empresaDe(G, "ana@lid")), /1\. 🛻 Camión chico — roto 💥 \(\.service 1: 156\) · rinde 60/);
+  assert.match(E.textoEmpresa(E.empresaDe(G, "ana@lid")), /1\. 🛻 Camión chico — roto 💥 \(\.service 1: 156\) · rinde 90/);
 
   // Broken, it's nobody's to work with: odd jobs.
   otroDia();
@@ -156,7 +156,7 @@ test("desgaste y service: atrasado se rompe, roto no trabaja y arreglarlo sale e
   // 900 × 12 % × 72 % of wear × 2 for broken = 155.52
   assert.equal(E.costoService(e, bien()), 156);
   const caja = fila(e).caja;
-  assert.ok(caja < 156);
+  assert.ok(caja < 156, `${caja}`);
   assert.match(E.service(G, "ana@lid", "todo").error, /El service sale 156/);
   F.moverCoins(G, "ana@lid", 200, "test_carga");
   assert.ok(E.depositar(G, "ana@lid", 200).ok);
@@ -168,7 +168,7 @@ test("desgaste y service: atrasado se rompe, roto no trabaja y arreglarlo sale e
   db.prepare(`UPDATE empresas_bienes SET estado = 3 WHERE empresa = ?`).run(e.id);
   otroDia();
   const ultima = E.jornadaDelPatron(G, "ana@lid");
-  assert.equal(ultima.monto, 87);
+  assert.equal(ultima.monto, 131);
   assert.match(ultima.mensaje, /se fundió/);
   assert.deepEqual([bien().estado, bien().roto], [0, 1]);
   E._dep.azar = () => 0;
@@ -183,7 +183,7 @@ test("comprar bienes: de la caja, por categoría, con tope, y las mejoras rinden
   assert.match(E.comprarBien(G, "ana@lid", "semi").error, /Semirremolque es para una PyME y \*Fletes Ana\* todavía es Changarín: le falta facturar 2000 o valer 5000 \(hoy vale 900\)\./, "lo depositado recién no cuenta para el valor");
 
   // Changarín: 2 posts, so up to 3 goods.
-  assert.match(E.comprarBien(G, "ana@lid", "Camión chico").mensaje, /\*Fletes Ana\* compró: Camión chico\..*\nRinde 60 por jornada, si tiene quién lo trabaje\. Quedan 19100 en la caja\./);
+  assert.match(E.comprarBien(G, "ana@lid", "Camión chico").mensaje, /\*Fletes Ana\* compró: Camión chico\..*\nRinde 90 por jornada, si tiene quién lo trabaje\. Quedan 19100 en la caja\./);
   assert.ok(E.comprarBien(G, "ana@lid", "camion").ok);
   assert.match(E.comprarBien(G, "ana@lid", "camion").error, /No te entran más bienes: una Changarín maneja hasta 3/);
   assert.equal(fila(e).caja, 20000 - 1800);
@@ -202,12 +202,12 @@ test("comprar bienes: de la caja, por categoría, con tope, y las mejoras rinden
   // The owner works with the best one, and with the shed it wears 3 instead of 4. The shift takes it past 2000 again.
   db.prepare(`UPDATE empresas SET facturado = 1900, categoria = 0 WHERE id = ?`).run(e.id);
   const r = E.jornadaDelPatron(G, "ana@lid");
-  assert.equal(r.monto, 160, "110 del semirremolque por el +45 %");
+  assert.equal(r.monto, 239, "165 del semirremolque por el +45 %");
   assert.equal(E.bienesDe(E.empresaDe(G, "ana@lid")).find((b) => b.bien === "semi").estado, 97);
   assert.match(r.mensaje, /🏆 \*Fletes Ana\* subió de categoría/, "pasó los 2000 con la jornada");
 
   const texto = E.textoBienes(E.empresaDe(G, "ana@lid"));
-  assert.match(texto, /🚚 \*Bitren\* — 4500 · rinde 190 por jornada 🔒 desde Empresa · \.comprar bitren/);
+  assert.match(texto, /🚚 \*Bitren\* — 4500 · rinde 285 por jornada 🔒 desde Empresa · \.comprar bitren/);
   assert.match(texto, /🏚️ \*Galpón\* — 1500 · mejora: todo se gasta menos · \.comprar galpon/);
   assert.match(texto, /Changarín \(de entrada: 2 puestos, 3 bienes\) → PyME \(desde 2000 facturados o 5000 de valor: 4 puestos, 5 bienes\)/);
 
@@ -215,7 +215,7 @@ test("comprar bienes: de la caja, por categoría, con tope, y las mejoras rinden
   const t = patron(G, "tita@lid", "tambero", "Tambo Tita", 2000);
   db.prepare(`UPDATE empresas SET facturado = 2000, caja = 1400 WHERE id = ?`).run(t.id);
   assert.match(E.comprarBien(G, "tita@lid", "tanque").mensaje, /rinde 10 % más/);
-  assert.equal(E.jornadaDelPatron(G, "tita@lid").monto, 88, "55 × 1,45 × 1,10");
+  assert.equal(E.jornadaDelPatron(G, "tita@lid").monto, 132, "83 × 1,45 × 1,10");
 });
 
 test("el tablero y la lista de empresas del grupo", () => {
@@ -228,7 +228,7 @@ test("el tablero y la lista de empresas del grupo", () => {
   assert.equal(E.textoEmpresas(G), "🏭 *Empresas del grupo*\n1. 🐄 *Tambo Beto* — Beto · PyME · facturó 2500\n2. 🪩 *Boliche El Aguante* — Ana · Changarín · facturó 100\nPara laburar en una, que su patrón te haga una oferta (.contratar): las tuyas están en .ofertas");
 
   const ajeno = E.textoEmpresa(E.empresaDe(G, "ana@lid"));
-  assert.equal(ajeno, "🪩 *Boliche El Aguante* — boliche de Ana\n🏷️ Changarín · facturó 100 · vale 1000 (para PyME: facturar 2000 o valer 5000)\n💰 Caja: 0 UruCoins\n\n🔩 *Bienes* (1 de 3)\n1. 🔊 Equipo de sonido — 100 % · rinde 65\n\n👥 *Personal* (0 de 2 puestos)\nNadie todavía: el patrón solo, como en los comienzos.");
+  assert.equal(ajeno, "🪩 *Boliche El Aguante* — boliche de Ana\n🏷️ Changarín · facturó 100 · vale 1000 (para PyME: facturar 2000 o valer 5000)\n💰 Caja: 0 UruCoins\n\n🔩 *Bienes* (1 de 3)\n1. 🔊 Equipo de sonido — 100 % · rinde 98\n\n👥 *Personal* (0 de 2 puestos)\nNadie todavía: el patrón solo, como en los comienzos.");
   assert.equal(fila(a).novedades, "algo pasó", "las novedades son para su patrón");
   const propio = E.textoEmpresa(E.empresaDe(G, "ana@lid"), { propio: true });
   assert.match(propio, /📋 \*Novedades\*\nalgo pasó\n\n_\.bienes: qué comprar/);
@@ -391,18 +391,18 @@ test("el empleado cobra de la caja del patrón, le factura a la empresa y sube d
 
   const r = E.cobrarComoEmpleado(G, "beto@lid");
   assert.ok(r.ok, r.error);
-  assert.equal(r.mensaje, "🚛 Jornada de camionero en *Fletes Ana*: 🛻 Camión chico hizo un flete de soja a Nueva Palmira (+60).\n🪙 Cobraste *40 UruCoins* de sueldo, de la caja de @ana. Tenés 40.");
+  assert.equal(r.mensaje, "🚛 Jornada de camionero en *Fletes Ana*: 🛻 Camión chico hizo un flete de soja a Nueva Palmira (+90).\n🪙 Cobraste *40 UruCoins* de sueldo, de la caja de @ana. Tenés 40.");
   assert.deepEqual(r.mentions, ["ana@lid"]);
-  assert.deepEqual([fila(e).caja, fila(e).facturado], [500 - 40 + 60, 60], "el sueldo sale de la caja y lo facturado entra");
+  assert.deepEqual([fila(e).caja, fila(e).facturado], [500 - 40 + 90, 90], "el sueldo sale de la caja y lo facturado entra");
   assert.equal(F.getSaldoCoins(G, "ana@lid"), 0, "al bolsillo del patrón no lo toca nadie");
   assert.equal(db.prepare(`SELECT COUNT(*) AS n FROM urucoins_log WHERE chat = ? AND motivo = 'sueldo_laburo'`).get(G).n, 0, "el bot no pagó ningún sueldo");
   assert.deepEqual([L.laburoDe(G, "beto@lid").laburo, L.laburoDe(G, "beto@lid").cobros], ["camionero", 1], "la jornada es experiencia en el oficio del puesto, que es el suyo");
   assert.match(E.cobrarComoEmpleado(G, "beto@lid").error, /Ya cobraste hoy\. El sueldo es una vez por día, camionero\./);
   assert.match(L.cobrar(G, "beto@lid").error, /Ya cobraste hoy/, "y tampoco cobra el oficio el mismo día");
-  assert.equal(fila(e).novedades, "👷 Beto (camionero) facturó 60 y cobró 40.");
+  assert.equal(fila(e).novedades, "👷 Beto (camionero) facturó 90 y cobró 40.");
 
   // The owner's shift the same day finds the only truck used.
-  assert.match(E.jornadaDelPatron(G, "ana@lid").mensaje, /No había camión libre.*\n💰 Caja: 535\.\n📋 Mientras no estabas:\n👷 Beto \(camionero\) facturó 60 y cobró 40\./);
+  assert.match(E.jornadaDelPatron(G, "ana@lid").mensaje, /No había camión libre.*\n💰 Caja: 565\.\n📋 Mientras no estabas:\n👷 Beto \(camionero\) facturó 90 y cobró 40\./);
 
   // Level 2 at 3 shifts: this one, the third, is still paid as level 1 and announces the level.
   const otroDia = () => {
@@ -412,11 +412,11 @@ test("el empleado cobra de la caja del patrón, le factura a la empresa y sube d
   db.prepare(`UPDATE laburos SET cobros = 2 WHERE chat = ? AND usuario = ?`).run(G, "beto@lid");
   otroDia();
   const tercera = E.cobrarComoEmpleado(G, "beto@lid");
-  assert.equal(tercera.monto, 60);
+  assert.equal(tercera.monto, 90);
   assert.match(tercera.mensaje, /⬆️ Subiste a nivel 2 de camionero: rendís \+5 %\. Buen momento para pedir aumento\./);
   otroDia();
   const cuarta = E.cobrarComoEmpleado(G, "beto@lid");
-  assert.equal(cuarta.monto, 63, "60 por el +5 % del nivel 2");
+  assert.equal(cuarta.monto, 95, "90 por el +5 % del nivel 2");
   assert.match(cuarta.mensaje, /^🚛 Jornada de camionero nv\.2 en/);
   assert.equal(personal(G, "ana@lid")[0].nivel, 2);
 
@@ -504,23 +504,23 @@ test("los empleados de Claudia: más caros, rinden menos, no suben de nivel y ri
   // Three days later: yesterday's and the two before are settled, with a truck each (the first one, the worst).
   db.prepare(`UPDATE empresas_empleados SET desde = ? WHERE empresa = ?`).run(Date.now() - 3 * DIA, e.id);
   const texto = E.textoEmpresa(E.empresaDe(G, "ana@lid"), { propio: true });
-  // 3 days × (60 × 0,7 = 42) and 3 × (110 × 0,7 = 77), minus 6 wages of 39
-  assert.match(texto, /📋 \*Novedades\*\n🤖 el Cacho \(camionero\): 3 jornadas, facturó 126 y cobró 117\.\n🤖 la Yoli \(camionero\): 3 jornadas, facturó 231 y cobró 117\./);
-  assert.deepEqual([fila(e).caja, fila(e).facturado], [caja + 357 - 234, 2357]);
+  // 3 days × (90 × 0,7 = 63) and 3 × (165 × 0,7 = 115), minus 6 wages of 39
+  assert.match(texto, /📋 \*Novedades\*\n🤖 el Cacho \(camionero\): 3 jornadas, facturó 189 y cobró 117\.\n🤖 la Yoli \(camionero\): 3 jornadas, facturó 345 y cobró 117\./);
+  assert.deepEqual([fila(e).caja, fila(e).facturado], [caja + 534 - 234, 2534]);
   assert.deepEqual(E.bienesDe(e).map((b) => [b.bien, b.estado, b.usado]), [["camion", 88, hace(1)], ["semi", 88, hace(1)]]);
   assert.deepEqual(personal(G, "ana@lid").map((x) => [x.cobros, x.ultimo_cobro, x.nivel]), [[3, hace(1), 1], [3, hace(1), 1]]);
   // Settled once: asking again changes nothing, and today's trucks are free for people.
   E.textoEmpresa(E.empresaDe(G, "ana@lid"), { propio: true });
-  assert.equal(fila(e).facturado, 2357);
-  assert.equal(E.jornadaDelPatron(G, "ana@lid").monto, 160, "el patrón trabaja hoy con el semi");
+  assert.equal(fila(e).facturado, 2534);
+  assert.equal(E.jornadaDelPatron(G, "ana@lid").monto, 239, "el patrón trabaja hoy con el semi");
 
   // No money for the wages: those days aren't worked, and they aren't made up later.
   db.prepare(`UPDATE empresas SET caja = 40 WHERE id = ?`).run(e.id);
   db.prepare(`UPDATE empresas_empleados SET ultimo_cobro = ? WHERE empresa = ?`).run(hace(3), e.id);
   db.prepare(`UPDATE empresas_bienes SET usado = ? WHERE empresa = ?`).run(hace(3), e.id);
   const sinCaja = E.textoEmpresa(E.empresaDe(G, "ana@lid"), { propio: true });
-  // Day −2: Cacho is paid (40 − 39) and bills 42; Yoli isn't (1 + 42 = 43 ≥ 39: she is). Day −1: 46 + 77 ...
-  assert.match(sinCaja, /🤖 el Cacho \(camionero\): 2 jornadas, facturó 84 y cobró 78\./);
+  // Day −2: Cacho is paid (40 − 39) and bills 63; Yoli is too (1 + 63 = 64 ≥ 39). Day −1, from there on.
+  assert.match(sinCaja, /🤖 el Cacho \(camionero\): 2 jornadas, facturó 126 y cobró 78\./);
   db.prepare(`UPDATE empresas SET caja = 0 WHERE id = ?`).run(e.id);
   db.prepare(`UPDATE empresas_empleados SET ultimo_cobro = ? WHERE empresa = ?`).run(hace(3), e.id);
   db.prepare(`UPDATE empresas_bienes SET usado = ? WHERE empresa = ?`).run(hace(3), e.id);
@@ -581,7 +581,7 @@ test("gerente, contador y los puestos de apoyo: lo que cambian mientras alguien 
   seFue(3);
   assert.equal(E.sinPatron(E.empresaDe(G, "ana@lid")), true);
   const mitad = E.cobrarComoEmpleado(G, "beto@lid");
-  assert.equal(mitad.monto, 30, "la mitad de 60");
+  assert.equal(mitad.monto, 45, "la mitad de 90");
   assert.match(mitad.mensaje, /😴 @ana no aparece hace días y no hay gerente: la empresa factura la mitad\./);
   assert.match(E.textoEmpresa(E.empresaDe(G, "ana@lid")), /😴 El patrón no aparece hace más de 2 días y no hay gerente: la empresa factura la mitad\./);
   seFue(1.9);
@@ -591,7 +591,7 @@ test("gerente, contador y los puestos de apoyo: lo que cambian mientras alguien 
   contratado(G, "ana@lid", "gabi@lid", "gerente", 40);
   seFue(3);
   otroDia();
-  assert.equal(E.cobrarComoEmpleado(G, "beto@lid").monto, 60);
+  assert.equal(E.cobrarComoEmpleado(G, "beto@lid").monto, 90);
   const gerente = E.cobrarComoEmpleado(G, "gabi@lid");
   assert.match(gerente.mensaje, /^🚛 Jornada de gerente en \*Fletes Ana\*: Tuviste la empresa andando, esté o no esté el patrón\.\n🪙 Cobraste \*40 UruCoins\*/);
   assert.equal(gerente.monto, 0);
@@ -617,13 +617,13 @@ test("gerente, contador y los puestos de apoyo: lo que cambian mientras alguien 
   contratado(G, "ana@lid", "meca@lid", "mecánico", 28);
   assert.equal(E.costoService(E.empresaDe(G, "ana@lid"), camion()), 38);
 
-  // The dispatcher: +10 % on what's billed, and more by their level (level 3: +11 %).
+  // The dispatcher: +15 % on what's billed, and more by their level (level 3: +16,5 %).
   otroDia();
   contratado(G, "ana@lid", "desi@lid", "despachante", 32);
-  assert.equal(E.cobrarComoEmpleado(G, "beto@lid").monto, 66, "60 × 1,10");
+  assert.equal(E.cobrarComoEmpleado(G, "beto@lid").monto, 103, "90 × 1,15");
   db.prepare(`UPDATE laburos SET cobros = 7 WHERE chat = ? AND usuario = ?`).run(G, "desi@lid");
   otroDia();
-  assert.equal(E.cobrarComoEmpleado(G, "beto@lid").monto, 70, "60 × 1,05 (Beto ya es camionero nivel 2) × 1,11");
+  assert.equal(E.cobrarComoEmpleado(G, "beto@lid").monto, 110, "90 × 1,05 (Beto ya es camionero nivel 2) × 1,165");
   assert.match(E.cobrarComoEmpleado(G, "desi@lid").mensaje, /Jornada de despachante de aduana nv\.3 en \*Fletes Ana\*: Sacaste la carga del puerto sin que se trancara: la empresa factura más con vos\./);
 });
 
@@ -658,9 +658,9 @@ test("los comandos del personal: .contratar, .firmar, .contraoferta, .despedir, 
 
   // .cobrar: from the company's caja.
   const cobro = await correr(Laburos, BETO, ".cobrar");
-  assert.match(cobro.text, /^🚛 Jornada de camionero en \*Fletes Ana\*: .*\(\+60\)\.\n🪙 Cobraste \*50 UruCoins\* de sueldo/);
+  assert.match(cobro.text, /^🚛 Jornada de camionero en \*Fletes Ana\*: .*\(\+90\)\.\n🪙 Cobraste \*50 UruCoins\* de sueldo/);
   assert.deepEqual(cobro.mentions, [ANA]);
-  assert.equal(fila(e).caja, 210);
+  assert.equal(fila(e).caja, 240);
   assert.match((await correr(Laburos, BETO, ".cobrar")).text, /^❌ Ya cobraste hoy\. El sueldo es una vez por día, camionero\./);
 
   // .renunciar leaves the post and keeps the trade, the post's now; paid today by the company, its wage waits.
@@ -680,7 +680,7 @@ test("los comandos del personal: .contratar, .firmar, .contraoferta, .despedir, 
   const sinCaja = await correr(Laburos, BETO, ".cobrar");
   assert.match(sinCaja.text, /^😬 En la caja de \*Fletes Ana\* no hay para tu sueldo de camionero \(40\)[^]*\n\n🚛 [^]*Cobraste \*\d+ UruCoins\*/);
   assert.deepEqual(sinCaja.mentions, [ANA]);
-  assert.equal(fila(e).facturado, 60, "ese día la empresa no facturó");
+  assert.equal(fila(e).facturado, 90, "ese día la empresa no facturó");
 
   // Claudia's own, and firing by number or by mention.
   db.prepare(`UPDATE empresas SET caja = 500 WHERE id = ?`).run(e.id);
@@ -691,6 +691,81 @@ test("los comandos del personal: .contratar, .firmar, .contraoferta, .despedir, 
   assert.match(despido.text, /^📦 .*, estás despedido: ya no sos camionero de \*Fletes Ana\*\. Te llevás 40 UruCoins/);
   assert.deepEqual(despido.mentions, [BETO]);
   assert.match((await correr(Empleados, BETO, ".rechazaroferta")).text, /^❌ No hay ninguna oferta/);
+});
+
+test(".sueldo: subir corre enseguida, bajar lo firma el empleado, y el empleado puede pedir aumento", async () => {
+  const G = "sueldos@g.us";
+  const client = clienteFalso();
+  const Empleados = (await import("../plugins/coins-empleados.js")).default;
+  const [ANA, BETO, CARO] = ["300000000000171@lid", "300000000000172@lid", "300000000000173@lid"];
+  const participants = [ANA, BETO, CARO].map((id) => ({ id, admin: null }));
+  for (const [quien, nombre] of [[ANA, "Ana"], [BETO, "Beto"], [CARO, "Caro"]]) F.initDataDB({ chat: G, sender: quien, senderJid: "", pushName: nombre });
+  const correr = async (sender, texto, mencionados = []) => {
+    const [command, ...args] = texto.slice(1).split(/\s+/);
+    await Empleados.run({ chat: G, sender, isGroup: true, text: texto, mentionedJid: mencionados }, { client, command, args, text: args.join(" "), participants });
+    return ultimoEnviado().msg;
+  };
+  const aBeto = `@${BETO.split("@")[0]}`;
+  const beto = () => personal(G, ANA).find((x) => x.usuario === BETO);
+  const ofertas = () => db.prepare(`SELECT COUNT(*) AS n FROM empresas_ofertas WHERE usuario = ?`).get(BETO).n;
+
+  assert.match((await correr(CARO, ".sueldo")).text, /^💵 No tenés empresa ni laburás en una/);
+  assert.match((await correr(CARO, ".sueldo 60")).text, /^❌ No laburás en ninguna empresa/);
+  const e = patron(G, ANA, "camionero", "Fletes Ana", 500);
+  E.depositar(G, ANA, 500);
+  assert.match((await correr(ANA, ".sueldo")).text, /no hay a quién pagarle/);
+  laburante(G, BETO, "mozo", { cobros: 0 });
+  contratado(G, ANA, BETO, "chofer", 40);
+  assert.ok(E.contratarNPC(G, ANA, "gerente").ok);
+  db.prepare(`UPDATE empresas_empleados SET cobros = 7 WHERE empresa = ? AND usuario = ?`).run(e.id, BETO);
+
+  const lista = (await correr(ANA, ".sueldos")).text;
+  assert.match(lista, /^💵 \*Sueldos de Fletes Ana\* \(caja: 500\)\n1\. Beto — camionero nv\.1 · \*40\* por día \(de plaza, 30\) · 7 jornadas\n2\. 🤖 el Cacho — gerente · \*\d+\* por día/);
+  assert.match((await correr(BETO, ".sueldo")).text, /^💵 En \*Fletes Ana\* cobrás 40 UruCoins por día de camionero/);
+
+  // More: at once, by mention or by the number, and nothing else of theirs moves.
+  const sube = await correr(ANA, `.sueldo ${aBeto} 50`, [BETO]);
+  assert.match(sube.text, /^📈 Aumento: el sueldo de @300000000000172, camionero de \*Fletes Ana\*, pasa de 40 a 50 UruCoins por día\./);
+  assert.deepEqual(sube.mentions, [BETO]);
+  assert.deepEqual([beto().sueldo, beto().cobros, beto().vino_de], [50, 7, "mozo"]);
+  assert.match((await correr(ANA, ".sueldo 1 60")).text, /pasa de 50 a 60/);
+  assert.equal(beto().sueldo, 60);
+
+  // What can't be.
+  assert.match((await correr(ANA, ".sueldo 1 60")).text, /^❌ .* ya cobra 60/);
+  assert.match((await correr(ANA, ".sueldo 1 5.000")).text, /^❌ Tampoco la pavada: .* hasta 300/);
+  assert.match((await correr(ANA, ".sueldo 2 60")).text, /^❌ el Cacho es de los míos/);
+  assert.match((await correr(ANA, ".sueldo 60")).text, /^❌ No sé a quién/);
+  assert.match((await correr(ANA, `.sueldo ${aBeto}`, [BETO])).text, /^❌ Falta el sueldo nuevo: .* \(hoy cobra 60\)/);
+  assert.match((await correr(CARO, `.sueldo ${aBeto} 70`, [BETO])).text, /^❌ No tenés empresa/);
+  assert.equal(beto().sueldo, 60);
+
+  // Less: only with their signature; they may haggle or leave it as it is.
+  assert.match((await correr(ANA, ".sueldo 1 30")).text, /^📉 .* de 60 a 30 UruCoins por día\. Sin su firma no se baja/);
+  assert.equal(beto().sueldo, 60);
+  assert.match((await correr(ANA, ".sueldo")).text, /📉 le ofreciste 30, falta que firme/);
+  assert.match((await correr(BETO, ".rechazaroferta")).text, /^🙅 El sueldo de .* queda en 60 por día/);
+  assert.deepEqual([beto().sueldo, ofertas()], [60, 0]);
+  await correr(ANA, ".sueldo 1 30");
+  assert.match((await correr(BETO, ".contraoferta 45")).text, /^💬 .* regatea su sueldo en \*Fletes Ana\*: quiere 45 por día \(hoy cobra 60\)/);
+  assert.match((await correr(ANA, `.firmar ${aBeto}`, [BETO])).text, /^✍️ Firmado: el sueldo de .* pasa de 60 a 45/);
+  assert.deepEqual([beto().sueldo, beto().cobros, ofertas(), personal(G, ANA).length], [45, 7, 0, 2], "es el mismo puesto, no otro contrato");
+
+  // A raise asked for: the owner signs it, or turns it down.
+  assert.match((await correr(BETO, ".sueldo 40")).text, /^❌ Ya cobrás 45 por día/);
+  assert.match((await correr(BETO, ".sueldo 70")).text, /^✊ .* pide aumento: de 45 a 70/);
+  assert.match((await correr(ANA, ".sueldo")).text, /✊ pide 70/);
+  assert.match((await correr(ANA, `.rechazaroferta ${aBeto}`, [BETO])).text, /^🙅 El sueldo de .* queda en 45/);
+  await correr(BETO, ".sueldo 70");
+  assert.match((await correr(ANA, ".firmar")).text, /pasa de 45 a 70/);
+  assert.equal(beto().sueldo, 70);
+
+  // Gone, with a raise still asked for: signing it later doesn't hire them again.
+  await correr(BETO, ".sueldo 80");
+  assert.ok(E.renunciarAlPuesto(G, BETO).ok);
+  assert.equal(ofertas(), 0);
+  assert.match((await correr(ANA, ".firmar")).text, /^❌ No tenés ninguna oferta/);
+  assert.equal(personal(G, ANA).length, 1);
 });
 
 test("categoría por valor: la plata depositada cuenta a los días, las deudas se restan y se pierde si el valor baja", () => {
@@ -766,10 +841,10 @@ test("del oficio rinde más: un camionero de camionero +15 %, un taxista (afín)
   for (const quien of ["came@lid", "taxi@lid", "mozo@lid"]) assert.ok(E.firmar(G, quien).ok, quien);
   assert.deepEqual(personal(G, "ana@lid").map((x) => [x.usuario, x.vino_de, x.bonus]), [["came@lid", "camionero", 0.15], ["taxi@lid", "taxista", 0.05], ["mozo@lid", "mozo", 0]]);
   assert.match(E.textoEmpresa(E.empresaDe(G, "ana@lid")), /1\. alguien — camionero nv\.1 \(de oficio \+15 %\) · 30\/día\n2\. alguien — camionero nv\.1 \(afín \+5 %\) · 30\/día\n3\. alguien — camionero nv\.1 · 30\/día/);
-  // Each one takes the best truck free: bitren (190), semi (110), camión (60).
-  assert.equal(E.cobrarComoEmpleado(G, "came@lid").monto, Math.round(190 * (1 + E.EMPRESA.BONUS_OFICIO)), "190 × 1,15");
-  assert.equal(E.cobrarComoEmpleado(G, "taxi@lid").monto, Math.round(110 * (1 + E.EMPRESA.BONUS_AFIN)), "110 × 1,05");
-  assert.equal(E.cobrarComoEmpleado(G, "mozo@lid").monto, 60);
+  // Each one takes the best truck free: bitren (285), semi (165), camión (90).
+  assert.equal(E.cobrarComoEmpleado(G, "came@lid").monto, Math.round(285 * (1 + E.EMPRESA.BONUS_OFICIO)), "285 × 1,15");
+  assert.equal(E.cobrarComoEmpleado(G, "taxi@lid").monto, Math.round(165 * (1 + E.EMPRESA.BONUS_AFIN)), "165 × 1,05");
+  assert.equal(E.cobrarComoEmpleado(G, "mozo@lid").monto, 90);
   // The kindred bonus goes with what the post does: a contador who comes from the trade saves more of the DGI's.
   laburante(G, "cont@lid", "contador", { cobros: 0 });
   assert.match(E.retirar(G, "ana@lid", 100).mensaje, /\(20 %\)/);
@@ -805,7 +880,7 @@ test("el caso del DJ que contratan de contador: crece como contador, lo de DJ qu
 
 test("las empresas de todos los oficios: la misma economía que las tres primeras, y cada puesto es un oficio", async () => {
   const T = await import("../lib/tienda.js");
-  const banda = { 0: [13, 17], 1: [18, 21], 2: [22, 25] }; // what a good costs over what it yields a shift, by category
+  const banda = { 0: [8.5, 11.5], 1: [12, 14], 2: [14.5, 17] }; // what a good costs over what it yields a shift, by category
   for (const [tipo, def] of Object.entries(E.EMPRESAS)) {
     const bienes = Object.entries(def.bienes);
     const deTrabajo = bienes.filter(([, b]) => b.rinde);
@@ -813,7 +888,7 @@ test("las empresas de todos los oficios: la misma economía que las tres primera
     for (const [clave, b] of deTrabajo) {
       const [min, max] = banda[b.categoria];
       assert.ok(b.precio / b.rinde >= min && b.precio / b.rinde <= max, `${tipo}.${clave}: ${b.precio} / ${b.rinde}`);
-      assert.ok(b.rinde >= 55 && b.rinde <= 200 && b.precio >= 800 && b.precio <= 4800, `${tipo}.${clave}`);
+      assert.ok(b.rinde >= 82 && b.rinde <= 300 && b.precio >= 800 && b.precio <= 4800, `${tipo}.${clave}`);
     }
     const mejoras = bienes.filter(([, b]) => b.mejora);
     assert.equal(mejoras.length, 1, `${tipo}: una mejora`);
