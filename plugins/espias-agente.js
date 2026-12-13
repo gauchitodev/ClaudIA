@@ -5,10 +5,10 @@ import { metadataDe, nombreDeGrupo } from "../lib/cache-grupos.js";
 import { leerEntero } from "../lib/comandos.js";
 
 // The secret missions, in private (lib/espias.js), as poker's .cartas: the person writes first, and everything here
-// answers them in that same chat. Claudia never opens a private chat for this.
+// answers them in that same chat. The envelope itself reaches them there on its own (lib/espias.js, entregarSobre).
 // .espia: where you're signed up, your secret emoji in each group, and the groups you can sign up in · .espia 2 (or
 // .espia <part of the group's name>): sign up · .espia salir [2]: sign out · .sobre: the mission of an envelope that
-// came for your emoji. In a group they all refuse and point to private, so nothing of who plays is ever shown there.
+// came for your emoji, again. In a group they all refuse and point to private, so nothing of who plays is ever shown there.
 const plugin = {};
 plugin.cmd = ["espia", "sobre"];
 
@@ -45,10 +45,10 @@ function textoEstado(grupos) {
   const lineas = grupos.map((g, i) => {
     if (!g.agente) return `${i + 1}. *${g.nombre}*: no estás anotado. Te anotás con .espia ${i + 1}`;
     const mision = misionAbierta(g.chat);
-    const sobre = mision && mision.emoji === g.agente.emoji && mision.agente === g.agente.usuario ? " 📩 *Tenés un sobre esperando:* .sobre" : "";
+    const sobre = mision && mision.emoji === g.agente.emoji && mision.agente === g.agente.usuario ? " 📩 *Tenés un sobre abierto:* .sobre" : "";
     return `${i + 1}. *${g.nombre}*: sos ${g.agente.emoji}${g.prendido ? "" : " (ahí el juego está apagado)"}.${sobre}`;
   });
-  return `🕵️ *MISIÓN SECRETA*\n\n${lineas.join("\n")}\n\nCuando en el grupo yo diga «📩 Llegó un sobre para» y tu emoji, escribime .sobre por acá y te paso la misión. Yo no te voy a escribir primero nunca: si no me preguntás, no te enterás.\nTu emoji no se lo digas a nadie: si te denuncian y aciertan, pagás ${ESPIA.MULTA} UruCoins. Para salir: .espia salir`;
+  return `🕵️ *MISIÓN SECRETA*\n\n${lineas.join("\n")}\n\nCuando llegue un sobre para tu emoji te mando la misión por acá, con el horario: no hace falta que estés mirando el grupo. Con .sobre la volvés a ver.\nTu emoji no se lo digas a nadie: si te denuncian y aciertan, pagás ${ESPIA.MULTA} UruCoins. Para salir: .espia salir`;
 }
 
 plugin.run = async (m, { client, command, args = [] }) => {
@@ -58,7 +58,7 @@ plugin.run = async (m, { client, command, args = [] }) => {
 
     if (command.toLowerCase() === "sobre") {
       const sobres = abrirSobres(ids);
-      if (!sobres.length) return client.sendText(m.chat, "📭 No hay ningún sobre para vos ahora. Cuando llegue uno lo aviso en el grupo, con tu emoji.", m);
+      if (!sobres.length) return client.sendText(m.chat, "📭 No hay ningún sobre para vos ahora. Cuando llegue uno te lo mando por acá.", m);
       const partes = [];
       for (const s of sobres) partes.push(s.texto(await nombreDeGrupo(client, s.mision.chat)));
       return client.sendText(m.chat, partes.join("\n\n"), m);
@@ -96,7 +96,7 @@ plugin.run = async (m, { client, command, args = [] }) => {
     const alta = anotarAgente(grupo.chat, { usuario, jid });
     if (!alta.ok) return client.sendText(m.chat, `❌ ${alta.error}`, m);
     if (!alta.nuevo) return client.sendText(m.chat, `Ya estabas anotado en *${grupo.nombre}*: sos ${alta.emoji}.`, m);
-    return client.sendText(m.chat, `🕵️ Listo: sos agente en *${grupo.nombre}* y tu emoji secreto es ${alta.emoji}. No se lo digas a nadie.\n\nCuando en el grupo yo diga «📩 Llegó un sobre para ${alta.emoji}», escribime .sobre por acá y te paso la misión: casi siempre es lograr que alguien del grupo diga una palabra antes de cierta hora, sin decírsela. Si te sale cobrás ${ESPIA.PREMIO} UruCoins; si te denuncian y aciertan, pagás ${ESPIA.MULTA}.\n\nYo no te voy a escribir primero nunca. Para salir: .espia salir`, m);
+    return client.sendText(m.chat, `🕵️ Listo: sos agente en *${grupo.nombre}* y tu emoji secreto es ${alta.emoji}. No se lo digas a nadie.\n\nCuando llegue un sobre para vos te mando la misión por acá, con el horario (a lo sumo una por día): casi siempre es lograr que alguien del grupo diga una palabra antes de cierta hora, sin decírsela. Si te sale cobrás ${ESPIA.PREMIO} UruCoins; si te denuncian y aciertan, pagás ${ESPIA.MULTA}.\n\nPara salir y que no te lleguen más: .espia salir`, m);
   } catch (e) {
     console.error("[espias] ERROR:", e);
   }

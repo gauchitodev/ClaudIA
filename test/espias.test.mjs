@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import { prepararBase, clienteFalso, fijarSaldo } from "./helpers.mjs";
 
 // The secret missions (lib/espias.js, plugins/espias-agente.js, espias-grupo.js and _espias.js): signing up in
-// private for a secret emoji, the envelope posted to the group, the mission read in private, the word caught in the
-// group's messages, the reports and the deadline. And what it must never do: write first in private, or play where
-// nobody asked for it.
+// private for a secret emoji, the envelope posted to the group and its mission sent to its owner in private, the word caught in the
+// group's messages, the reports and the deadline. The envelope is the one thing sent in private
+// on its own, and only to its owner. And what it must never do: write first to anybody else, or play where nobody
+// asked for it.
 let F, E, A, I, Cache, Agente, Grupo, Hook, client;
 const G = "espias@g.us";
 const ANA = "300000000000041@lid";
@@ -180,13 +181,15 @@ test("el sobre: sale al grupo con el emoji, una vez por día, de día, con el gr
   dados();
   const id = await E.lanzarSobre(client, G, aLas(15));
   assert.ok(id);
-  assert.equal(enviados().length, 1, "un solo mensaje");
-  assert.equal(ultimo().chat, G, "y al grupo, no a un privado");
-  assert.match(ultimo().msg.text, /^📩 Llegó un sobre para 🦊\n/);
-  assert.doesNotMatch(ultimo().msg.text, /chorizo|300000000000/, "ni la palabra ni nadie");
-  assert.equal(ultimo().msg.mentions, undefined);
+  assert.deepEqual(enviados().map((e) => e.chat), [G, num(ANA)], "uno al grupo y la misión a su dueña, a nadie más");
+  const [alGrupo, aAna] = enviados();
+  assert.match(alGrupo.msg.text, /^📩 Llegó un sobre para 🦊\n/);
+  assert.doesNotMatch(alGrupo.msg.text, /chorizo|300000000000/, "ni la palabra ni nadie");
+  assert.equal(alGrupo.msg.mentions, undefined);
+  assert.match(aAna.msg.text, /^📩 \*Sobre para 🦊\* · Los Espías\n/);
+  assert.match(aAna.msg.text, /«chorizo»[\s\S]*Tenés de \*15:00\* a \*17:00\*[\s\S]*\.espia salir/);
   const mision = E.misionAbierta(G);
-  assert.deepEqual([mision.agente, mision.emoji, mision.tipo, mision.palabra, mision.objetivo, mision.objetivo_jid, mision.premio, mision.abierta], [ANA, "🦊", "palabra", "chorizo", BETO, num(BETO), E.ESPIA.PREMIO, 0]);
+  assert.deepEqual([mision.agente, mision.emoji, mision.tipo, mision.palabra, mision.objetivo, mision.objetivo_jid, mision.premio, mision.abierta], [ANA, "🦊", "palabra", "chorizo", BETO, num(BETO), E.ESPIA.PREMIO, aLas(15).getTime()]);
   assert.equal(mision.vence, aLas(15).getTime() + E.ESPIA.PLAZO_MIN * 60000);
   const pendiente = globalThis.db.prepare(`SELECT * FROM pendientes WHERE tipo = 'espia_vence'`).get();
   assert.deepEqual([pendiente.chat, JSON.parse(pendiente.datos).id, pendiente.ejecutar_en], [G, id, mision.vence]);
@@ -230,37 +233,73 @@ test("el sobre no le toca dos veces seguidas al mismo, y la palabra no se repite
   assert.notEqual(segunda.palabra, primera.palabra);
 });
 
-test(".sobre: solo el dueño del emoji recibe la misión, por privado y porque la pidió", async () => {
+test(".sobre: solo el dueño del emoji vuelve a ver la misión, por privado", async () => {
   const mision = await conSobre();
   const antes = enviados().length;
+  const abierta = mision.abierta;
   assert.match((await privado(BETO, "sobre")).msg.text, /No hay ningún sobre para vos/);
   assert.match((await privado(CARLA, "sobre")).msg.text, /No hay ningún sobre para vos/);
-  assert.equal(E.misionAbierta(G).abierta, 0);
-  assert.match((await privado(ANA, "espia")).msg.text, /Tenés un sobre esperando/);
+  assert.match((await privado(ANA, "espia")).msg.text, /Tenés un sobre abierto/);
   const sobre = await privado(ANA, "sobre");
   assert.equal(sobre.chat, PRIVADO(ANA));
   assert.match(sobre.msg.text, /^📩 \*Sobre para 🦊\* · Los Espías\n/);
   assert.match(sobre.msg.text, /escriba la palabra \*«chorizo»\*/);
   assert.match(sobre.msg.text, new RegExp(`cobrás \\*${mision.premio} UruCoins\\*`));
   assert.doesNotMatch(sobre.msg.text, /@300000000000042/, "al objetivo se lo nombra, no se lo arroba");
-  const abierta = E.misionAbierta(G).abierta;
-  assert.ok(abierta > 0);
-  // Asked again, the same mission, and the first opening stands.
+  // Asked again, the same mission, and it stands opened since it was handed over.
   assert.match((await privado(ANA, "sobre")).msg.text, /«chorizo»/);
   assert.equal(E.misionAbierta(G).abierta, abierta);
   // Everything since the envelope went to whoever asked, in their own chat.
   for (const e of enviados().slice(antes)) assert.ok([PRIVADO(ANA), PRIVADO(BETO), PRIVADO(CARLA)].includes(e.chat));
 });
 
-test("Claudia nunca escribe primero por privado: fuera de las respuestas a un comando, todo va al grupo", async () => {
+// What lets nobody in: a closed chat, or a connection that drops between the group's message and theirs.
+const sinPrivados = () => {
+  const enviar = client.sendMessage;
+  client.sendMessage = async (chat, m) => {
+    if (!chat.endsWith("@g.us")) throw new Error("no llega");
+    return enviar(chat, m);
+  };
+};
+
+test("si el sobre no le llega por privado, el juego sigue: queda cerrado y se abre con .sobre", async () => {
+  sinPrivados();
   const mision = await conSobre();
+  assert.deepEqual(enviados().map((e) => e.chat), [G], "y al grupo, una vez sola");
+  assert.equal(mision.abierta, 0);
+  assert.equal(E.leerMensaje(G, [BETO], "chorizo", T15()), null, "con el sobre sin abrir no cuenta");
+  assert.match((await privado(ANA, "sobre")).msg.text, /«chorizo»/);
+  assert.ok(E.misionAbierta(G).abierta > 0);
+});
+
+test("a quien solo se le conoce el LID, el sobre le va al LID; y si al grupo no salió nada, no se le manda a nadie", async () => {
+  grupo(G);
+  dados();
+  E.anotarAgente(G, { usuario: ANA });
+  E.anotarAgente(G, { usuario: BETO });
+  dados();
+  await E.lanzarSobre(client, G, aLas(15));
+  assert.deepEqual(enviados().map((e) => e.chat), [G, ANA]);
+
+  // The bot off or silent in the group (lib/envios.js): the send returns nothing.
+  globalThis.db.prepare(`DELETE FROM espias_misiones`).run();
+  const pedidos = [];
+  client.sendMessage = async (chat) => void pedidos.push(chat);
+  dados();
+  await E.lanzarSobre(client, G, aLas(15));
+  assert.deepEqual(pedidos, [G]);
+});
+
+test("Claudia no le escribe primero a nadie: fuera del sobre a su dueño y de las respuestas a un comando, todo va al grupo", async () => {
+  const mision = await conSobre();
+  assert.deepEqual(enviados().splice(0).map((e) => e.chat), [G, num(ANA)]);
   E.abrirSobres([ANA], T15());
   E.leerMensaje(G, [CARLA], "chorizo", T15());
   E.denunciar(G, [CARLA], DANI, null, T15());
   E.vencerMision(mision.id, mision.vence);
   await E.lanzarSobre(client, G, aLas(15, 30));
   E.programarSobresDelDia(aLas(12));
-  assert.deepEqual([...new Set(enviados().map((e) => e.chat))], [G]);
+  assert.deepEqual(enviados(), []);
   // And the hook answers in the group it read the message in.
   const otra = await conSobre("otro-hook@g.us");
   E.abrirSobres([ANA], Date.now());
@@ -274,12 +313,9 @@ test("Claudia nunca escribe primero por privado: fuera de las respuestas a un co
   assert.equal(JSON.stringify(m), copia, "el hook no le toca nada al mensaje");
 });
 
-test("la palabra: cuenta dicha por el objetivo, después de abierto el sobre; del espía o de otro, no", async () => {
+test("la palabra: cuenta dicha por el objetivo, con el sobre ya entregado; del espía o de otro, no", async () => {
   await conSobre();
   fijarSaldo(F, G, ANA, 0);
-  assert.equal(E.leerMensaje(G, [BETO], "chorizo", T15()), null, "con el sobre sin abrir no cuenta");
-  await privado(ANA, "sobre");
-  globalThis.db.prepare(`UPDATE espias_misiones SET abierta = ?`).run(aLas(15, 5).getTime());
   assert.equal(E.leerMensaje(G, [ANA], "che beto, ¿chorizo?", T15()), null, "el espía la dice: no invalida");
   assert.equal(E.leerMensaje(G, [CARLA], "chorizo", T15()), null);
   assert.equal(E.leerMensaje(G, [BETO], "mañana hago asado", T15()), null);
@@ -317,8 +353,9 @@ test("pasada la hora límite ya no cuenta, y al vencer se cuenta la misión pero
   assert.equal(E.vencerMision(mision.id, mision.vence), null, "una vez sola");
   assert.match((await privado(ANA, "sobre")).msg.text, /No hay ningún sobre/);
 
-  // Never opened: nothing of the mission is told.
+  // Never delivered nor opened: nothing of the mission is told.
   globalThis.db.prepare(`DELETE FROM espias_misiones`).run();
+  sinPrivados();
   dados();
   await E.lanzarSobre(client, G, aLas(15));
   const otra = E.misionAbierta(G);
