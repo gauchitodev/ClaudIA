@@ -19,7 +19,7 @@ import { cargados } from "./lib/plugins-cargados.js";
 import { piezaDe } from "./lib/antiflood.js";
 import { comandosParecidos, bloqueadosEn, MENU } from "./lib/menu.js";
 import { fueraDelGrupo, silenciosaEn } from "./lib/apagado.js";
-import { conPermisoDeEnvio } from "./lib/envios.js";
+import { conPermisoDeEnvio, comoRespuestaAComando } from "./lib/envios.js";
 import { tocaSaludar, RESPUESTAS_SALUDO } from "./lib/saludos.js";
 import { puedeJugar, textoTope } from "./lib/tope-juegos.js";
 import { puedeEmpezarPregunta, textoPausaCharla } from "./lib/charla-grupo.js";
@@ -264,8 +264,9 @@ export async function handleMessage(nMsg) {
     // A missing permission stops ONLY the plugin that asks for it, not the others sharing the command: hence the
     // "continue" instead of "return". The first rejection notice is stored and sent once, at the end, and only if
     // no plugin got to run; that way two plugins with the same cmd neither mask each other nor send two messages.
-    // With the bot switched off, what the command and its notices send goes out with the permit (lib/envios.js).
-    const conPermiso = (hacer) => (m._apagado || m._silenciosa ? conPermisoDeEnvio(m.chat, hacer) : hacer());
+    // With the bot switched off, what the command and its notices send goes out with the permit (lib/envios.js). And
+    // all of it answers the command: where the owner switched it on, it carries the bot's channel (lib/canal.js).
+    const conPermiso = (hacer) => comoRespuestaAComando(() => (m._apagado || m._silenciosa ? conPermisoDeEnvio(m.chat, hacer) : hacer()));
     let corrioAlguno = false;
     let avisarRechazo = null;
     let rondaPermitida = null; // the quick rounds' cap (lib/tope-juegos.js), asked once per message

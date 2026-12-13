@@ -1720,3 +1720,29 @@ test("el despachador: en el horario de juegos del grupo no hay pausa, aunque cha
     assert.deepEqual(corrieron, [ANA, ANA, ANA], "fuera del horario, espera");
   });
 });
+
+// What answers a command carries the bot's channel where the owner switched it on (.mostrarcanal, lib/canal.js): the
+// dispatcher runs each command as one (lib/envios.js's comoRespuestaAComando), and the wrapper of the sends puts it on.
+// Last in the file: the wrapper leaves what it sent in Claudia's memory of the group.
+test("el despachador: lo que contesta a un comando lleva el canal del bot donde el owner lo prendió", async (t) => {
+  const { envolverEnvios } = await import("../lib/envios.js");
+  const { guardarCanal } = await import("../lib/canal.js");
+  cargados.plugins = { "eco-canal.js": { cmd: ["ecocanal"], run: async (m, { client }) => client.sendMessage(m.chat, { text: "eco" }, { quoted: m }) } };
+  const client = cliente();
+  envolverEnvios(client);
+  guardarCanal({ enlace: "https://whatsapp.com/channel/0029VaCLAUDIA", jid: "120363000000000799@newsletter", nombre: "Novedades de Claudia" });
+  F.updateChat(GRUPO, { mostrarCanal: 1 });
+  t.after(() => {
+    F.updateChat(GRUPO, { mostrarCanal: 0 });
+    F.db.prepare(`DELETE FROM canal_bot`).run();
+  });
+  const canalDe = (e) => e?.msg?.contextInfo?.forwardedNewsletterMessageInfo?.newsletterName ?? null;
+  globalThis.enviados = [];
+  await llega(client, ANA, ".ecocanal").hecho;
+  assert.deepEqual(globalThis.enviados.map((e) => [e.msg?.text, canalDe(e)]), [["eco", "Novedades de Claudia"]]);
+  await client.sendMessage(GRUPO, { text: "por mi cuenta" });
+  assert.equal(canalDe(globalThis.enviados.at(-1)), null, "un texto fuera de un comando, no");
+  F.updateChat(GRUPO, { mostrarCanal: 0 });
+  await llega(client, ANA, ".ecocanal").hecho;
+  assert.deepEqual([globalThis.enviados.at(-1).msg.text, canalDe(globalThis.enviados.at(-1))], ["eco", null], "apagado en el grupo, nada");
+});

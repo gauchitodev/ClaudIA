@@ -49,7 +49,10 @@ test("la base le pregunta a lib/conexion.js quién es el bot: su nombre, su fila
   assert.deepEqual(F.topCoins(G).map((f) => f.usuario), [ANA]);
 });
 
-test("los archivos llevan la etiqueta del canal de lib/conexion.js y la tarjeta de lib/configuracion.js", async (t) => {
+// The card is sendFile's; the channel, lib/envios.js's (lib/canal.js), which every send of this socket goes through: on
+// a file, where the owner switched it on in the group (.mostrarcanal), and the channel of config.toml's [canal] is the
+// bot's when the owner gave none. It used to be on every file of every group, as soon as config.toml had a channel.
+test("los archivos llevan la tarjeta de lib/configuracion.js, y el canal del bot donde el owner lo prendió", async (t) => {
   const crearReal = WS._dep.crearSocket;
   WS._dep.crearSocket = () => ({ ...socketDe("200000000000121@lid", "59800000121"), ev: { emit() {}, on() {} } });
   let client;
@@ -74,10 +77,14 @@ test("los archivos llevan la etiqueta del canal de lib/conexion.js y la tarjeta 
   assert.deepEqual(await contexto(), { canal: undefined, tarjeta: undefined }, "sin canal ni enlace, nada");
   conexion.canal = { jid: "120363000000000121@newsletter", nombre: "Canal de Claudia" };
   configuracion.tarjetaGrupo = { titulo: "ClaudIA :)", cuerpo: "Unite al grupo", enlace: "https://chat.whatsapp.com/GRUPO" };
+  assert.deepEqual(await contexto(), { canal: undefined, tarjeta: { titulo: "ClaudIA :)", enlace: "https://chat.whatsapp.com/GRUPO" } }, "con un canal, pero apagado en el grupo: la tarjeta sola");
+  F.initDataDB({ chat: G, sender: "300000000000121@lid", senderJid: "", pushName: "Ana" });
+  F.updateChat(G, { mostrarCanal: 1 });
+  t.after(() => F.updateChat(G, { mostrarCanal: 0 }));
   assert.deepEqual(await contexto(), {
     canal: { jid: "120363000000000121@newsletter", nombre: "Canal de Claudia" },
     tarjeta: { titulo: "ClaudIA :)", enlace: "https://chat.whatsapp.com/GRUPO" },
-  });
+  }, "prendido en el grupo: el canal y la tarjeta juntos");
 });
 
 // main.js can't run here (it connects to WhatsApp): read as code (nodosQue), each socket it makes goes to

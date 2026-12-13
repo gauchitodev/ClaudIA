@@ -28,6 +28,7 @@ import { abrirSesion, borrarSesion } from "./lib/sesion.js";
 import qrcode from "qrcode-terminal";
 import txt from "./lib/strings.js";
 import { conexion } from "./lib/conexion.js";
+import { canalGuardado, canalDeEnlace } from "./lib/canal.js";
 import { fueraDeDifusion } from "./lib/difusion.js";
 import { ponerParcheAlArrancar } from "./lib/parche-baileys.js";
 import { revisarAlArrancar } from "./lib/paquetes.js";
@@ -266,21 +267,18 @@ async function startBot() {
   return conexion.client;
 }
 
-// Resolves the internal ID of the channel configured under [canal] in config.toml from its invite link.
-// Done once per process; if it fails, files go out without the channel tag.
+// Asks WhatsApp for the internal ID of the channel under [canal] in config.toml, from its invite link: the bot's
+// channel when the owner gave none with .mostrarcanal (lib/canal.js), which wins, so it isn't asked for then. Done once
+// per process; if it fails, the bot has no channel to show until the next start.
 async function resolverCanal() {
   const enlace = configuracion.canalConfig?.enlace;
-  if (!enlace || conexion.canal) return;
-  const codigo = enlace.split("/channel/")[1]?.split(/[/?#]/)[0];
-  if (!codigo) return console.error("[canal] el enlace del config no parece un link de canal (whatsapp.com/channel/...)");
+  if (!enlace || conexion.canal || canalGuardado()) return;
   try {
-    const meta = await conexion.client.newsletterMetadata("invite", codigo);
-    if (!meta?.id) throw new Error("WhatsApp no devolvió el ID del canal");
-    const nombreReal = meta.name || meta.thread_metadata?.name?.text || "";
-    conexion.canal = { jid: meta.id, nombre: configuracion.canalConfig.nombre || nombreReal };
-    console.log(`📣 Canal para la etiqueta de los archivos: ${conexion.canal.nombre} (${meta.id})`);
+    const { jid, nombre } = await canalDeEnlace(enlace, conexion.client);
+    conexion.canal = { jid, nombre: configuracion.canalConfig.nombre || nombre };
+    console.log(`📣 Canal del bot, el de config.toml: ${conexion.canal.nombre} (${jid})`);
   } catch (e) {
-    console.error("[canal] no se pudo resolver el link del canal:", e.message);
+    console.error("[canal] no se pudo resolver el link del canal de config.toml:", e.message);
   }
 }
 

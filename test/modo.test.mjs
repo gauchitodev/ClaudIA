@@ -128,7 +128,7 @@ test("config: on y off fijan el interruptor, sin nada lo invierte, y otra palabr
 });
 
 // .config showed each switch's state, but some fifteen without the command that changes it ("❌ Bot reacciona" was
-// .reacciones, "❌ Alertas de grupo" .detect), and nothing said how: each ✅/❌ names its command now, the owner's two
+// .reacciones, "❌ Alertas de grupo" .detect), and nothing said how: each ✅/❌ names its command now, the owner's
 // say they're his, and the line under the heading says it's with on and off.
 test(".config: cada ✅ o ❌ dice con qué comando se cambia, y arriba, que es con on y off", async () => {
   const chat = "config-comandos@g.us";
@@ -140,7 +140,7 @@ test(".config: cada ✅ o ❌ dice con qué comando se cambia, y arriba, que es 
   const lineas = texto.split("\n").filter((l) => /^[✅❌]/.test(l));
   assert.ok(lineas.length >= 35, `muy pocas líneas con ✅ o ❌ (${lineas.length})`);
   // The switches: plugins/config-on-off.js's, and those with a plugin of their own.
-  const interruptores = new Set([...Config.cmd, "claudia", "iniciativa", "changas", "espias", "encargos", "pueblo", "eco"]);
+  const interruptores = new Set([...Config.cmd, "claudia", "iniciativa", "changas", "espias", "encargos", "pueblo", "eco", "mostrarcanal"]);
   const comandoDe = (linea) => linea.match(/ \(\.(\w+)(?:, solo el owner)?\)$/)?.[1];
   assert.deepEqual(
     lineas.filter((l) => !interruptores.has(comandoDe(l))),
@@ -149,7 +149,7 @@ test(".config: cada ✅ o ❌ dice con qué comando se cambia, y arriba, que es 
   );
   assert.deepEqual(
     lineas.filter((l) => l.endsWith(", solo el owner)")).map(comandoDe),
-    ["bc", "menciones"],
+    ["bc", "menciones", "mostrarcanal"],
   );
 });
 

@@ -41,6 +41,8 @@ test("migra una base con el esquema viejo (sin apodo, sin interruptores, lista n
   assert.equal(db.prepare(`SELECT convertidores FROM chats WHERE remoteJid = ?`).get(G).convertidores, 1, "y los convertidores");
   assert.equal(db.prepare(`SELECT saludoCumple FROM chats WHERE remoteJid = ?`).get(G).saludoCumple, 1, "y el saludo de cumpleaños, como sus saludos");
   assert.equal(db.prepare(`SELECT compraventa FROM chats WHERE remoteJid = ?`).get(G).compraventa, 1, "la compraventa, prendida al migrar: andaba en todos los grupos");
+  assert.equal(db.prepare(`SELECT mostrarCanal FROM chats WHERE remoteJid = ?`).get(G).mostrarCanal, 0, "el canal del bot, apagado al migrar: lo prende el owner, grupo por grupo");
+  assert.deepEqual(db.prepare(`SELECT * FROM canal_bot`).all(), [], "y sin canal elegido");
   assert.equal(db.prepare(`SELECT monedas FROM chats WHERE remoteJid = ?`).get(G).monedas, 1, "economía prendida al migrar");
   assert.equal(db.prepare(`SELECT horarioJuegos FROM chats WHERE remoteJid = ?`).get(G).horarioJuegos, "", "sin horario de juegos al migrar");
   assert.equal(db.prepare(`SELECT juegosApagados FROM chats WHERE remoteJid = ?`).get(G).juegosApagados, "[]", "ningún juego apagado de a uno al migrar");
@@ -100,6 +102,7 @@ test("migra los grupos sin el interruptor de la diversión: apagada en los de co
   F.initDataDB({ chat: "nuevo@g.us", sender: "111@lid", senderJid: "", pushName: "Ana" });
   assert.equal(F.getChat("nuevo@g.us").diversion, 1);
   assert.equal(F.getChat("nuevo@g.us").compraventa, 1, "y un grupo nuevo, con la compraventa prendida");
+  assert.equal(F.getChat("nuevo@g.us").mostrarCanal, 0, "y sin el canal del bot");
 });
 
 // .convertidores came after .diversion, on databases that have the fun's switch already: the same way, for the same

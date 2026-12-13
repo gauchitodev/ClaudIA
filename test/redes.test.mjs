@@ -6,10 +6,11 @@ import { conexion } from "../lib/conexion.js";
 
 // The group's social links (lib/redes.js, plugins/redes.js): an admin loads them, anyone sees them, the welcome with
 // the rules points to them, and Claudia has them in her prompt (auto-ia.test.mjs).
-let F, R, Re, P;
+let F, R, Re, P, Canal;
 before(async () => {
   ({ F } = await prepararBase("redes"));
   R = await import("../lib/redes.js");
+  Canal = await import("../lib/canal.js");
   Re = await import("../lib/reglas.js");
   P = (await import("../plugins/redes.js")).default;
   F.initDataDB({ chat: G, sender: "a@lid", senderJid: "", pushName: "Ana" });
@@ -67,10 +68,14 @@ test("textoRedes y el prompt: la lista en orden, una sola, el canal del bot por 
   configuracion.canalConfig = { enlace: "https://whatsapp.com/channel/BOT" };
   try {
     assert.match(R.textoRedes(C), /\n📣 Canal de WhatsApp: https:\/\/whatsapp\.com\/channel\/BOT$/);
+    // the one the owner gave with .mostrarcanal, over config.toml's (lib/canal.js)
+    Canal.guardarCanal({ enlace: "https://whatsapp.com/channel/DELOWNER", jid: "120363000000000795@newsletter", nombre: "Del owner" });
+    assert.match(R.textoRedes(C), /\n📣 Canal de WhatsApp: https:\/\/whatsapp\.com\/channel\/DELOWNER$/);
     R.fijarRed(C, "canal", "https://whatsapp.com/channel/GRUPO");
     assert.match(R.textoRedes(C), /\n📣 Canal de WhatsApp: https:\/\/whatsapp\.com\/channel\/GRUPO$/);
   } finally {
     configuracion.canalConfig = canalAntes;
+    F.db.prepare(`DELETE FROM canal_bot`).run();
   }
   // a broken column reads as none
   F.updateChat(C, { redes: "no es json" });
