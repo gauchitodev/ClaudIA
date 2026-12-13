@@ -37,7 +37,7 @@ before(async () => {
   Reenviado = (await import("../plugins/grupo-canal-reenviado.js")).default;
   Set = (await import("../plugins/owner-set-canal.js")).default;
   Rm = (await import("../plugins/owner-rm-canal.js")).default;
-  Tag = (await import("../plugins/owner-set-canal-tag.js")).default;
+  Tag = (await import("../plugins/grupo-set-canal-tag.js")).default;
   cadaReal = C.MOSTRAR_CANAL.CADA_MS;
   ritmoReal.MIN_ENTRE_MENSAJES_MS = R.RITMO.MIN_ENTRE_MENSAJES_MS;
   R.RITMO.MIN_ENTRE_MENSAJES_MS = 20;
@@ -50,7 +50,7 @@ after(() => {
   conexion.canal = null;
 });
 // Each test starts with no channel, from anywhere, and with it off in every chat, as its link when it's on, and with
-// the channel's own name on top of what's forwarded.
+// the channel's own name on top of what's forwarded, in every group.
 beforeEach(() => {
   C.olvidarMostrado();
   C.MOSTRAR_CANAL.CADA_MS = 0; // on every message, but in the test of how often
@@ -58,7 +58,7 @@ beforeEach(() => {
   F.db.prepare(`DELETE FROM canal_etiqueta`).run();
   conexion.canal = null;
   configuracion.canalConfig = { enlace: "", nombre: "" };
-  for (const chat of [GRUPO, OTRO, PRIVADO]) F.updateChat(chat, { mostrarCanal: 0, canalReenviado: 0 });
+  for (const chat of [GRUPO, OTRO, PRIVADO]) F.updateChat(chat, { mostrarCanal: 0, canalReenviado: 0, canalEtiqueta: "" });
 });
 
 // The channel a sent message goes out as forwarded from, by its id, or null.
@@ -520,9 +520,10 @@ test(".canalreenviado: de los admins, grupo por grupo y apagado de entrada; cóm
 });
 
 // SawBot showed «HOLAAAAAA» on top of what it forwarded from its channel: WhatsApp shows the name the message brings.
-// .setcanaltag puts the owner's there, in place of the channel's; tapping it still opens the channel.
-test(".setcanaltag: lo que sale arriba de lo reenviado, del owner, tal como lo escribió; solo, vuelve al nombre del canal", async () => {
-  assert.deepEqual([Tag.cmd, Tag.onlyOwner, Tag.onlyAdmin, Tag.onlyGroup], [["setcanaltag"], true, undefined, undefined]);
+// .setcanaltag puts another there, in place of the channel's; tapping it still opens the channel. By private, the
+// owner's, for every group that didn't choose one.
+test(".setcanaltag por privado: lo que sale arriba de lo reenviado, del owner, tal como lo escribió; solo, vuelve al nombre del canal", async () => {
+  assert.deepEqual([Tag.cmd, Tag.onlyOwner, Tag.onlyAdmin, Tag.onlyGroup], [["setcanaltag"], undefined, true, undefined]);
   const client = clienteDelOwner();
   const tag = (texto) => correr(Tag, client, PRIVADO, texto);
   const SE_VE = "Se ve donde el canal sale reenviado (.canalreenviado on); .setcanaltag solo vuelve al nombre del canal.";
@@ -573,4 +574,44 @@ test(".setcanal dice lo que sale arriba de lo reenviado, si el owner puso algo, 
   );
   assert.equal(await setcanal(client, PRIVADO), `📣 El canal del bot es *${CANAL.nombre}* (${ENLACE}), elegido con .setcanal. .setcanal <link del canal> lo cambia y .rmcanal lo saca.${ARRIBA}`);
   assert.equal(C.etiquetaDelCanal(), "HOLAAAAAA");
+});
+
+// In a group, its admins and the owner choose the group's own, over the bot's; the other groups don't change. Its
+// answer goes as the dispatcher sends it: where the channel already goes as forwarded, it shows the new one.
+test(".setcanaltag en un grupo: el de ese grupo, de sus admins y del owner, por encima del de todos; solo, vuelve al de todos o al nombre del canal", async () => {
+  const client = clienteDelOwner();
+  client.sendText = (chat, text, quoted) => client.sendMessage(chat, { text }, { quoted });
+  E.envolverEnvios(client);
+  const tag = (texto, { chat = GRUPO, isOwner = false } = {}) => E.comoRespuestaAComando(() => correr(Tag, client, chat, texto, { isOwner }));
+  const arriba = (chat) => C.conCanal(chat, { text: "Pong" }, { deComando: true }).contextInfo.forwardedNewsletterMessageInfo.newsletterName;
+  const ACA = "en este grupo, arriba de lo reenviado desde el canal";
+  assert.equal(
+    await tag("HOLAAAAAA"),
+    `📣 Listo: ${ACA} sale «HOLAAAAAA». Se ve cuando acá el canal sale reenviado: .mostrarcanal on y .canalreenviado on. Todavía no hay canal: lo elige el owner del bot con .setcanal <link del canal>.`,
+  );
+  assert.deepEqual([F.getChat(GRUPO).canalEtiqueta, C.etiquetaDelCanal()], ["HOLAAAAAA", ""], "el del grupo, no el de todos");
+  C.guardarCanal({ enlace: ENLACE, ...CANAL });
+  F.updateChat(GRUPO, { mostrarCanal: 1 });
+  assert.equal(await tag("HOLA"), `📣 Listo: ${ACA} sale «HOLA». Se ve cuando acá el canal sale reenviado: .canalreenviado on.\n\n📣 ${ENLACE}`, "como link, la respuesta lleva el link");
+  for (const chat of [GRUPO, OTRO]) F.updateChat(chat, { mostrarCanal: 1, canalReenviado: 1 });
+  assert.deepEqual([arriba(GRUPO), arriba(OTRO)], ["HOLA", CANAL.nombre], "el otro grupo, con el nombre del canal");
+  C.guardarEtiqueta("Las novedades");
+  assert.deepEqual([arriba(GRUPO), arriba(OTRO)], ["HOLA", "Las novedades"], "el del grupo, por encima del de todos");
+  // Already shown as forwarded here: its own answer carries the new one.
+  assert.equal(await tag("Chau", { isOwner: true }), `📣 Listo: ${ACA} sale «Chau».`);
+  assert.equal(globalThis.enviados.at(-1).msg.contextInfo.forwardedNewsletterMessageInfo.newsletterName, "Chau");
+  assert.equal(await tag("Chau"), `📣 Ya estaba así: ${ACA} sale «Chau».`);
+  assert.equal(await tag("A".repeat(101)), "Es muy largo: el nombre de arriba de lo reenviado puede tener hasta 100 caracteres.");
+  assert.equal(F.getChat(GRUPO).canalEtiqueta, "Chau");
+  // By private, the owner is told how many groups chose their own.
+  assert.equal(await correr(Tag, client, PRIVADO, "Las novedades"), "📣 Ya estaba así: arriba de lo reenviado desde el canal sale «Las novedades». En un grupo sale el que eligieron ahí.");
+  F.updateChat(OTRO, { canalEtiqueta: "Otro" });
+  assert.match(await correr(Tag, client, PRIVADO, "Nuevas"), / En 2 grupos sale el que eligieron ahí\.$/);
+  assert.deepEqual([arriba(GRUPO), arriba(OTRO), C.etiquetaDelCanal()], ["Chau", "Otro", "Nuevas"]);
+  // Alone, back to the bot's, and then to the channel's name.
+  assert.equal(await tag(), `📣 Listo: saqué «Chau». En este grupo, arriba de lo reenviado desde el canal vuelve a salir «Nuevas», el de todos los grupos.`);
+  assert.deepEqual([F.getChat(GRUPO).canalEtiqueta, arriba(GRUPO)], ["", "Nuevas"]);
+  C.borrarEtiqueta();
+  assert.equal(await tag(), `📣 Ya estaba así: ${ACA} sale el nombre del canal, *${CANAL.nombre}*. .setcanaltag <texto> pone otro.`);
+  assert.deepEqual([arriba(GRUPO), arriba(OTRO)], [CANAL.nombre, "Otro"]);
 });

@@ -174,8 +174,8 @@ test("migra los grupos sin el interruptor del saludo de cumpleaños: cada uno co
   assert.deepEqual(fila(SIN), { saludos: 0, saludoCumple: 1 }, "prendido después, sigue prendido aunque .saludos siga apagado");
 });
 
-// .canalreenviado came after .mostrarcanal: a database from before gets its column, off, and a group that already shows
-// the channel goes on showing it as it did, as its link, until an admin switches it.
+// .canalreenviado and .setcanaltag came after .mostrarcanal: a database from before gets their columns, off and empty,
+// and a group that already shows the channel goes on showing it as it did, as its link, until an admin switches it.
 test("migra los grupos sin el interruptor de cómo se ve el canal: apagado, y el canal sigue como estaba", async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "claudia-test-canalreenviado-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -191,11 +191,11 @@ test("migra los grupos sin el interruptor de cómo se ve el canal: apagado, y el
   const dichos = [];
   t.mock.method(console, "log", (...a) => dichos.push(a.join(" ")));
   globalThis.db = F.loadDatabase();
-  const fila = () => db.prepare(`SELECT mostrarCanal, canalReenviado FROM chats WHERE remoteJid = ?`).get(CON_CANAL);
-  assert.deepEqual(fila(), { mostrarCanal: 1, canalReenviado: 0 });
-  assert.ok(dichos.includes("🟢 Migración: columna 'canalReenviado' agregada a la tabla chats"), dichos.join("\n"));
-  F.updateChat(CON_CANAL, { canalReenviado: 1 });
-  assert.deepEqual(fila(), { mostrarCanal: 1, canalReenviado: 1 });
+  const fila = () => db.prepare(`SELECT mostrarCanal, canalReenviado, canalEtiqueta FROM chats WHERE remoteJid = ?`).get(CON_CANAL);
+  assert.deepEqual(fila(), { mostrarCanal: 1, canalReenviado: 0, canalEtiqueta: "" });
+  for (const columna of ["canalReenviado", "canalEtiqueta"]) assert.ok(dichos.includes(`🟢 Migración: columna '${columna}' agregada a la tabla chats`), dichos.join("\n"));
+  F.updateChat(CON_CANAL, { canalReenviado: 1, canalEtiqueta: "HOLAAAAAA" });
+  assert.deepEqual(fila(), { mostrarCanal: 1, canalReenviado: 1, canalEtiqueta: "HOLAAAAAA" });
 });
 
 // The markets on a match the bot follows (lib/partidos.js) need three columns the markets table didn't have, the groups

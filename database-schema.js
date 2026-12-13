@@ -124,6 +124,7 @@ export function ponerAlDia(db) {
       compraventa BOOLEAN DEFAULT 1, -- whether the marketplace runs in the group: its commands (plugin.compraventa), #vendo and the loose sales (plugins/_compraventa.js); .compraventa, .modo amigos turns it off and .modo compraventa on
       mostrarCanal BOOLEAN DEFAULT 0, -- whether what answers a command and the files carry the bot's channel in the group (.mostrarcanal, an admin's or the owner's; lib/canal.js)
       canalReenviado BOOLEAN DEFAULT 0, -- how: as forwarded from the channel («Forwarded»), or else its link at their foot (.canalreenviado)
+      canalEtiqueta TEXT DEFAULT "", -- what shows on top of it as forwarded, in place of the channel's name ("": the bot's, or the name; .setcanaltag)
       reglas TEXT DEFAULT "",
       plantilla TEXT DEFAULT "",
       horarioGrupo TEXT DEFAULT "",
@@ -160,9 +161,9 @@ export function ponerAlDia(db) {
   // diary of the group (.diario), whether she posts group changas on her own (.changas), whether the secret missions are
   // played there (.espias), whether she hands out urgent errands (.encargos), whether the group is a town (.pueblo),
   // whether its paper goes out (.eco), since when and by whom the bot is switched off there (.claudia off), and whether
-  // and how it shows the bot's channel (.mostrarcanal, .canalreenviado), on databases that already exist.
+  // and how it shows the bot's channel (.mostrarcanal, .canalreenviado, .setcanaltag), on databases that already exist.
   const columnasChats = db.prepare(`PRAGMA table_info(chats)`).all().map((c) => c.name);
-  for (const [columna, definicion] of [["preguntaDia", "BOOLEAN DEFAULT 0"], ["triviaRelampago", "BOOLEAN DEFAULT 0"], ["recapSemanal", "BOOLEAN DEFAULT 1"], ["horarioJuegos", 'TEXT DEFAULT ""'], ["charla", "BOOLEAN DEFAULT 1"], ["saludos", "BOOLEAN DEFAULT 1"], ["monedas", "BOOLEAN DEFAULT 1"], ["ascensos", "BOOLEAN DEFAULT 1"], ["reglas", 'TEXT DEFAULT ""'], ["plantilla", 'TEXT DEFAULT ""'], ["horarioGrupo", 'TEXT DEFAULT ""'], ["grupoCerradoPorHorario", "BOOLEAN DEFAULT 0"], ["casino", "BOOLEAN DEFAULT 1"], ["iniciativa", "BOOLEAN DEFAULT 0"], ["horarioGrupoFalla", "INTEGER DEFAULT 0"], ["antiLiveLocation", "BOOLEAN DEFAULT 0"], ["antiViewOnce", "BOOLEAN DEFAULT 0"], ["antiFlood", "BOOLEAN DEFAULT 0"], ["redes", 'TEXT DEFAULT "{}"'], ["voz", 'TEXT DEFAULT ""'], ["stickersAuto", "BOOLEAN DEFAULT 1"], ["juegosApagados", 'TEXT DEFAULT "[]"'], ["catalogoAuto", "BOOLEAN DEFAULT 1"], ["catalogoMostrado", "INTEGER DEFAULT 0"], ["catalogoMensaje", 'TEXT DEFAULT ""'], ["mercadosSolos", "BOOLEAN DEFAULT 0"], ["mercadosEnHorario", "BOOLEAN DEFAULT 0"], ["diarioDesde", "INTEGER DEFAULT 0"], ["changas", "BOOLEAN DEFAULT 0"], ["espias", "BOOLEAN DEFAULT 0"], ["encargos", "BOOLEAN DEFAULT 0"], ["pueblo", "BOOLEAN DEFAULT 0"], ["eco", "BOOLEAN DEFAULT 1"], ["apagadoDesde", "INTEGER DEFAULT 0"], ["apagadoPor", 'TEXT DEFAULT ""'], ["mensajesDesde", "INTEGER DEFAULT 0"], ["mensajesPor", 'TEXT DEFAULT ""'], ["mensajesOnDesde", "INTEGER DEFAULT 0"], ["compraventa", "BOOLEAN DEFAULT 1"], ["mostrarCanal", "BOOLEAN DEFAULT 0"], ["canalReenviado", "BOOLEAN DEFAULT 0"]]) {
+  for (const [columna, definicion] of [["preguntaDia", "BOOLEAN DEFAULT 0"], ["triviaRelampago", "BOOLEAN DEFAULT 0"], ["recapSemanal", "BOOLEAN DEFAULT 1"], ["horarioJuegos", 'TEXT DEFAULT ""'], ["charla", "BOOLEAN DEFAULT 1"], ["saludos", "BOOLEAN DEFAULT 1"], ["monedas", "BOOLEAN DEFAULT 1"], ["ascensos", "BOOLEAN DEFAULT 1"], ["reglas", 'TEXT DEFAULT ""'], ["plantilla", 'TEXT DEFAULT ""'], ["horarioGrupo", 'TEXT DEFAULT ""'], ["grupoCerradoPorHorario", "BOOLEAN DEFAULT 0"], ["casino", "BOOLEAN DEFAULT 1"], ["iniciativa", "BOOLEAN DEFAULT 0"], ["horarioGrupoFalla", "INTEGER DEFAULT 0"], ["antiLiveLocation", "BOOLEAN DEFAULT 0"], ["antiViewOnce", "BOOLEAN DEFAULT 0"], ["antiFlood", "BOOLEAN DEFAULT 0"], ["redes", 'TEXT DEFAULT "{}"'], ["voz", 'TEXT DEFAULT ""'], ["stickersAuto", "BOOLEAN DEFAULT 1"], ["juegosApagados", 'TEXT DEFAULT "[]"'], ["catalogoAuto", "BOOLEAN DEFAULT 1"], ["catalogoMostrado", "INTEGER DEFAULT 0"], ["catalogoMensaje", 'TEXT DEFAULT ""'], ["mercadosSolos", "BOOLEAN DEFAULT 0"], ["mercadosEnHorario", "BOOLEAN DEFAULT 0"], ["diarioDesde", "INTEGER DEFAULT 0"], ["changas", "BOOLEAN DEFAULT 0"], ["espias", "BOOLEAN DEFAULT 0"], ["encargos", "BOOLEAN DEFAULT 0"], ["pueblo", "BOOLEAN DEFAULT 0"], ["eco", "BOOLEAN DEFAULT 1"], ["apagadoDesde", "INTEGER DEFAULT 0"], ["apagadoPor", 'TEXT DEFAULT ""'], ["mensajesDesde", "INTEGER DEFAULT 0"], ["mensajesPor", 'TEXT DEFAULT ""'], ["mensajesOnDesde", "INTEGER DEFAULT 0"], ["compraventa", "BOOLEAN DEFAULT 1"], ["mostrarCanal", "BOOLEAN DEFAULT 0"], ["canalReenviado", "BOOLEAN DEFAULT 0"], ["canalEtiqueta", 'TEXT DEFAULT ""']]) {
     if (!columnasChats.includes(columna)) {
       db.exec(`ALTER TABLE chats ADD COLUMN ${columna} ${definicion}`);
       console.log(`🟢 Migración: columna '${columna}' agregada a la tabla chats`);
@@ -1332,8 +1333,9 @@ export function ponerAlDia(db) {
   // [canal] is the bot's.
   db.exec(`CREATE TABLE IF NOT EXISTS canal_bot (id INTEGER PRIMARY KEY CHECK (id = 1), enlace TEXT NOT NULL, jid TEXT NOT NULL, nombre TEXT NOT NULL, desde INTEGER NOT NULL)`);
   // What shows on top of what goes out as forwarded from that channel in place of its name, as the owner wrote it with
-  // .setcanaltag <text> (lib/canal.js): one row at most, apart from the channel, so it holds through .setcanal and
-  // .rmcanal; .setcanaltag alone deletes it, and the channel's name is back.
+  // .setcanaltag <text> by private (lib/canal.js), for the groups that didn't choose their own (chats.canalEtiqueta):
+  // one row at most, apart from the channel, so it holds through .setcanal and .rmcanal; .setcanaltag alone by private
+  // deletes it, and the channel's name is back.
   db.exec(`CREATE TABLE IF NOT EXISTS canal_etiqueta (id INTEGER PRIMARY KEY CHECK (id = 1), texto TEXT NOT NULL)`);
   // The quick rounds' cap (lib/tope-juegos.js): when each person started each of their rounds in a group, the ones
   // still inside its window, and until when they were told they're resting. In memory, every restart forgave

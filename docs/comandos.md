@@ -387,6 +387,7 @@ _Para moderadores y admins. Se abre con `.menu config`, `.menu configuracion`, `
 | `.recapsemanal on\|off` 📅 | Resumen automático los domingos. |
 | `.mostrarcanal on\|off` 📣 | Que en el grupo lo que contesto a un comando y las fotos, videos y documentos que mando lleven abajo el link del canal del bot, una vez cada 10 minutos como mucho (o salgan como reenviados desde él, con .canalreenviado); lo que charlo, no. Viene apagado, y sin nada dice cómo está. |
 | `.canalreenviado on\|off` 📣 | Cómo se ve el canal del bot donde está .mostrarcanal: con on, lo que contesto a un comando y los archivos (audios incluidos) salen como reenviados desde el canal, con «Forwarded», cada vez; con off, como viene, su link abajo, una vez cada 10 minutos como mucho. |
+| `.setcanaltag [texto]` 📣 | Lo que sale arriba de lo reenviado desde el canal en el grupo (donde está .canalreenviado on), en lugar de su nombre, como .setcanaltag HOLAAAAAA; sin texto, vuelve al de siempre. Por privado, el owner pone el de los grupos que no eligieron uno. |
 
 <a id="owner"></a>
 ## 🥷 Solo el owner
@@ -419,7 +420,6 @@ _Solo para el owner del bot. Se abre con `.menu owner`, `.menu dueno`._
 | `.menciones on\|off` 👤 | Que en el grupo anden los arrobazos a todos (.tagall, .tagall2, .ht, .ht2, los de Claudia y los de las encuestas); apagados, solo los hace el owner. |
 | `.setcanal <link del canal>` 📣 | Elige el canal del bot, el que muestra .mostrarcanal (si no, es el de config.toml); sin link, dice cuál es. |
 | `.rmcanal` 📣 | Saca el canal elegido con .setcanal y vuelve al de config.toml, si hay. También .delcanal. |
-| `.setcanaltag [texto]` 📣 | Lo que sale arriba de lo reenviado desde el canal (donde está .canalreenviado on) en lugar del nombre del canal, como .setcanaltag HOLAAAAAA; sin texto, vuelve al nombre del canal. Sigue aunque cambies de canal. |
 | `.avisartodos <texto>` 📣 | El mismo aviso a todos los grupos, de a uno y con pausa; .avisartodos cancelar lo corta. |
 | `.join <link>` ➕ | Mete al bot en un grupo por su link de invitación. |
 | `.bloquear @mención` 🚫 | Bloquea a esa persona en WhatsApp (o por su número); .desbloquear lo deshace. |
