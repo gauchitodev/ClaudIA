@@ -182,14 +182,15 @@ export function lidDeNumero(jid) {
   return db.prepare(`SELECT lid FROM users WHERE jid = ? ${FILA_DEL_NUMERO}`).get(jid)?.lid || null;
 }
 
-// Just what .inactivos needs of someone in a group, { afk, messageCount }, or null without a row: read by SQLite out of
-// inGroup, since getUser parses all of it in JS, every group the person is in, and in a full group that was most of the
-// time. A row whose inGroup isn't valid JSON counts as having nothing there, as getUser takes it. By number, the row
-// getUser would read.
+// Just what .inactivos and .toprangos need of someone in a group, { afk, messageCount, desde } (desde 0 when it isn't
+// stored), or null without a row: read by SQLite out of inGroup, since getUser parses all of it in JS, every group the
+// person is in, and in a full group that was most of the time. A row whose inGroup isn't valid JSON counts as having
+// nothing there, as getUser takes it. By number, the row getUser would read.
 export function enGrupoDe(id, chat) {
-  const sql = `SELECT CASE WHEN json_valid(inGroup) THEN json_extract(inGroup, ?) END AS afk, CASE WHEN json_valid(inGroup) THEN json_extract(inGroup, ?) END AS mensajes FROM users WHERE ${dondeLaFilaDe(id)}`;
-  const fila = db.prepare(sql).get(`$."${chat}".afk`, `$."${chat}".messageCount`, id);
-  return fila ? { afk: fila.afk ?? -1, messageCount: fila.mensajes || 0 } : null;
+  const dato = "CASE WHEN json_valid(inGroup) THEN json_extract(inGroup, ?) END";
+  const sql = `SELECT ${dato} AS afk, ${dato} AS mensajes, ${dato} AS desde FROM users WHERE ${dondeLaFilaDe(id)}`;
+  const fila = db.prepare(sql).get(`$."${chat}".afk`, `$."${chat}".messageCount`, `$."${chat}".desde`, id);
+  return fila ? { afk: fila.afk ?? -1, messageCount: fila.mensajes || 0, desde: fila.desde > 0 ? fila.desde : 0 } : null;
 }
 
 // The number the database knows for a LID, or null. Just that column, for what runs on every message: getUser parses
