@@ -4,7 +4,7 @@ import { prepararBase, clienteFalso } from "./helpers.mjs";
 import { conexion } from "../lib/conexion.js";
 import { configuracion } from "../lib/configuracion.js";
 
-// .mostrarcanal (plugins/owner-mostrar-canal.js, lib/canal.js): the bot's channel, as "forwarded from the channel", on
+// .mostrarcanal (plugins/owner-mostrar-canal.js, lib/canal.js): the bot's channel, as a card that opens it, on
 // what the bot sends in a group where the owner switched it on: what answers a command, and the files. Never on what
 // Claudia says as herself, so that she still reads as one of the group. SawBot put its author's channel on nearly
 // every message. The channel: .setcanal <link> chooses it and .rmcanal takes it away (plugins/owner-set-canal.js,
@@ -19,7 +19,7 @@ const CANAL = { jid: "120363000000000799@newsletter", nombre: "Novedades de Clau
 const ENLACE = "https://whatsapp.com/channel/0029VaCLAUDIA";
 const DE_CONFIG = { jid: "120363000000000798@newsletter", nombre: "El de config.toml" };
 const CONFIG_ENLACE = "https://whatsapp.com/channel/0029VaDELCONFIG";
-const QUE_LLEVA = "lo que contesto a un comando y los archivos que mando salen como reenviados desde él. Lo que charlo, no";
+const QUE_LLEVA = "lo que contesto a un comando y los archivos que mando llevan una tarjeta que lo abre. Lo que charlo, no";
 const ritmoReal = {};
 const canalConfigReal = configuracion.canalConfig;
 
@@ -48,8 +48,8 @@ beforeEach(() => {
   for (const chat of [GRUPO, OTRO, PRIVADO]) F.updateChat(chat, { mostrarCanal: 0 });
 });
 
-// The channel a sent message says it was forwarded from, by its id, or null.
-const marca = (contenido) => contenido?.contextInfo?.forwardedNewsletterMessageInfo?.newsletterJid ?? null;
+// The channel a sent message's card opens, by its link, or null.
+const marca = (contenido) => contenido?.contextInfo?.externalAdReply?.sourceUrl ?? null;
 
 test("codigoDeCanal: el link de un canal, con o sin https y con lo que venga después; el de un grupo u otra cosa, no", () => {
   for (const [enlace, codigo] of [
@@ -100,20 +100,24 @@ test("conCanal: en un grupo prendido, lo que contesta a un comando y los archivo
       text: "Tenés 20 UruCoins",
       contextInfo: {
         mentionedJid: ["300000000000701@lid"],
-        isForwarded: true,
-        forwardingScore: 1,
-        forwardedNewsletterMessageInfo: { newsletterJid: CANAL.jid, newsletterName: CANAL.nombre, serverMessageId: "" },
+        externalAdReply: { title: CANAL.nombre, body: "Canal de WhatsApp", sourceUrl: ENLACE, mediaType: 1, renderLargerThumbnail: false, showAdAttribution: false },
       },
     },
-    "una respuesta a un comando, con sus menciones",
+    "una respuesta a un comando, con sus menciones y la tarjeta del canal; sin la marca de reenviado, que WhatsApp muestra como «Forwarded»",
+  );
+  assert.deepEqual(
+    C.tarjetaDeCanal({ enlace: ENLACE, jid: CANAL.jid, nombre: "" }),
+    { title: "Canal de WhatsApp", body: "", sourceUrl: ENLACE, mediaType: 1, renderLargerThumbnail: false, showAdAttribution: false },
+    "sin nombre, la tarjeta dice qué es",
   );
   assert.deepEqual(texto, { text: "Tenés 20 UruCoins", contextInfo: { mentionedJid: ["300000000000701@lid"] } }, "sin tocar el contenido que le dieron");
   assert.equal(marca(C.conCanal(GRUPO, { text: "⚡ Trivia relámpago" })), null, "un texto que no contesta a un comando, no");
   for (const archivo of [{ image: { url: "tapa.png" }, caption: "El Eco" }, { video: Buffer.from("v") }, { audio: { url: "a.mp3" }, ptt: true }, { document: Buffer.from("d"), fileName: "a.pdf" }]) {
-    assert.equal(marca(C.conCanal(GRUPO, archivo)), CANAL.jid, `un archivo, aunque no conteste a un comando: ${Object.keys(archivo)[0]}`);
+    assert.equal(marca(C.conCanal(GRUPO, archivo)), ENLACE, `un archivo, aunque no conteste a un comando: ${Object.keys(archivo)[0]}`);
   }
-  const conTarjeta = C.conCanal(GRUPO, { image: { url: "x.png" }, contextInfo: { externalAdReply: { title: "ClaudIA :)" } } });
-  assert.deepEqual([marca(conTarjeta), conTarjeta.contextInfo.externalAdReply.title], [CANAL.jid, "ClaudIA :)"], "con la tarjeta del grupo");
+  const conLaDelGrupo = { image: { url: "x.png" }, contextInfo: { externalAdReply: { title: "ClaudIA :)", sourceUrl: "https://chat.whatsapp.com/GRUPO" } } };
+  assert.deepEqual(C.conCanal(GRUPO, conLaDelGrupo).contextInfo.externalAdReply, { title: CANAL.nombre, body: "Canal de WhatsApp", sourceUrl: ENLACE, mediaType: 1, renderLargerThumbnail: false, showAdAttribution: false }, "la del canal va en lugar de la del grupo: un mensaje lleva una");
+  assert.equal(C.conCanal(OTRO, conLaDelGrupo), conLaDelGrupo, "donde no lo prendió, la del grupo queda");
   for (const [nombre, contenido] of [
     ["un sticker", { sticker: Buffer.from("s") }],
     ["un reenvío", { forward: { key: { id: "X" }, message: { conversation: "lo de otro" } } }],
@@ -135,7 +139,9 @@ test("conCanal: en un grupo prendido, lo que contesta a un comando y los archivo
   F.db.prepare(`DELETE FROM canal_bot`).run();
   assert.equal(marca(C.conCanal(GRUPO, { text: "hola" }, { deComando: true })), null, "sin canal, nada");
   conexion.canal = DE_CONFIG;
-  assert.equal(marca(C.conCanal(GRUPO, { text: "hola" }, { deComando: true })), DE_CONFIG.jid, "el de config.toml, si el owner no dio otro");
+  assert.equal(marca(C.conCanal(GRUPO, { text: "hola" }, { deComando: true })), null, "sin el link del canal, ninguna tarjeta: no tendría qué abrir");
+  configuracion.canalConfig = { enlace: CONFIG_ENLACE, nombre: "" };
+  assert.equal(marca(C.conCanal(GRUPO, { text: "hola" }, { deComando: true })), CONFIG_ENLACE, "el de config.toml, si el owner no dio otro");
 });
 
 // Through lib/envios.js's wrapper, as every send of the bot goes: a client like the one in test/envios.test.mjs.
@@ -171,13 +177,13 @@ test("lib/envios.js: lleva el canal lo que contesta a un comando, también desde
   assert.deepEqual(
     salidas.map((s) => [s.jid === GRUPO ? "grupo" : "otro", s.contenido.text ?? s.contenido.caption ?? "audio", marca(s.contenido)]),
     [
-      ["grupo", "Tenés 20 UruCoins", CANAL.jid],
+      ["grupo", "Tenés 20 UruCoins", ENLACE],
       ["grupo", "⚡ Trivia relámpago", null],
-      ["grupo", "El Eco", CANAL.jid],
+      ["grupo", "El Eco", ENLACE],
       ["grupo", "jaja sí", null],
       ["grupo", "audio", null],
       ["otro", "en el otro", null],
-      ["grupo", "⏰ Se acabó el tiempo", CANAL.jid],
+      ["grupo", "⏰ Se acabó el tiempo", ENLACE],
     ],
   );
 });
@@ -304,7 +310,7 @@ test(".rmcanal (o .delcanal): saca el elegido y vuelve el de config.toml en el m
   pedidos.length = 0;
   assert.equal(await rmcanal(client, GRUPO), "📣 Listo: saqué *Novedades de Claudia*. Ahora uso el de config.toml, *El de config.toml*.");
   assert.deepEqual([C.canalGuardado(), pedidos, F.getChat(GRUPO).mostrarCanal], [null, [], 1]);
-  assert.equal(marca(C.conCanal(GRUPO, { text: "hola" }, { deComando: true })), DE_CONFIG.jid);
+  assert.equal(marca(C.conCanal(GRUPO, { text: "hola" }, { deComando: true })), CONFIG_ENLACE);
   // If WhatsApp didn't give it on connect, .rmcanal asks again.
   conexion.canal = null;
   C.guardarCanal({ enlace: ENLACE, ...CANAL });
@@ -322,7 +328,7 @@ test(".rmcanal (o .delcanal): saca el elegido y vuelve el de config.toml en el m
   C.guardarCanal({ enlace: ENLACE, ...CANAL });
   assert.equal(await rmcanal(client, OTRO), "📣 Listo: saqué *Novedades de Claudia*. No me queda otro canal, así que no muestro ninguno. En 2 grupos sigue prendido .mostrarcanal: ahí vuelve a salir cuando elijas otro con .setcanal <link del canal>.");
   await setcanal(client, PRIVADO, ENLACE);
-  assert.equal(marca(C.conCanal(GRUPO, { text: "hola" }, { deComando: true })), CANAL.jid);
+  assert.equal(marca(C.conCanal(GRUPO, { text: "hola" }, { deComando: true })), ENLACE);
   F.updateChat(GRUPO, { mostrarCanal: 0 });
   F.updateChat(OTRO, { mostrarCanal: 0 });
   assert.equal(await rmcanal(client, PRIVADO), "📣 Listo: saqué *Novedades de Claudia*. No me queda otro canal, así que no muestro ninguno.");

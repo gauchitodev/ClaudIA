@@ -49,10 +49,11 @@ test("la base le pregunta a lib/conexion.js quién es el bot: su nombre, su fila
   assert.deepEqual(F.topCoins(G).map((f) => f.usuario), [ANA]);
 });
 
-// The card is sendFile's; the channel, lib/envios.js's (lib/canal.js), which every send of this socket goes through: on
-// a file, where the owner switched it on in the group (.mostrarcanal), and the channel of config.toml's [canal] is the
-// bot's when the owner gave none. It used to be on every file of every group, as soon as config.toml had a channel.
-test("los archivos llevan la tarjeta de lib/configuracion.js, y el canal del bot donde el owner lo prendió", async (t) => {
+// The group's card is sendFile's; the channel's, lib/envios.js's (lib/canal.js), which every send of this socket goes
+// through: on a file, where the owner switched it on in the group (.mostrarcanal), in place of the group's, and the
+// channel of config.toml's [canal] is the bot's when the owner gave none. It used to be on every file of every group, as
+// soon as config.toml had a channel.
+test("los archivos llevan la tarjeta de lib/configuracion.js, y la del canal del bot en su lugar donde el owner lo prendió", async (t) => {
   const crearReal = WS._dep.crearSocket;
   WS._dep.crearSocket = () => ({ ...socketDe("200000000000121@lid", "59800000121"), ev: { emit() {}, on() {} } });
   let client;
@@ -62,7 +63,11 @@ test("los archivos llevan la tarjeta de lib/configuracion.js, y el canal del bot
     WS._dep.crearSocket = crearReal;
   }
   const tarjetaAntes = configuracion.tarjetaGrupo;
-  t.after(() => (configuracion.tarjetaGrupo = tarjetaAntes));
+  const canalAntes = configuracion.canalConfig;
+  t.after(() => {
+    configuracion.tarjetaGrupo = tarjetaAntes;
+    configuracion.canalConfig = canalAntes;
+  });
   // A 1×1 PNG. sendFile keeps a copy in the bot's tmp/ to send it by path, taken away after each one: the folder is
   // made as main.js makes it on starting up, since a fresh checkout (the CI's) doesn't bring it (.gitignore).
   fs.mkdirSync(new URL("../tmp/", import.meta.url), { recursive: true });
@@ -71,20 +76,19 @@ test("los archivos llevan la tarjeta de lib/configuracion.js, y el canal del bot
     await client.sendFile(G, PNG, "foto.png", "una foto");
     const { msg } = globalThis.enviados.at(-1);
     fs.rmSync(msg.image.url, { force: true });
-    const { forwardedNewsletterMessageInfo: canal, externalAdReply: tarjeta } = msg.contextInfo;
-    return { canal: canal && { jid: canal.newsletterJid, nombre: canal.newsletterName }, tarjeta: tarjeta && { titulo: tarjeta.title, enlace: tarjeta.sourceUrl } };
+    const { isForwarded, forwardedNewsletterMessageInfo, externalAdReply: tarjeta } = msg.contextInfo;
+    assert.equal(isForwarded ?? forwardedNewsletterMessageInfo ?? null, null, "nunca como reenviado");
+    return tarjeta && { titulo: tarjeta.title, enlace: tarjeta.sourceUrl };
   };
-  assert.deepEqual(await contexto(), { canal: undefined, tarjeta: undefined }, "sin canal ni enlace, nada");
+  assert.equal(await contexto(), undefined, "sin canal ni enlace, nada");
+  configuracion.canalConfig = { enlace: "https://whatsapp.com/channel/0029VaCANAL121", nombre: "" };
   conexion.canal = { jid: "120363000000000121@newsletter", nombre: "Canal de Claudia" };
   configuracion.tarjetaGrupo = { titulo: "ClaudIA :)", cuerpo: "Unite al grupo", enlace: "https://chat.whatsapp.com/GRUPO" };
-  assert.deepEqual(await contexto(), { canal: undefined, tarjeta: { titulo: "ClaudIA :)", enlace: "https://chat.whatsapp.com/GRUPO" } }, "con un canal, pero apagado en el grupo: la tarjeta sola");
+  assert.deepEqual(await contexto(), { titulo: "ClaudIA :)", enlace: "https://chat.whatsapp.com/GRUPO" }, "con un canal, pero apagado en el grupo: la del grupo");
   F.initDataDB({ chat: G, sender: "300000000000121@lid", senderJid: "", pushName: "Ana" });
   F.updateChat(G, { mostrarCanal: 1 });
   t.after(() => F.updateChat(G, { mostrarCanal: 0 }));
-  assert.deepEqual(await contexto(), {
-    canal: { jid: "120363000000000121@newsletter", nombre: "Canal de Claudia" },
-    tarjeta: { titulo: "ClaudIA :)", enlace: "https://chat.whatsapp.com/GRUPO" },
-  }, "prendido en el grupo: el canal y la tarjeta juntos");
+  assert.deepEqual(await contexto(), { titulo: "Canal de Claudia", enlace: "https://whatsapp.com/channel/0029VaCANAL121" }, "prendido en el grupo: la del canal, en lugar de la del grupo");
 });
 
 // main.js can't run here (it connects to WhatsApp): read as code (nodosQue), each socket it makes goes to

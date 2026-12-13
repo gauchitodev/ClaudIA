@@ -1736,7 +1736,7 @@ test("el despachador: lo que contesta a un comando lleva el canal del bot donde 
     F.updateChat(GRUPO, { mostrarCanal: 0 });
     F.db.prepare(`DELETE FROM canal_bot`).run();
   });
-  const canalDe = (e) => e?.msg?.contextInfo?.forwardedNewsletterMessageInfo?.newsletterName ?? null;
+  const canalDe = (e) => e?.msg?.contextInfo?.externalAdReply?.title ?? null;
   globalThis.enviados = [];
   await llega(client, ANA, ".ecocanal").hecho;
   assert.deepEqual(globalThis.enviados.map((e) => [e.msg?.text, canalDe(e)]), [["eco", "Novedades de Claudia"]]);

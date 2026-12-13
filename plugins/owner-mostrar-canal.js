@@ -13,7 +13,7 @@ const plugin = {};
 plugin.cmd = ["mostrarcanal"];
 plugin.onlyOwner = true;
 
-const QUE_LLEVA = "lo que contesto a un comando y los archivos que mando salen como reenviados desde él. Lo que charlo, no";
+const QUE_LLEVA = "lo que contesto a un comando y los archivos que mando llevan una tarjeta que lo abre. Lo que charlo, no";
 
 plugin.run = async (m, { client, args = [], chat = {}, usedPrefix = "." }) => {
   const responder = (texto) => client.sendText(m.chat, texto, m);
