@@ -100,12 +100,10 @@ test("conCanal: en un grupo prendido, lo que contesta a un comando y los archivo
       text: "Tenés 20 UruCoins",
       contextInfo: {
         mentionedJid: ["300000000000701@lid"],
-        isForwarded: true,
-        forwardingScore: 1,
         forwardedNewsletterMessageInfo: { newsletterJid: CANAL.jid, newsletterName: CANAL.nombre, serverMessageId: "" },
       },
     },
-    "una respuesta a un comando, con sus menciones",
+    "una respuesta a un comando, con sus menciones, y sin la marca de reenviado (WhatsApp la muestra como «Forwarded»)",
   );
   assert.deepEqual(texto, { text: "Tenés 20 UruCoins", contextInfo: { mentionedJid: ["300000000000701@lid"] } }, "sin tocar el contenido que le dieron");
   assert.equal(marca(C.conCanal(GRUPO, { text: "⚡ Trivia relámpago" })), null, "un texto que no contesta a un comando, no");
