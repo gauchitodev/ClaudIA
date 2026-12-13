@@ -102,7 +102,15 @@ test("una escena al cobrar: toma el día, no paga hasta que se elige, y la opci�
 
   // Collecting again doesn't deal another one, nor pays.
   dados(SALE_ESCENA);
-  assert.match(E.cobrarConEscena(G, "ana@lid").error, /Primero resolvé la escena de hoy.*\.elegir 2/);
+  // It tells the open one again, as its message may not have arrived, with what's left of its time.
+  const otra = E.cobrarConEscena(G, "ana@lid", abierta.vence - 3.5 * 60_000);
+  assert.ok(otra.ok && otra.escena, "sale como escena: un número que la cite la contesta");
+  assert.match(otra.mensaje, /^🎬 \*Tenés la escena de hoy sin resolver\*.*\n\nTe para la caminera/);
+  assert.match(otra.mensaje, /1️⃣ Coimear\n2️⃣ Discutir\n3️⃣ Pagar la multa/);
+  assert.match(otra.mensaje, /o \.elegir 2\)\. Tenés 4 minutos; si no, va la 3\./);
+  assert.deepEqual(E.escenaAbierta(G, "ana@lid"), abierta, "la misma, con el mismo plazo");
+  assert.equal(saldo(G, "ana@lid"), 0);
+  assert.equal(fila(G, "ana@lid").cobros, 1);
   assert.match(E.elegirEnEscena(G, "ana@lid", 4).error, /del 1 al 3/);
   assert.match(E.elegirEnEscena(G, "ana@lid", NaN).error, /del 1 al 3/);
   assert.ok(E.escenaAbierta(G, "ana@lid"), "una opción que no existe no la cierra");
