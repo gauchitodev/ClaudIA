@@ -22,7 +22,7 @@ const DIA = 86400e3;
 // commands do it, and left as they are here.
 const SE_COPIAN = ["adminMode", "adultMode", "antiStatus", "antiGroups", "antiChannels", "antiInstagram", "antiTiktok", "antiTelegram", "allAntiLinks", "antiLiveLocation", "antiViewOnce", "antiFlood", "detect", "antiDelete", "welcome", "mentions", "blacklistMode", "games", "casino", "diversion", "convertidores", "reactions", "preguntaDia", "triviaRelampago", "recapSemanal", "charla", "saludos", "saludoCumple", "monedas", "ascensos", "changas", "espias", "encargos", "eco", "compraventa", "catalogoAuto", "mercadosSolos", "mercadosEnHorario", "stickersAuto", "reglas", "plantilla", "redes", "voz", "horarioJuegos", "juegosApagados"];
 const PROPIAS = ["iniciativa", "diarioDesde", "horarioGrupo"];
-const QUEDAN = ["remoteJid", "isBanned", "apagadoDesde", "apagadoPor", "mensajesDesde", "mensajesPor", "pueblo", "grupoCerradoPorHorario", "horarioGrupoFalla", "catalogoMostrado", "catalogoMensaje"];
+const QUEDAN = ["remoteJid", "isBanned", "apagadoDesde", "apagadoPor", "mensajesDesde", "mensajesPor", "mensajesOnDesde", "pueblo", "grupoCerradoPorHorario", "horarioGrupoFalla", "catalogoMostrado", "catalogoMensaje"];
 // The texts' values in the group things come from.
 const TEXTOS_ALLA = { reglas: "Nada de spam", plantilla: "#vendo qué · precio", redes: JSON.stringify({ instagram: "losdesiempre" }), voz: "audios", horarioJuegos: "10:00-22:00", juegosApagados: JSON.stringify(["mines"]) };
 
@@ -198,9 +198,9 @@ test("la configuración: cada columna de un grupo dice si se trae tal cual, como
 
 test("copiarConfig: trae cada interruptor y texto, los roles del bot, los comandos bloqueados y las apps, en lugar de los de acá; si el bot anda, el pueblo y cómo están las cosas quedan como estaban, y el otro grupo también", async () => {
   configurarDistinto(VIEJO);
-  F.updateChat(VIEJO, { isBanned: 1, apagadoDesde: 5, apagadoPor: ANA, mensajesDesde: 5, mensajesPor: ANA, pueblo: 1, grupoCerradoPorHorario: 1, horarioGrupoFalla: 7, catalogoMostrado: 9, catalogoMensaje: "MSG allá" });
+  F.updateChat(VIEJO, { isBanned: 1, apagadoDesde: 5, apagadoPor: ANA, mensajesDesde: 5, mensajesPor: ANA, mensajesOnDesde: 3, pueblo: 1, grupoCerradoPorHorario: 1, horarioGrupoFalla: 7, catalogoMostrado: 9, catalogoMensaje: "MSG allá" });
   grupo(NUEVO, OTRO);
-  F.updateChat(NUEVO, { mensajesDesde: 9, mensajesPor: BETO, catalogoMostrado: 11, catalogoMensaje: "MSG acá" });
+  F.updateChat(NUEVO, { mensajesDesde: 9, mensajesPor: BETO, mensajesOnDesde: 7, catalogoMostrado: 11, catalogoMensaje: "MSG acá" });
   rol(VIEJO, ANA, "admin");
   rol(VIEJO, BETO, "mod", 2000);
   rol(NUEVO, CARO, "admin");
