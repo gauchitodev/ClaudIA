@@ -1471,6 +1471,27 @@ export function podarEnviosBot(antesDe) {
   return db.prepare(`DELETE FROM envios_bot WHERE fecha < ?`).run(antesDe).changes;
 }
 
+// The most messages the bot sent in one hour of the given days, every chat together, reactions and deletions aside.
+export function mayorHoraDeEnvios(fechas) {
+  if (!fechas.length) return 0;
+  const marcas = fechas.map(() => "?").join(", ");
+  return db.prepare(`SELECT SUM(mensajes) AS total FROM envios_bot WHERE fecha IN (${marcas}) AND tipo NOT IN ('reaccion', 'borrado') GROUP BY fecha, hora ORDER BY total DESC LIMIT 1`).get(...fechas)?.total || 0;
+}
+
+// ---------- the stretches connected to WhatsApp (lib/salud.js) ----------
+export const abrirTramo = (ahora) => db.prepare(`INSERT INTO conexion_tramos (desde, hasta) VALUES (?, ?)`).run(ahora, ahora).lastInsertRowid;
+export const estirarTramo = (id, ahora) => db.prepare(`UPDATE conexion_tramos SET hasta = ? WHERE id = ?`).run(ahora, id);
+export const cerrarTramo = (id, hasta, fin) => db.prepare(`UPDATE conexion_tramos SET hasta = ?, fin = ? WHERE id = ?`).run(hasta, fin, id);
+export const ultimoTramo = () => db.prepare(`SELECT id, desde, hasta, fin FROM conexion_tramos ORDER BY id DESC LIMIT 1`).get() || null;
+// The stretches that reach past a moment, in order, each with when the very first one began (primero).
+export const tramosDesde = (limite) => db.prepare(`SELECT id, desde, hasta, fin, (SELECT MIN(desde) FROM conexion_tramos) AS primero FROM conexion_tramos WHERE hasta >= ? ORDER BY id`).all(limite);
+export const anotarRechazo = (cuando, codigo) => db.prepare(`INSERT INTO conexion_rechazos (cuando, codigo) VALUES (?, ?)`).run(cuando, codigo);
+export const rechazosDesde = (limite) => db.prepare(`SELECT cuando, codigo FROM conexion_rechazos WHERE cuando >= ? ORDER BY cuando`).all(limite);
+export function podarConexion(antesDe) {
+  db.prepare(`DELETE FROM conexion_tramos WHERE hasta < ?`).run(antesDe);
+  db.prepare(`DELETE FROM conexion_rechazos WHERE cuando < ?`).run(antesDe);
+}
+
 // ---------- the resends the bot couldn't make (lib/reenvios.js) ----------
 // Why one was missing is one of these columns, and nothing else: it goes into the SQL.
 const CAUSAS_DE_REENVIO = new Set(["antes_de_arrancar", "tarde", "reciente"]);

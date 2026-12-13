@@ -321,6 +321,7 @@ _Para moderadores y admins. Se abre con `.menu admins`, `.menu admin`, `.menu mo
 | `.usos` 📈 | Qué comandos se usan más en el grupo, en los últimos 30 días. |
 | `.consumo` 🧮 | Solo admins: cuánto costó la IA del bot en los últimos 30 días, por modelo y con lo que daría el mes; .consumo 7 para otro período. |
 | `.estado` 🤖 | Estado del bot: conexión, IA, descargas, backups, batería. |
+| `.salud` 🩺 | Qué tan estable vengo y qué tan en riesgo está mi número, cada cosa de 0 a 100. |
 | `.bat` 🔋 | Solo admins: batería del teléfono o la tablet donde corre el bot (necesita Termux:API). |
 | `.economia [días]` 🪙 | Panel de UruCoins: circulación, entradas y salidas por rubro. |
 | `.evento <título> \| <opciones> \| <cierre>` 📊 | Solo admins: abre un mercado de apuestas. Ej: .evento Peñarol vs Nacional \| Peñarol \| Empate \| Nacional \| 20:30. Para un partido de .partidos: .evento partido 12 (el resultado a los 90 minutos) o .evento partido 12 pasa (quién pasa de fase), y el resultado lo cargo yo. |
