@@ -28,7 +28,7 @@ import { abrirSesion, borrarSesion } from "./lib/sesion.js";
 import qrcode from "qrcode-terminal";
 import txt from "./lib/strings.js";
 import { conexion } from "./lib/conexion.js";
-import { canalGuardado, canalDeEnlace } from "./lib/canal.js";
+import { resolverCanalDeConfig } from "./lib/canal.js";
 import { fueraDeDifusion } from "./lib/difusion.js";
 import { ponerParcheAlArrancar } from "./lib/parche-baileys.js";
 import { revisarAlArrancar } from "./lib/paquetes.js";
@@ -182,7 +182,7 @@ async function startBot() {
       intentosReconexion = 0;
       rechazosSeguidos = 0;
       reconectando = false;
-      resolverCanal();
+      resolverCanalDeConfig();
       // Who the owners are by LID, as WhatsApp says (lib/identidad.js), and again every so often.
       confirmarOwnersCadaTanto();
       conexion.horaConexion = horaConexion;
@@ -265,21 +265,6 @@ async function startBot() {
   });
 
   return conexion.client;
-}
-
-// Asks WhatsApp for the internal ID of the channel under [canal] in config.toml, from its invite link: the bot's
-// channel when the owner gave none with .mostrarcanal (lib/canal.js), which wins, so it isn't asked for then. Done once
-// per process; if it fails, the bot has no channel to show until the next start.
-async function resolverCanal() {
-  const enlace = configuracion.canalConfig?.enlace;
-  if (!enlace || conexion.canal || canalGuardado()) return;
-  try {
-    const { jid, nombre } = await canalDeEnlace(enlace, conexion.client);
-    conexion.canal = { jid, nombre: configuracion.canalConfig.nombre || nombre };
-    console.log(`📣 Canal del bot, el de config.toml: ${conexion.canal.nombre} (${jid})`);
-  } catch (e) {
-    console.error("[canal] no se pudo resolver el link del canal de config.toml:", e.message);
-  }
 }
 
 // Claudia's short-term memory, back from start-process.js's copy when this is a restart (lib/relevo-memoria.js). Before

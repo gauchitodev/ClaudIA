@@ -414,7 +414,9 @@ _Solo para el owner del bot. Se abre con `.menu owner`, `.menu dueno`._
 | `.setmarry @a @b` 💍 | Casa a una pareja de una; con "\| 3 días", desde hace cuánto. |
 | `.leave` 👋🏻 | El bot se saldrá del grupo. |
 | `.menciones on\|off` 👤 | Que en el grupo anden los arrobazos a todos (.tagall, .tagall2, .ht, .ht2, los de Claudia y los de las encuestas); apagados, solo los hace el owner. |
-| `.mostrarcanal on\|off` 📣 | Que en el grupo lo que contesto a un comando y los archivos que mando salgan como reenviados desde el canal del bot; lo que charlo, no. .mostrarcanal &lt;link del canal&gt; lo elige (si no, es el de config.toml), y sin nada dice cómo está. |
+| `.mostrarcanal on\|off` 📣 | Que en el grupo lo que contesto a un comando y los archivos que mando salgan como reenviados desde el canal del bot; lo que charlo, no. Viene apagado, y sin nada dice cómo está. |
+| `.setcanal <link del canal>` 📣 | Elige el canal del bot, el que muestra .mostrarcanal (si no, es el de config.toml); sin link, dice cuál es. |
+| `.rmcanal` 📣 | Saca el canal elegido con .setcanal y vuelve al de config.toml, si hay. También .delcanal. |
 | `.avisartodos <texto>` 📣 | El mismo aviso a todos los grupos, de a uno y con pausa; .avisartodos cancelar lo corta. |
 | `.join <link>` ➕ | Mete al bot en un grupo por su link de invitación. |
 | `.bloquear @mención` 🚫 | Bloquea a esa persona en WhatsApp (o por su número); .desbloquear lo deshace. |

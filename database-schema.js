@@ -1322,8 +1322,9 @@ export function ponerAlDia(db) {
   // The owner's notices (lib/avisos.js): when each kind last went out, for its throttle. In memory, an update forgot
   // it, and a notice held back for six hours could come again right after one.
   db.exec(`CREATE TABLE IF NOT EXISTS avisos_owner (clave TEXT PRIMARY KEY, ultimo INTEGER NOT NULL)`);
-  // The bot's WhatsApp channel as the owner gave it with .mostrarcanal <link> (lib/canal.js): one row at most, with its
-  // link, the id and name WhatsApp gave for it then, and since when. Without it, config.toml's [canal] is the bot's.
+  // The bot's WhatsApp channel as the owner chose it with .setcanal <link> (lib/canal.js): one row at most, with its
+  // link, the id and name WhatsApp gave for it then, and since when; .rmcanal deletes it. Without it, config.toml's
+  // [canal] is the bot's.
   db.exec(`CREATE TABLE IF NOT EXISTS canal_bot (id INTEGER PRIMARY KEY CHECK (id = 1), enlace TEXT NOT NULL, jid TEXT NOT NULL, nombre TEXT NOT NULL, desde INTEGER NOT NULL)`);
   // The quick rounds' cap (lib/tope-juegos.js): when each person started each of their rounds in a group, the ones
   // still inside its window, and until when they were told they're resting. In memory, every restart forgave

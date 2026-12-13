@@ -68,7 +68,7 @@ test("textoRedes y el prompt: la lista en orden, una sola, el canal del bot por 
   configuracion.canalConfig = { enlace: "https://whatsapp.com/channel/BOT" };
   try {
     assert.match(R.textoRedes(C), /\n📣 Canal de WhatsApp: https:\/\/whatsapp\.com\/channel\/BOT$/);
-    // the one the owner gave with .mostrarcanal, over config.toml's (lib/canal.js)
+    // the one the owner chose with .setcanal, over config.toml's (lib/canal.js)
     Canal.guardarCanal({ enlace: "https://whatsapp.com/channel/DELOWNER", jid: "120363000000000795@newsletter", nombre: "Del owner" });
     assert.match(R.textoRedes(C), /\n📣 Canal de WhatsApp: https:\/\/whatsapp\.com\/channel\/DELOWNER$/);
     R.fijarRed(C, "canal", "https://whatsapp.com/channel/GRUPO");

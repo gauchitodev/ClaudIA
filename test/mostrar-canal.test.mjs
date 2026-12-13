@@ -7,9 +7,10 @@ import { configuracion } from "../lib/configuracion.js";
 // .mostrarcanal (plugins/owner-mostrar-canal.js, lib/canal.js): the bot's channel, as "forwarded from the channel", on
 // what the bot sends in a group where the owner switched it on: what answers a command, and the files. Never on what
 // Claudia says as herself, so that she still reads as one of the group. SawBot put its author's channel on nearly
-// every message.
+// every message. The channel: .setcanal <link> chooses it and .rmcanal takes it away (plugins/owner-set-canal.js,
+// plugins/owner-rm-canal.js), and without one chosen it's config.toml's [canal].
 
-let F, C, E, R, plugin;
+let F, C, E, R, plugin, Set, Rm;
 const GRUPO = "120363000000000701@g.us";
 const OTRO = "120363000000000702@g.us";
 const PRIVADO = "59899000701@s.whatsapp.net";
@@ -17,6 +18,7 @@ const OWNER = "300000000000799@lid";
 const CANAL = { jid: "120363000000000799@newsletter", nombre: "Novedades de Claudia" };
 const ENLACE = "https://whatsapp.com/channel/0029VaCLAUDIA";
 const DE_CONFIG = { jid: "120363000000000798@newsletter", nombre: "El de config.toml" };
+const CONFIG_ENLACE = "https://whatsapp.com/channel/0029VaDELCONFIG";
 const QUE_LLEVA = "lo que contesto a un comando y los archivos que mando salen como reenviados desde él. Lo que charlo, no";
 const ritmoReal = {};
 const canalConfigReal = configuracion.canalConfig;
@@ -27,6 +29,8 @@ before(async () => {
   E = await import("../lib/envios.js");
   R = await import("../lib/ritmo.js");
   plugin = (await import("../plugins/owner-mostrar-canal.js")).default;
+  Set = (await import("../plugins/owner-set-canal.js")).default;
+  Rm = (await import("../plugins/owner-rm-canal.js")).default;
   ritmoReal.MIN_ENTRE_MENSAJES_MS = R.RITMO.MIN_ENTRE_MENSAJES_MS;
   R.RITMO.MIN_ENTRE_MENSAJES_MS = 20;
   for (const chat of [GRUPO, OTRO, PRIVADO]) F.initDataDB({ chat, sender: "300000000000701@lid", senderJid: "", pushName: "Ana" });
@@ -70,7 +74,7 @@ test("un grupo nuevo arranca sin el canal del bot", () => {
   assert.equal(F.getChat("120363000000000703@g.us").mostrarCanal, 0);
 });
 
-test("el canal del bot: el que dio el owner manda sobre el de config.toml, que vale cuando WhatsApp lo encontró", () => {
+test("el canal del bot: el que eligió el owner manda sobre el de config.toml, que vale cuando WhatsApp lo encontró", () => {
   assert.equal(C.canalDelBot(), null, "sin ninguno, nada");
   assert.equal(C.enlaceDelCanal(), "");
   configuracion.canalConfig = { enlace: "https://whatsapp.com/channel/DELCONFIG", nombre: "" };
@@ -178,7 +182,7 @@ test("lib/envios.js: lleva el canal lo que contesta a un comando, también desde
   );
 });
 
-// .mostrarcanal as the dispatcher runs it for the owner: what it answered, by text.
+// The owner's commands as the dispatcher runs them: what they answered, by text.
 const pedidos = [];
 function clienteDelOwner() {
   const client = clienteFalso();
@@ -187,75 +191,174 @@ function clienteDelOwner() {
     pedidos.push([tipo, codigo]);
     if (codigo === "0029VaCLAUDIA") return { id: CANAL.jid, name: CANAL.nombre };
     if (codigo === "0029VaSINNOMBRE") return { id: "120363000000000796@newsletter", thread_metadata: {} };
+    if (codigo === "0029VaDELCONFIG") return { id: DE_CONFIG.jid, thread_metadata: { name: { text: "Novedades (el real)" } } };
     throw new Error("not-found");
   };
   return client;
 }
-async function mostrarcanal(client, chat, texto = "") {
+async function correr(p, client, chat, texto = "") {
   const args = texto.split(/\s+/).filter(Boolean);
-  await plugin.run({ chat, sender: OWNER, isGroup: chat.endsWith("@g.us") }, { client, args, text: args.join(" "), chat: F.getChat(chat) || {}, usedPrefix: "." });
+  await p.run({ chat, sender: OWNER, isGroup: chat.endsWith("@g.us") }, { client, args, text: args.join(" "), chat: F.getChat(chat) || {}, usedPrefix: "." });
   return globalThis.enviados.at(-1).msg.text;
 }
+const mostrarcanal = (client, chat, texto) => correr(plugin, client, chat, texto);
+const setcanal = (client, chat, texto) => correr(Set, client, chat, texto);
+const rmcanal = (client, chat, texto) => correr(Rm, client, chat, texto);
+const ELEGIR = "elegilo con .setcanal <link del canal>";
+const SIN_NOMBRE = "https://whatsapp.com/channel/0029VaSINNOMBRE";
 
-test(".mostrarcanal: solo del owner; sin canal, pide el link y no prende nada", async () => {
+test(".mostrarcanal: el interruptor del owner, grupo por grupo y apagado de entrada; prende aunque no haya canal, y un link va con .setcanal", async () => {
   assert.deepEqual([plugin.cmd, plugin.onlyOwner, plugin.onlyGroup], [["mostrarcanal"], true, undefined]);
   const client = clienteDelOwner();
-  assert.equal(await mostrarcanal(client, GRUPO), "📣 Todavía no tengo canal: pasame su link con .mostrarcanal https://whatsapp.com/channel/…, y lo prendo acá.");
-  assert.equal(await mostrarcanal(client, GRUPO, "on"), "❌ Todavía no sé cuál es el canal del bot: pasame su link con .mostrarcanal https://whatsapp.com/channel/…, y lo prendo acá.");
-  assert.equal(F.getChat(GRUPO).mostrarCanal, 0);
-  assert.equal(await mostrarcanal(client, PRIVADO), "📣 Todavía no tengo canal: pasame su link con .mostrarcanal https://whatsapp.com/channel/…; después se prende en cada grupo con .mostrarcanal on.");
-  const uso = "Usá .mostrarcanal on o .mostrarcanal off en un grupo, o .mostrarcanal <link del canal> para elegirlo. Sin nada, te digo cómo está.";
-  assert.equal(await mostrarcanal(client, GRUPO, "https://chat.whatsapp.com/ABCDEF123"), uso, "el link de un grupo no es un canal");
+  assert.equal(await mostrarcanal(client, GRUPO), `📣 En este grupo está apagado, pero todavía no hay canal: ${ELEGIR}.`);
+  assert.equal(await mostrarcanal(client, GRUPO, "on"), `📣 Listo, prendido en este grupo, pero todavía no hay canal: ${ELEGIR} y empieza a salir.`);
+  assert.equal(F.getChat(GRUPO).mostrarCanal, 1);
+  assert.equal(await mostrarcanal(client, GRUPO, "on"), `📣 Ya estaba prendido en este grupo, pero todavía no hay canal: ${ELEGIR} y empieza a salir.`);
+  assert.equal(await mostrarcanal(client, GRUPO), `📣 En este grupo está prendido, pero todavía no hay canal: ${ELEGIR}.`);
+  // A link here only points to .setcanal: nothing is asked of WhatsApp, kept or switched on.
+  pedidos.length = 0;
+  const alSetcanal = "📣 El canal se elige con .setcanal <link del canal>; .mostrarcanal on u off lo muestra o no en cada grupo.";
+  assert.equal(await mostrarcanal(client, OTRO, ENLACE), alSetcanal);
+  assert.equal(await mostrarcanal(client, OTRO, `on ${ENLACE}`), alSetcanal);
+  assert.deepEqual([pedidos, C.canalGuardado(), F.getChat(OTRO).mostrarCanal], [[], null, 0]);
+  const uso = "Usá .mostrarcanal on o .mostrarcanal off en un grupo; sin nada, te digo cómo está. El canal se elige con .setcanal <link del canal>.";
   assert.equal(await mostrarcanal(client, GRUPO, "prendelo"), uso);
-  pedidos.length = 0;
-  assert.equal(await mostrarcanal(client, GRUPO, "https://whatsapp.com/channel/0029VaNOESTA"), "❌ WhatsApp no me dio ese canal. Fijate que el link sea el de un canal (https://whatsapp.com/channel/…) y probá de nuevo.");
-  assert.deepEqual(pedidos, [["invite", "0029VaNOESTA"]]);
-  assert.deepEqual([C.canalGuardado(), F.getChat(GRUPO).mostrarCanal], [null, 0], "si WhatsApp no lo da, nada cambia");
-});
-
-test(".mostrarcanal <link> en un grupo: elige el canal y lo prende ahí; on, off y cómo está", async () => {
-  const client = clienteDelOwner();
-  pedidos.length = 0;
-  assert.equal(await mostrarcanal(client, GRUPO, "https://www.whatsapp.com/channel/0029VaCLAUDIA/45"), `📣 Listo: el canal del bot es *Novedades de Claudia*. En este grupo, ${QUE_LLEVA}. En otro grupo se prende con .mostrarcanal on.`);
-  assert.deepEqual(pedidos, [["invite", "0029VaCLAUDIA"]]);
-  assert.deepEqual(C.canalGuardado(), { enlace: ENLACE, ...CANAL, desde: C.canalGuardado().desde }, "el link, limpio");
-  assert.deepEqual([F.getChat(GRUPO).mostrarCanal, F.getChat(OTRO).mostrarCanal], [1, 0]);
-  assert.equal(await mostrarcanal(client, GRUPO), `📣 En este grupo muestro el canal *Novedades de Claudia* (${ENLACE}): ${QUE_LLEVA}. .mostrarcanal off lo saca.`);
-  assert.equal(await mostrarcanal(client, GRUPO, "on"), "📣 Ya estaba así: en este grupo muestro el canal *Novedades de Claudia*.");
+  assert.equal(await mostrarcanal(client, GRUPO, "https://chat.whatsapp.com/ABCDEF123"), uso, "el link de un grupo no es un canal");
   assert.equal(await mostrarcanal(client, GRUPO, "off"), "📣 Listo: en este grupo ya no muestro el canal.");
   assert.equal(F.getChat(GRUPO).mostrarCanal, 0);
   assert.equal(await mostrarcanal(client, GRUPO, "off"), "📣 Ya estaba así: en este grupo no muestro el canal.");
-  assert.equal(await mostrarcanal(client, GRUPO), `📣 En este grupo no muestro el canal *Novedades de Claudia* (${ENLACE}). .mostrarcanal on lo prende.`);
-  assert.equal(await mostrarcanal(client, OTRO, "Sí!"), `📣 Listo: en este grupo muestro el canal *Novedades de Claudia*: ${QUE_LLEVA}. .mostrarcanal off lo saca.`);
-  assert.equal(F.getChat(OTRO).mostrarCanal, 1);
-  // The link counts wherever it comes: ".mostrarcanal on <link>" is what one writes too.
-  await mostrarcanal(client, GRUPO, "off");
-  F.db.prepare(`DELETE FROM canal_bot`).run();
-  assert.equal(await mostrarcanal(client, GRUPO, `on ${ENLACE}`), `📣 Listo: el canal del bot es *Novedades de Claudia*. En este grupo, ${QUE_LLEVA}. En otro grupo se prende con .mostrarcanal on.`);
-  assert.deepEqual([C.canalGuardado()?.jid, F.getChat(GRUPO).mostrarCanal], [CANAL.jid, 1]);
+  assert.equal(F.getChat(GRUPO).mostrarCanal, 0);
 });
 
-test(".mostrarcanal por privado: dice el canal y en qué grupos se ve; on y off van en cada grupo", async () => {
+test(".mostrarcanal con canal: on, off y cómo está; por privado, el canal y en qué grupos se ve", async () => {
   const client = clienteDelOwner();
-  assert.equal(await mostrarcanal(client, PRIVADO, "https://whatsapp.com/channel/0029VaCLAUDIA"), "📣 Listo: el canal del bot es *Novedades de Claudia*. Se prende en cada grupo con .mostrarcanal on.");
-  assert.equal(F.getChat(PRIVADO).mostrarCanal, 0, "por privado no prende nada");
-  assert.equal(await mostrarcanal(client, PRIVADO), `📣 El canal del bot es *Novedades de Claudia* (${ENLACE}). No lo muestro en ningún grupo: se prende en cada uno con .mostrarcanal on.`);
+  assert.equal(await mostrarcanal(client, PRIVADO), `📣 Todavía no hay canal: ${ELEGIR}. Después se prende en cada grupo con .mostrarcanal on.`);
+  await mostrarcanal(client, OTRO, "on");
+  assert.equal(await mostrarcanal(client, PRIVADO), `📣 Todavía no hay canal: ${ELEGIR}. Está prendido en *Los de siempre*, y ahí sale apenas haya uno.`);
+  await mostrarcanal(client, OTRO, "off");
+  C.guardarCanal({ enlace: ENLACE, ...CANAL });
+  assert.equal(await mostrarcanal(client, GRUPO), `📣 En este grupo no muestro el canal *Novedades de Claudia* (${ENLACE}). .mostrarcanal on lo prende.`);
+  assert.equal(await mostrarcanal(client, GRUPO, "on"), `📣 Listo: en este grupo muestro el canal *Novedades de Claudia*: ${QUE_LLEVA}. .mostrarcanal off lo saca.`);
+  assert.equal(F.getChat(GRUPO).mostrarCanal, 1);
+  assert.equal(await mostrarcanal(client, GRUPO, "on"), "📣 Ya estaba así: en este grupo muestro el canal *Novedades de Claudia*.");
+  assert.equal(await mostrarcanal(client, GRUPO), `📣 En este grupo muestro el canal *Novedades de Claudia* (${ENLACE}): ${QUE_LLEVA}. .mostrarcanal off lo saca.`);
+  assert.equal(await mostrarcanal(client, PRIVADO), `📣 El canal del bot es *Novedades de Claudia* (${ENLACE}). Lo muestro en *Ventas del barrio*.`);
+  assert.equal(await mostrarcanal(client, OTRO, "Sí!"), `📣 Listo: en este grupo muestro el canal *Novedades de Claudia*: ${QUE_LLEVA}. .mostrarcanal off lo saca.`);
+  assert.equal(await mostrarcanal(client, PRIVADO), `📣 El canal del bot es *Novedades de Claudia* (${ENLACE}). Lo muestro en *Ventas del barrio*, *Los de siempre*.`);
   assert.equal(await mostrarcanal(client, PRIVADO, "on"), "📣 Se prende grupo por grupo: mandá .mostrarcanal on en el grupo.");
   assert.equal(await mostrarcanal(client, PRIVADO, "off"), "📣 Se prende grupo por grupo: mandá .mostrarcanal off en el grupo.");
-  await mostrarcanal(client, OTRO, "on");
-  assert.equal(await mostrarcanal(client, PRIVADO), `📣 El canal del bot es *Novedades de Claudia* (${ENLACE}). Lo muestro en *Los de siempre*.`);
-  await mostrarcanal(client, GRUPO, "on");
-  assert.equal(await mostrarcanal(client, PRIVADO), `📣 El canal del bot es *Novedades de Claudia* (${ENLACE}). Lo muestro en *Ventas del barrio*, *Los de siempre*.`);
-  assert.equal(await mostrarcanal(client, PRIVADO, "https://whatsapp.com/channel/0029VaSINNOMBRE"), "📣 Listo: el canal del bot es https://whatsapp.com/channel/0029VaSINNOMBRE. Ya lo muestro en 2 grupos, y en otro se prende con .mostrarcanal on.", "sin nombre, por su link");
-  assert.equal(await mostrarcanal(client, GRUPO), `📣 En este grupo muestro el canal https://whatsapp.com/channel/0029VaSINNOMBRE: ${QUE_LLEVA}. .mostrarcanal off lo saca.`);
+  assert.equal(F.getChat(PRIVADO).mostrarCanal, 0, "por privado no prende nada");
   await mostrarcanal(client, GRUPO, "off");
-  assert.equal(await mostrarcanal(client, PRIVADO, "https://whatsapp.com/channel/0029VaCLAUDIA"), "📣 Listo: el canal del bot es *Novedades de Claudia*. Ya lo muestro en un grupo, y en otro se prende con .mostrarcanal on.");
+  await mostrarcanal(client, OTRO, "off");
+  assert.equal(await mostrarcanal(client, PRIVADO), `📣 El canal del bot es *Novedades de Claudia* (${ENLACE}). No lo muestro en ningún grupo: se prende en cada uno con .mostrarcanal on.`);
+  // One WhatsApp gave no name, by its link.
+  C.guardarCanal({ enlace: SIN_NOMBRE, jid: "120363000000000796@newsletter", nombre: "" });
+  assert.equal(await mostrarcanal(client, GRUPO, "on"), `📣 Listo: en este grupo muestro el canal ${SIN_NOMBRE}: ${QUE_LLEVA}. .mostrarcanal off lo saca.`);
+  assert.equal(await mostrarcanal(client, GRUPO), `📣 En este grupo muestro el canal ${SIN_NOMBRE}: ${QUE_LLEVA}. .mostrarcanal off lo saca.`);
 });
 
-test("el canal de config.toml sirve sin que el owner dé uno, y .mostrarcanal lo dice", async () => {
-  configuracion.canalConfig = { enlace: "https://whatsapp.com/channel/DELCONFIG", nombre: "" };
-  conexion.canal = DE_CONFIG;
+test(".setcanal <link>: elige el canal del bot, desde un grupo o por privado, sin prenderlo en ningún grupo; sin link, dice cuál es", async (t) => {
+  const errores = [];
+  t.mock.method(console, "error", (...a) => errores.push(a.join(" ")));
+  assert.deepEqual([Set.cmd, Set.onlyOwner, Set.onlyGroup], [["setcanal"], true, undefined]);
   const client = clienteDelOwner();
+  assert.equal(await setcanal(client, PRIVADO), "📣 Todavía no hay canal: .setcanal https://whatsapp.com/channel/… lo elige.");
+  pedidos.length = 0;
+  assert.equal(await setcanal(client, GRUPO, "https://www.whatsapp.com/channel/0029VaCLAUDIA/45"), "📣 Listo: el canal del bot es *Novedades de Claudia*. En este grupo se prende con .mostrarcanal on.");
+  assert.deepEqual(pedidos, [["invite", "0029VaCLAUDIA"]]);
+  assert.deepEqual(C.canalGuardado(), { enlace: ENLACE, ...CANAL, desde: C.canalGuardado().desde }, "el link, limpio");
+  assert.equal(F.getChat(GRUPO).mostrarCanal, 0, "no prende nada");
+  assert.equal(await setcanal(client, GRUPO), `📣 El canal del bot es *Novedades de Claudia* (${ENLACE}), elegido con .setcanal. .setcanal <link del canal> lo cambia y .rmcanal lo saca.`);
+  F.updateChat(GRUPO, { mostrarCanal: 1 });
+  assert.equal(await setcanal(client, GRUPO, `el nuestro: ${ENLACE}`), "📣 Listo: el canal del bot es *Novedades de Claudia*. En este grupo ya lo muestro.");
+  assert.equal(await setcanal(client, PRIVADO, ENLACE), "📣 Listo: el canal del bot es *Novedades de Claudia*. Lo muestro en un grupo.");
+  F.updateChat(OTRO, { mostrarCanal: 1 });
+  assert.equal(await setcanal(client, PRIVADO, SIN_NOMBRE), `📣 Listo: el canal del bot es ${SIN_NOMBRE}. Lo muestro en 2 grupos.`, "sin nombre, por su link");
+  assert.equal(C.canalGuardado().jid, "120363000000000796@newsletter", "uno solo: el nuevo reemplaza al anterior");
+  assert.equal(F.getChat(PRIVADO).mostrarCanal, 0);
+  // What isn't a channel's link, or one WhatsApp doesn't give, changes nothing.
+  pedidos.length = 0;
+  assert.equal(await setcanal(client, PRIVADO, "https://chat.whatsapp.com/ABCDEF123"), "Pasame el link del canal: .setcanal https://whatsapp.com/channel/…");
+  assert.equal(await setcanal(client, PRIVADO, "https://whatsapp.com/channel/0029VaNOESTA"), "❌ WhatsApp no me dio ese canal. Fijate que el link sea el de un canal (https://whatsapp.com/channel/…) y probá de nuevo.");
+  assert.deepEqual(pedidos, [["invite", "0029VaNOESTA"]]);
+  assert.equal(C.canalGuardado().jid, "120363000000000796@newsletter", "queda el que estaba");
+  assert.deepEqual(errores, ["[setcanal] WhatsApp no dio el canal: not-found"]);
+  F.updateChat(GRUPO, { mostrarCanal: 0 });
+  F.updateChat(OTRO, { mostrarCanal: 0 });
+  assert.equal(await setcanal(client, PRIVADO, ENLACE), "📣 Listo: el canal del bot es *Novedades de Claudia*. Todavía no lo muestro en ningún grupo: se prende en cada uno con .mostrarcanal on.");
+});
+
+test(".rmcanal (o .delcanal): saca el elegido y vuelve el de config.toml en el momento; sin otro no muestra ninguno, y los grupos quedan prendidos", async (t) => {
+  const dichos = [];
+  t.mock.method(console, "log", (...a) => dichos.push(a.join(" ")));
+  t.mock.method(console, "error", (...a) => dichos.push(a.join(" ")));
+  assert.deepEqual([Rm.cmd, Rm.onlyOwner, Rm.onlyGroup], [["rmcanal", "delcanal"], true, undefined]);
+  const client = clienteDelOwner();
+  assert.equal(await rmcanal(client, PRIVADO), "📣 No hay canal para sacar.");
+  configuracion.canalConfig = { enlace: CONFIG_ENLACE, nombre: "" };
+  assert.equal(await rmcanal(client, PRIVADO), `📣 No hay un canal elegido con .setcanal. El de config.toml (${CONFIG_ENLACE}) se saca de ahí.`);
+  // config.toml's, found on connect, is back at once, and the group stays as it was.
+  conexion.canal = DE_CONFIG;
+  C.guardarCanal({ enlace: ENLACE, ...CANAL });
+  F.updateChat(GRUPO, { mostrarCanal: 1 });
+  pedidos.length = 0;
+  assert.equal(await rmcanal(client, GRUPO), "📣 Listo: saqué *Novedades de Claudia*. Ahora uso el de config.toml, *El de config.toml*.");
+  assert.deepEqual([C.canalGuardado(), pedidos, F.getChat(GRUPO).mostrarCanal], [null, [], 1]);
+  assert.equal(marca(C.conCanal(GRUPO, { text: "hola" }, { deComando: true })), DE_CONFIG.jid);
+  // If WhatsApp didn't give it on connect, .rmcanal asks again.
+  conexion.canal = null;
+  C.guardarCanal({ enlace: ENLACE, ...CANAL });
+  assert.equal(await rmcanal(client, PRIVADO), "📣 Listo: saqué *Novedades de Claudia*. Ahora uso el de config.toml, *Novedades (el real)*.");
+  assert.deepEqual(pedidos, [["invite", "0029VaDELCONFIG"]]);
+  // Without another one, none; where it's on, it stays on and shows again with the next one.
+  conexion.canal = null;
+  configuracion.canalConfig = { enlace: "https://whatsapp.com/channel/0029VaROTO", nombre: "" };
+  C.guardarCanal({ enlace: SIN_NOMBRE, jid: "120363000000000796@newsletter", nombre: "" });
+  assert.equal(await rmcanal(client, PRIVADO), `📣 Listo: saqué ${SIN_NOMBRE}. No me queda otro canal, así que no muestro ninguno. En un grupo sigue prendido .mostrarcanal: ahí vuelve a salir cuando elijas otro con .setcanal <link del canal>.`);
+  assert.equal(dichos.at(-1), "[canal] no se pudo resolver el link del canal de config.toml: not-found");
+  assert.equal(marca(C.conCanal(GRUPO, { text: "hola" }, { deComando: true })), null);
+  configuracion.canalConfig = { enlace: "", nombre: "" };
+  F.updateChat(OTRO, { mostrarCanal: 1 });
+  C.guardarCanal({ enlace: ENLACE, ...CANAL });
+  assert.equal(await rmcanal(client, OTRO), "📣 Listo: saqué *Novedades de Claudia*. No me queda otro canal, así que no muestro ninguno. En 2 grupos sigue prendido .mostrarcanal: ahí vuelve a salir cuando elijas otro con .setcanal <link del canal>.");
+  await setcanal(client, PRIVADO, ENLACE);
+  assert.equal(marca(C.conCanal(GRUPO, { text: "hola" }, { deComando: true })), CANAL.jid);
+  F.updateChat(GRUPO, { mostrarCanal: 0 });
+  F.updateChat(OTRO, { mostrarCanal: 0 });
+  assert.equal(await rmcanal(client, PRIVADO), "📣 Listo: saqué *Novedades de Claudia*. No me queda otro canal, así que no muestro ninguno.");
+  assert.equal(C.canalGuardado(), null);
+});
+
+test("resolverCanalDeConfig: el canal de config.toml, aunque haya uno elegido; una vez, y con el nombre de config.toml si tiene", async (t) => {
+  const dichos = [];
+  t.mock.method(console, "log", (...a) => dichos.push(a.join(" ")));
+  t.mock.method(console, "error", (...a) => dichos.push(a.join(" ")));
+  const client = clienteDelOwner();
+  pedidos.length = 0;
+  assert.equal(await C.resolverCanalDeConfig(client), null, "sin link en config.toml, nada");
+  assert.deepEqual(pedidos, []);
+  configuracion.canalConfig = { enlace: "https://whatsapp.com/channel/0029VaROTO", nombre: "" };
+  assert.equal(await C.resolverCanalDeConfig(client), null, "si WhatsApp no lo da, nada");
+  assert.deepEqual(dichos, ["[canal] no se pudo resolver el link del canal de config.toml: not-found"]);
+  C.guardarCanal({ enlace: ENLACE, ...CANAL });
+  configuracion.canalConfig = { enlace: CONFIG_ENLACE, nombre: "" };
+  assert.deepEqual(await C.resolverCanalDeConfig(client), { jid: DE_CONFIG.jid, nombre: "Novedades (el real)" }, "aunque haya uno elegido");
+  assert.equal(dichos.at(-1), `📣 Canal de config.toml: Novedades (el real) (${DE_CONFIG.jid})`);
+  assert.deepEqual(C.canalDelBot(), { enlace: ENLACE, ...CANAL }, "y el elegido sigue mandando");
+  pedidos.length = 0;
+  assert.deepEqual(await C.resolverCanalDeConfig(client), { jid: DE_CONFIG.jid, nombre: "Novedades (el real)" });
+  assert.deepEqual(pedidos, [], "una vez que lo dio, no se lo pregunta más");
+  conexion.canal = null;
+  configuracion.canalConfig = { enlace: CONFIG_ENLACE, nombre: "Como en config.toml" };
+  assert.deepEqual(await C.resolverCanalDeConfig(client), { jid: DE_CONFIG.jid, nombre: "Como en config.toml" }, "el nombre de config.toml, sobre el de WhatsApp");
+});
+
+test("el canal de config.toml sirve sin que el owner elija uno, y .mostrarcanal y .setcanal lo dicen", async () => {
+  configuracion.canalConfig = { enlace: "https://whatsapp.com/channel/DELCONFIG", nombre: "" };
+  const client = clienteDelOwner();
+  assert.equal(await setcanal(client, PRIVADO), "📣 Todavía no hay canal: WhatsApp no me dio el de config.toml (https://whatsapp.com/channel/DELCONFIG). .setcanal <link del canal> elige uno.");
+  conexion.canal = DE_CONFIG;
   assert.equal(await mostrarcanal(client, GRUPO, "on"), `📣 Listo: en este grupo muestro el canal *El de config.toml*: ${QUE_LLEVA}. .mostrarcanal off lo saca.`);
   assert.equal(await mostrarcanal(client, GRUPO), `📣 En este grupo muestro el canal *El de config.toml* (https://whatsapp.com/channel/DELCONFIG): ${QUE_LLEVA}. .mostrarcanal off lo saca.`);
+  assert.equal(await setcanal(client, PRIVADO), "📣 El canal del bot es *El de config.toml* (https://whatsapp.com/channel/DELCONFIG), el de config.toml. .setcanal <link del canal> elige otro.");
 });
