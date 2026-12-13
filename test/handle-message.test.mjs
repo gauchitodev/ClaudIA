@@ -1736,10 +1736,10 @@ test("el despachador: lo que contesta a un comando lleva el canal del bot donde 
     F.updateChat(GRUPO, { mostrarCanal: 0 });
     F.db.prepare(`DELETE FROM canal_bot`).run();
   });
-  const canalDe = (e) => e?.msg?.contextInfo?.externalAdReply?.title ?? null;
+  const canalDe = (e) => e?.msg?.linkPreview?.title ?? null;
   globalThis.enviados = [];
   await llega(client, ANA, ".ecocanal").hecho;
-  assert.deepEqual(globalThis.enviados.map((e) => [e.msg?.text, canalDe(e)]), [["eco", "Novedades de Claudia"]]);
+  assert.deepEqual(globalThis.enviados.map((e) => [e.msg?.text, canalDe(e)]), [["eco\n\n📣 https://whatsapp.com/channel/0029VaCLAUDIA", "Novedades de Claudia"]]);
   await client.sendMessage(GRUPO, { text: "por mi cuenta" });
   assert.equal(canalDe(globalThis.enviados.at(-1)), null, "un texto fuera de un comando, no");
   F.updateChat(GRUPO, { mostrarCanal: 0 });

@@ -76,19 +76,20 @@ test("los archivos llevan la tarjeta de lib/configuracion.js, y la del canal del
     await client.sendFile(G, PNG, "foto.png", "una foto");
     const { msg } = globalThis.enviados.at(-1);
     fs.rmSync(msg.image.url, { force: true });
-    const { isForwarded, forwardedNewsletterMessageInfo, externalAdReply: tarjeta } = msg.contextInfo;
+    const { isForwarded, forwardedNewsletterMessageInfo, externalAdReply } = msg.contextInfo;
     assert.equal(isForwarded ?? forwardedNewsletterMessageInfo ?? null, null, "nunca como reenviado");
-    return tarjeta && { titulo: tarjeta.title, enlace: tarjeta.sourceUrl };
+    assert.equal(externalAdReply, undefined, "ni con la tarjeta de los anuncios: WhatsApp no entrega ese mensaje");
+    return msg.caption;
   };
-  assert.equal(await contexto(), undefined, "sin canal ni enlace, nada");
+  assert.equal(await contexto(), "una foto", "sin canal ni enlace, nada");
   configuracion.canalConfig = { enlace: "https://whatsapp.com/channel/0029VaCANAL121", nombre: "" };
   conexion.canal = { jid: "120363000000000121@newsletter", nombre: "Canal de Claudia" };
   configuracion.tarjetaGrupo = { titulo: "ClaudIA :)", cuerpo: "Unite al grupo", enlace: "https://chat.whatsapp.com/GRUPO" };
-  assert.deepEqual(await contexto(), { titulo: "ClaudIA :)", enlace: "https://chat.whatsapp.com/GRUPO" }, "con un canal, pero apagado en el grupo: la del grupo");
+  assert.equal(await contexto(), "una foto\n\nUnite al grupo: https://chat.whatsapp.com/GRUPO", "con un canal, pero apagado en el grupo: el link del grupo");
   F.initDataDB({ chat: G, sender: "300000000000121@lid", senderJid: "", pushName: "Ana" });
   F.updateChat(G, { mostrarCanal: 1 });
   t.after(() => F.updateChat(G, { mostrarCanal: 0 }));
-  assert.deepEqual(await contexto(), { titulo: "Canal de Claudia", enlace: "https://whatsapp.com/channel/0029VaCANAL121" }, "prendido en el grupo: la del canal, en lugar de la del grupo");
+  assert.equal(await contexto(), "una foto\n\n📣 https://whatsapp.com/channel/0029VaCANAL121", "prendido en el grupo: el del canal, en lugar del del grupo");
 });
 
 // main.js can't run here (it connects to WhatsApp): read as code (nodosQue), each socket it makes goes to

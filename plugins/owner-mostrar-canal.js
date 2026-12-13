@@ -1,5 +1,5 @@
 import { updateChat } from "../database-functions.js";
-import { canalConEnlace, canalDelBot, codigoDeCanal, gruposConCanal, nombreDeCanal } from "../lib/canal.js";
+import { canalConEnlace, canalDelBot, codigoDeCanal, gruposConCanal, nombreDeCanal, olvidarMostrado } from "../lib/canal.js";
 import { leerInterruptor } from "../lib/comandos.js";
 import { nombreDeGrupo } from "../lib/cache-grupos.js";
 
@@ -13,7 +13,7 @@ const plugin = {};
 plugin.cmd = ["mostrarcanal"];
 plugin.onlyOwner = true;
 
-const QUE_LLEVA = "lo que contesto a un comando y los archivos que mando llevan una tarjeta que lo abre. Lo que charlo, no";
+const QUE_LLEVA = "lo que contesto a un comando y las fotos, videos y documentos que mando llevan abajo el link que lo abre, como mucho una vez cada 10 minutos. Lo que charlo, no";
 
 plugin.run = async (m, { client, args = [], chat = {}, usedPrefix = "." }) => {
   const responder = (texto) => client.sendText(m.chat, texto, m);
@@ -54,7 +54,10 @@ plugin.run = async (m, { client, args = [], chat = {}, usedPrefix = "." }) => {
     if (estaba) updateChat(m.chat, { mostrarCanal: 0 });
     return responder(estaba ? "📣 Listo: en este grupo ya no muestro el canal." : "📣 Ya estaba así: en este grupo no muestro el canal.");
   }
-  if (!estaba) updateChat(m.chat, { mostrarCanal: 1 });
+  if (!estaba) {
+    updateChat(m.chat, { mostrarCanal: 1 });
+    olvidarMostrado(m.chat); // this very answer shows how it looks
+  }
   if (!canal) return responder(`📣 ${estaba ? "Ya estaba prendido" : "Listo, prendido"} en este grupo, pero todavía no hay canal: ${ELEGIR} y empieza a salir.`);
   if (estaba) return responder(`📣 Ya estaba así: en este grupo muestro el canal ${nombreDeCanal(canal)}.`);
   return responder(`📣 Listo: en este grupo muestro el canal ${nombreDeCanal(canal)}: ${QUE_LLEVA}. ${usedPrefix}mostrarcanal off lo saca.`);
