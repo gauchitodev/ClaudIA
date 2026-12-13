@@ -22,9 +22,6 @@ nvidiaApiKey = ""
 # API key de Cerebras. Último respaldo de IA; sin saldo cargado no responde. Opcional.
 cerebrasApiKey = ""
 
-# Texto con el que responde .faggi. Opcional. Para varias líneas usá comillas triples: textofaggi = """..."""
-textofaggi = ""
-
 # Mensajes en los grupos (opcional): "off" la deja en silencio en todos los grupos hasta que el dueño del bot
 # la prenda en uno con .claudia mensajes on; "on", hablando en todos. Sin la clave, cada grupo lo maneja con
 # .claudia mensajes on|off (solo el dueño). Cambiarla pide reiniciar el bot.
