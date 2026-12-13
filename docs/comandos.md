@@ -419,6 +419,7 @@ _Solo para el owner del bot. Se abre con `.menu owner`, `.menu dueno`._
 | `.menciones on\|off` 👤 | Que en el grupo anden los arrobazos a todos (.tagall, .tagall2, .ht, .ht2, los de Claudia y los de las encuestas); apagados, solo los hace el owner. |
 | `.setcanal <link del canal>` 📣 | Elige el canal del bot, el que muestra .mostrarcanal (si no, es el de config.toml); sin link, dice cuál es. |
 | `.rmcanal` 📣 | Saca el canal elegido con .setcanal y vuelve al de config.toml, si hay. También .delcanal. |
+| `.setcanaltag [texto]` 📣 | Lo que sale arriba de lo reenviado desde el canal (donde está .canalreenviado on) en lugar del nombre del canal, como .setcanaltag HOLAAAAAA; sin texto, vuelve al nombre del canal. Sigue aunque cambies de canal. |
 | `.avisartodos <texto>` 📣 | El mismo aviso a todos los grupos, de a uno y con pausa; .avisartodos cancelar lo corta. |
 | `.join <link>` ➕ | Mete al bot en un grupo por su link de invitación. |
 | `.bloquear @mención` 🚫 | Bloquea a esa persona en WhatsApp (o por su número); .desbloquear lo deshace. |

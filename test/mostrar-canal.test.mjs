@@ -12,7 +12,7 @@ import { configuracion } from "../lib/configuracion.js";
 // (.canalreenviado, plugins/grupo-canal-reenviado.js), it goes out as forwarded from the channel instead, as it did
 // before the link.
 
-let F, C, E, R, plugin, Set, Rm, Reenviado;
+let F, C, E, R, plugin, Set, Rm, Reenviado, Tag;
 const GRUPO = "120363000000000701@g.us";
 const OTRO = "120363000000000702@g.us";
 const PRIVADO = "59899000701@s.whatsapp.net";
@@ -37,6 +37,7 @@ before(async () => {
   Reenviado = (await import("../plugins/grupo-canal-reenviado.js")).default;
   Set = (await import("../plugins/owner-set-canal.js")).default;
   Rm = (await import("../plugins/owner-rm-canal.js")).default;
+  Tag = (await import("../plugins/owner-set-canal-tag.js")).default;
   cadaReal = C.MOSTRAR_CANAL.CADA_MS;
   ritmoReal.MIN_ENTRE_MENSAJES_MS = R.RITMO.MIN_ENTRE_MENSAJES_MS;
   R.RITMO.MIN_ENTRE_MENSAJES_MS = 20;
@@ -48,11 +49,13 @@ after(() => {
   configuracion.canalConfig = canalConfigReal;
   conexion.canal = null;
 });
-// Each test starts with no channel, from anywhere, and with it off in every chat, as its link when it's on.
+// Each test starts with no channel, from anywhere, and with it off in every chat, as its link when it's on, and with
+// the channel's own name on top of what's forwarded.
 beforeEach(() => {
   C.olvidarMostrado();
   C.MOSTRAR_CANAL.CADA_MS = 0; // on every message, but in the test of how often
   F.db.prepare(`DELETE FROM canal_bot`).run();
+  F.db.prepare(`DELETE FROM canal_etiqueta`).run();
   conexion.canal = null;
   configuracion.canalConfig = { enlace: "", nombre: "" };
   for (const chat of [GRUPO, OTRO, PRIVADO]) F.updateChat(chat, { mostrarCanal: 0, canalReenviado: 0 });
@@ -514,4 +517,60 @@ test(".canalreenviado: de los admins, grupo por grupo y apagado de entrada; cóm
     await reenviar("dale"),
     "Usá .canalreenviado on para que el canal salga como reenviado, con «Forwarded», en cada respuesta, o .canalreenviado off para su link abajo, como mucho una vez cada 10 minutos; sin nada, te digo cómo está.",
   );
+});
+
+// SawBot showed «HOLAAAAAA» on top of what it forwarded from its channel: WhatsApp shows the name the message brings.
+// .setcanaltag puts the owner's there, in place of the channel's; tapping it still opens the channel.
+test(".setcanaltag: lo que sale arriba de lo reenviado, del owner, tal como lo escribió; solo, vuelve al nombre del canal", async () => {
+  assert.deepEqual([Tag.cmd, Tag.onlyOwner, Tag.onlyAdmin, Tag.onlyGroup], [["setcanaltag"], true, undefined, undefined]);
+  const client = clienteDelOwner();
+  const tag = (texto) => correr(Tag, client, PRIVADO, texto);
+  const SE_VE = "Se ve donde el canal sale reenviado (.canalreenviado on); .setcanaltag solo vuelve al nombre del canal.";
+  const SIN_CANAL = " Todavía no hay canal: elegilo con .setcanal <link del canal>.";
+  assert.equal(await tag(), `📣 Ya estaba así: arriba de lo reenviado desde el canal sale el nombre del canal. .setcanaltag <texto> pone otro.${SIN_CANAL}`);
+  assert.equal(await tag("HOLAAAAAA"), `📣 Listo: arriba de lo reenviado desde el canal sale «HOLAAAAAA». ${SE_VE}${SIN_CANAL}`, "se guarda aunque todavía no haya canal");
+  assert.equal(C.etiquetaDelCanal(), "HOLAAAAAA", "en mayúsculas, como lo escribió");
+  C.guardarCanal({ enlace: ENLACE, ...CANAL });
+  F.updateChat(GRUPO, { mostrarCanal: 1, canalReenviado: 1 });
+  const arriba = () => C.conCanal(GRUPO, { text: "Pong" }, { deComando: true }).contextInfo.forwardedNewsletterMessageInfo;
+  assert.deepEqual(arriba(), { newsletterJid: CANAL.jid, newsletterName: "HOLAAAAAA", serverMessageId: "" }, "cambia el nombre, no el canal que abre");
+  assert.equal(await tag("HOLAAAAAA"), "📣 Ya estaba así: arriba de lo reenviado desde el canal sale «HOLAAAAAA».");
+  assert.equal(await tag("Las novedades ✨"), `📣 Listo: arriba de lo reenviado desde el canal sale «Las novedades ✨» en vez de *${CANAL.nombre}*. ${SE_VE}`);
+  assert.equal(C.limpiarEtiqueta("  Las\n\n novedades   ✨ "), "Las novedades ✨", "en una línea, como se ve");
+  // Up to 100 characters, an emoji counting as one, though JavaScript's length counts 😀 as two.
+  assert.equal(await tag("A".repeat(101)), "Es muy largo: el nombre de arriba de lo reenviado puede tener hasta 100 caracteres.");
+  assert.equal(C.etiquetaDelCanal(), "Las novedades ✨", "y no cambia");
+  const CIEN = "😀".repeat(100);
+  assert.equal(CIEN.length, 200);
+  assert.match(await tag(CIEN), /^📣 Listo: /);
+  assert.equal(arriba().newsletterName, CIEN);
+  // The link at the foot, the other way, keeps the channel's name in its preview.
+  F.updateChat(GRUPO, { canalReenviado: 0 });
+  assert.equal(C.conCanal(GRUPO, { text: "Pong" }, { deComando: true }).linkPreview.title, CANAL.nombre);
+  // The bot's, not the channel's: config.toml's, after .rmcanal, carries it too.
+  F.updateChat(GRUPO, { canalReenviado: 1 });
+  await correr(Rm, client, PRIVADO);
+  conexion.canal = { ...DE_CONFIG };
+  assert.deepEqual(arriba(), { newsletterJid: DE_CONFIG.jid, newsletterName: CIEN, serverMessageId: "" });
+  assert.equal(await tag(), `📣 Listo: saqué «${CIEN}». Arriba de lo reenviado desde el canal vuelve a salir el nombre del canal, *${DE_CONFIG.nombre}*.`);
+  assert.deepEqual([C.etiquetaDelCanal(), arriba().newsletterName], ["", DE_CONFIG.nombre]);
+});
+
+test(".setcanal dice lo que sale arriba de lo reenviado, si el owner puso algo, y que sigue con el canal nuevo", async () => {
+  const client = clienteDelOwner();
+  C.guardarEtiqueta("HOLAAAAAA");
+  const ARRIBA = " Arriba de lo reenviado desde él sale «HOLAAAAAA» (.setcanaltag).";
+  conexion.canal = { ...DE_CONFIG };
+  configuracion.canalConfig = { enlace: "https://whatsapp.com/channel/0029VaDELCONFIG", nombre: "" };
+  assert.equal(await setcanal(client, PRIVADO), `📣 El canal del bot es *${DE_CONFIG.nombre}* (https://whatsapp.com/channel/0029VaDELCONFIG), el de config.toml. .setcanal <link del canal> elige otro.${ARRIBA}`);
+  assert.equal(
+    await setcanal(client, PRIVADO, ENLACE),
+    `📣 Listo: el canal del bot es *${CANAL.nombre}*. Todavía no lo muestro en ningún grupo: se prende en cada uno con .mostrarcanal on. Arriba de lo reenviado desde él sigue saliendo «HOLAAAAAA»: .setcanaltag solo vuelve a su nombre.`,
+  );
+  assert.equal(
+    await setcanal(client, GRUPO, ENLACE),
+    `📣 Listo: el canal del bot es *${CANAL.nombre}*. En este grupo se prende con .mostrarcanal on. Arriba de lo reenviado desde él sigue saliendo «HOLAAAAAA»: .setcanaltag solo vuelve a su nombre.`,
+  );
+  assert.equal(await setcanal(client, PRIVADO), `📣 El canal del bot es *${CANAL.nombre}* (${ENLACE}), elegido con .setcanal. .setcanal <link del canal> lo cambia y .rmcanal lo saca.${ARRIBA}`);
+  assert.equal(C.etiquetaDelCanal(), "HOLAAAAAA");
 });

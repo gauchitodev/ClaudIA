@@ -1331,6 +1331,10 @@ export function ponerAlDia(db) {
   // link, the id and name WhatsApp gave for it then, and since when; .rmcanal deletes it. Without it, config.toml's
   // [canal] is the bot's.
   db.exec(`CREATE TABLE IF NOT EXISTS canal_bot (id INTEGER PRIMARY KEY CHECK (id = 1), enlace TEXT NOT NULL, jid TEXT NOT NULL, nombre TEXT NOT NULL, desde INTEGER NOT NULL)`);
+  // What shows on top of what goes out as forwarded from that channel in place of its name, as the owner wrote it with
+  // .setcanaltag <text> (lib/canal.js): one row at most, apart from the channel, so it holds through .setcanal and
+  // .rmcanal; .setcanaltag alone deletes it, and the channel's name is back.
+  db.exec(`CREATE TABLE IF NOT EXISTS canal_etiqueta (id INTEGER PRIMARY KEY CHECK (id = 1), texto TEXT NOT NULL)`);
   // The quick rounds' cap (lib/tope-juegos.js): when each person started each of their rounds in a group, the ones
   // still inside its window, and until when they were told they're resting. In memory, every restart forgave
   // everyone: on a day the bot restarted twice, the flags trivia went on as if there were no cap.
