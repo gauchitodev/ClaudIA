@@ -33,6 +33,7 @@ import { fueraDeDifusion } from "./lib/difusion.js";
 import { ponerParcheAlArrancar } from "./lib/parche-baileys.js";
 import { revisarAlArrancar } from "./lib/paquetes.js";
 import { esperaTrasCierre, REEMPLAZADA, seRinde, contarRechazo, frenaPorRechazo, hayRed, horaCorta, callarRuidoSignal, RECONEXION } from "./lib/reconexion.js";
+import { anotarConexion, anotarCorte, iniciarSalud, sinRomper } from "./lib/salud.js";
 
 callarRuidoSignal();
 
@@ -128,6 +129,7 @@ async function startBot() {
     if (connection === "close") {
       conexion.botConectado = false;
       if (!conexion.horaCaida) conexion.horaCaida = Date.now();
+      sinRomper(anotarCorte, lastDisconnect?.error?.output?.statusCode);
     }
 
     if (!configuracion.numberBot && qr) {
@@ -179,6 +181,7 @@ async function startBot() {
       horaConexion = Date.now();
       conexion.botConectado = true;
       console.log(`🟢 ${horaCorta()} Conexión exitosa a WhatsApp`);
+      sinRomper(anotarConexion);
       intentosReconexion = 0;
       rechazosSeguidos = 0;
       reconectando = false;
@@ -292,6 +295,8 @@ process.on("unhandledRejection", (error) => {
 // On the way out (a restart to update, Ctrl+C, a crash), whatever is at stake in the casino's games goes back to its
 // owners: those games live in memory, and a restart used to swallow the coins. See lib/cierre.js.
 instalarDevolucionAlCerrar();
+// How long each connection lasts and how it ends, for .salud (lib/salud.js).
+iniciarSalud();
 
 // Pending items (download retries): checks every minute whether there's anything to run.
 iniciarPendientes();

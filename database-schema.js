@@ -1257,6 +1257,10 @@ export function ponerAlDia(db) {
     )
   `);
   db.exec(`CREATE INDEX IF NOT EXISTS idx_envios_bot_fecha ON envios_bot (fecha)`);
+  // Each stretch connected to WhatsApp, stretched every minute while it lasts, with how it ended, and the times WhatsApp
+  // turned the bot down: what .salud is made of (lib/salud.js).
+  db.exec(`CREATE TABLE IF NOT EXISTS conexion_tramos (id INTEGER PRIMARY KEY AUTOINCREMENT, desde INTEGER NOT NULL, hasta INTEGER NOT NULL, fin TEXT DEFAULT '')`);
+  db.exec(`CREATE TABLE IF NOT EXISTS conexion_rechazos (cuando INTEGER NOT NULL, codigo INTEGER NOT NULL)`);
   // The commands people use (lib/usos.js), by chat, day and command as typed: what the menu's "lo más usado" and .usos
   // are built from. Private chats share a single "privado" row, like envios_bot.
   db.exec(`
