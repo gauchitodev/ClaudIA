@@ -10,7 +10,7 @@ plugin.botAdmin = true;
 plugin.onlyAdmin = true;
 
 plugin.run = async (m, { client, groupMetadata, chat }) => {
-  const { isBanned, adminMode, adultMode, antiGroups, antiChannels, allAntiLinks, antiInstagram, antiTiktok, antiTelegram, antiLiveLocation, antiViewOnce, antiFlood, games, welcome, detect, antiDelete: del, reactions, mentions, mostrarCanal, preguntaDia, triviaRelampago, changas, espias, encargos, pueblo, eco, recapSemanal, horarioJuegos, casino, diversion, convertidores, compraventa, charla, saludos, saludoCumple, monedas, ascensos, horarioGrupo, horarioGrupoFalla, reglas, iniciativa, antiStatus, stickersAuto, voz, catalogoAuto, mercadosSolos, mercadosEnHorario } = chat;
+  const { isBanned, adminMode, adultMode, antiGroups, antiChannels, allAntiLinks, antiInstagram, antiTiktok, antiTelegram, antiLiveLocation, antiViewOnce, antiFlood, games, welcome, detect, antiDelete: del, reactions, mentions, mostrarCanal, canalReenviado, preguntaDia, triviaRelampago, changas, espias, encargos, pueblo, eco, recapSemanal, horarioJuegos, casino, diversion, convertidores, compraventa, charla, saludos, saludoCumple, monedas, ascensos, horarioGrupo, horarioGrupoFalla, reglas, iniciativa, antiStatus, stickersAuto, voz, catalogoAuto, mercadosSolos, mercadosEnHorario } = chat;
   // Once per person, as .roles: someone with a role under each of their ids came out twice. And as the group lists
   // them: a role under a number that moved on named whoever had it before.
   const roles = rolesPorPersona(m.chat, groupMetadata?.participants);
@@ -56,7 +56,8 @@ ${stickersAuto ? "✅" : "❌"} Stickers por su cuenta (.respuestastickers)
 ${welcome ? "✅" : "❌"} Welcome - Bye (.welcome)
 ${detect ? "✅" : "❌"} Alertas de grupo (.detect)
 ${mentions ? "✅" : "❌"} Uso de .tagall y ht (.menciones, solo el owner)
-${mostrarCanal ? "✅" : "❌"} El canal del bot en lo que contesto a comandos y en los archivos (.mostrarcanal, solo el owner)
+${mostrarCanal ? "✅" : "❌"} El canal del bot en lo que contesto a comandos y en los archivos (.mostrarcanal)
+${canalReenviado ? "✅" : "❌"} El canal como reenviado, con «Forwarded», en vez de su link (.canalreenviado)
 ${del ? "✅" : "❌"} Anti Eliminar Mensajes (.antieliminar)
 ${reactions ? "✅" : "❌"} Bot reacciona (.reacciones)
 ${preguntaDia ? "✅" : "❌"} Pregunta del día (.preguntadeldia)

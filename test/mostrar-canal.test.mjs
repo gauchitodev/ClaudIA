@@ -4,13 +4,15 @@ import { prepararBase, clienteFalso } from "./helpers.mjs";
 import { conexion } from "../lib/conexion.js";
 import { configuracion } from "../lib/configuracion.js";
 
-// .mostrarcanal (plugins/owner-mostrar-canal.js, lib/canal.js): the bot's channel, as its link, at the foot of
+// .mostrarcanal (plugins/grupo-mostrar-canal.js, lib/canal.js): the bot's channel, as its link, at the foot of
 // what the bot sends in a group where the owner switched it on: what answers a command, and the files. Never on what
 // Claudia says as herself, so that she still reads as one of the group. SawBot put its author's channel on nearly
 // every message. The channel: .setcanal <link> chooses it and .rmcanal takes it away (plugins/owner-set-canal.js,
-// plugins/owner-rm-canal.js), and without one chosen it's config.toml's [canal].
+// plugins/owner-rm-canal.js), and without one chosen it's config.toml's [canal]. Where a group's admins chose it
+// (.canalreenviado, plugins/grupo-canal-reenviado.js), it goes out as forwarded from the channel instead, as it did
+// before the link.
 
-let F, C, E, R, plugin, Set, Rm;
+let F, C, E, R, plugin, Set, Rm, Reenviado;
 const GRUPO = "120363000000000701@g.us";
 const OTRO = "120363000000000702@g.us";
 const PRIVADO = "59899000701@s.whatsapp.net";
@@ -19,7 +21,9 @@ const CANAL = { jid: "120363000000000799@newsletter", nombre: "Novedades de Clau
 const ENLACE = "https://whatsapp.com/channel/0029VaCLAUDIA";
 const DE_CONFIG = { jid: "120363000000000798@newsletter", nombre: "El de config.toml" };
 const CONFIG_ENLACE = "https://whatsapp.com/channel/0029VaDELCONFIG";
-const QUE_LLEVA = "lo que contesto a un comando y las fotos, videos y documentos que mando llevan abajo el link que lo abre, como mucho una vez cada 10 minutos. Lo que charlo, no";
+// What .mostrarcanal says carries the channel, as its link (the default) or as forwarded (.canalreenviado on).
+const CON_LINK = "lo que contesto a un comando y las fotos, videos y documentos que mando llevan abajo el link que lo abre, como mucho una vez cada 10 minutos. Lo que charlo, no. .mostrarcanal off lo saca, y .canalreenviado on lo muestra como reenviado";
+const REENVIADO = "lo que contesto a un comando y los archivos que mando salen como reenviados desde él, con «Forwarded», cada vez. Lo que charlo, no. .mostrarcanal off lo saca, y .canalreenviado off lo cambia por su link";
 const ritmoReal = {};
 let cadaReal;
 const canalConfigReal = configuracion.canalConfig;
@@ -29,7 +33,8 @@ before(async () => {
   C = await import("../lib/canal.js");
   E = await import("../lib/envios.js");
   R = await import("../lib/ritmo.js");
-  plugin = (await import("../plugins/owner-mostrar-canal.js")).default;
+  plugin = (await import("../plugins/grupo-mostrar-canal.js")).default;
+  Reenviado = (await import("../plugins/grupo-canal-reenviado.js")).default;
   Set = (await import("../plugins/owner-set-canal.js")).default;
   Rm = (await import("../plugins/owner-rm-canal.js")).default;
   cadaReal = C.MOSTRAR_CANAL.CADA_MS;
@@ -43,16 +48,18 @@ after(() => {
   configuracion.canalConfig = canalConfigReal;
   conexion.canal = null;
 });
-// Each test starts with no channel, from anywhere, and with it off in every chat.
+// Each test starts with no channel, from anywhere, and with it off in every chat, as its link when it's on.
 beforeEach(() => {
   C.olvidarMostrado();
   C.MOSTRAR_CANAL.CADA_MS = 0; // on every message, but in the test of how often
   F.db.prepare(`DELETE FROM canal_bot`).run();
   conexion.canal = null;
   configuracion.canalConfig = { enlace: "", nombre: "" };
-  for (const chat of [GRUPO, OTRO, PRIVADO]) F.updateChat(chat, { mostrarCanal: 0 });
+  for (const chat of [GRUPO, OTRO, PRIVADO]) F.updateChat(chat, { mostrarCanal: 0, canalReenviado: 0 });
 });
 
+// The channel a sent message goes out as forwarded from, by its id, or null.
+const reenviado = (contenido) => contenido?.contextInfo?.forwardedNewsletterMessageInfo?.newsletterJid ?? null;
 // The channel's link at the foot of a sent message, or null.
 const marca = (contenido) => /\n?📣 (https:\/\/whatsapp\.com\/channel\/\S+)$/.exec(contenido?.text ?? contenido?.caption ?? "")?.[1] ?? null;
 
@@ -235,9 +242,9 @@ function clienteDelOwner() {
   };
   return client;
 }
-async function correr(p, client, chat, texto = "") {
+async function correr(p, client, chat, texto = "", { isOwner = true } = {}) {
   const args = texto.split(/\s+/).filter(Boolean);
-  await p.run({ chat, sender: OWNER, isGroup: chat.endsWith("@g.us") }, { client, args, text: args.join(" "), chat: F.getChat(chat) || {}, usedPrefix: "." });
+  await p.run({ chat, sender: OWNER, isGroup: chat.endsWith("@g.us") }, { client, args, text: args.join(" "), chat: F.getChat(chat) || {}, usedPrefix: ".", isOwner });
   return globalThis.enviados.at(-1).msg.text;
 }
 const mostrarcanal = (client, chat, texto) => correr(plugin, client, chat, texto);
@@ -246,8 +253,8 @@ const rmcanal = (client, chat, texto) => correr(Rm, client, chat, texto);
 const ELEGIR = "elegilo con .setcanal <link del canal>";
 const SIN_NOMBRE = "https://whatsapp.com/channel/0029VaSINNOMBRE";
 
-test(".mostrarcanal: el interruptor del owner, grupo por grupo y apagado de entrada; prende aunque no haya canal, y un link va con .setcanal", async () => {
-  assert.deepEqual([plugin.cmd, plugin.onlyOwner, plugin.onlyGroup], [["mostrarcanal"], true, undefined]);
+test(".mostrarcanal: el interruptor de los admins y el owner, grupo por grupo y apagado de entrada; prende aunque no haya canal, y un link va con .setcanal", async () => {
+  assert.deepEqual([plugin.cmd, plugin.onlyOwner, plugin.onlyAdmin, plugin.onlyGroup], [["mostrarcanal"], undefined, true, undefined]);
   const client = clienteDelOwner();
   assert.equal(await mostrarcanal(client, GRUPO), `📣 En este grupo está apagado, pero todavía no hay canal: ${ELEGIR}.`);
   assert.equal(await mostrarcanal(client, GRUPO, "on"), `📣 Listo, prendido en este grupo, pero todavía no hay canal: ${ELEGIR} y empieza a salir.`);
@@ -277,12 +284,12 @@ test(".mostrarcanal con canal: on, off y cómo está; por privado, el canal y en
   await mostrarcanal(client, OTRO, "off");
   C.guardarCanal({ enlace: ENLACE, ...CANAL });
   assert.equal(await mostrarcanal(client, GRUPO), `📣 En este grupo no muestro el canal *Novedades de Claudia* (${ENLACE}). .mostrarcanal on lo prende.`);
-  assert.equal(await mostrarcanal(client, GRUPO, "on"), `📣 Listo: en este grupo muestro el canal *Novedades de Claudia*: ${QUE_LLEVA}. .mostrarcanal off lo saca.`);
+  assert.equal(await mostrarcanal(client, GRUPO, "on"), `📣 Listo: en este grupo muestro el canal *Novedades de Claudia*: ${CON_LINK}.`);
   assert.equal(F.getChat(GRUPO).mostrarCanal, 1);
   assert.equal(await mostrarcanal(client, GRUPO, "on"), "📣 Ya estaba así: en este grupo muestro el canal *Novedades de Claudia*.");
-  assert.equal(await mostrarcanal(client, GRUPO), `📣 En este grupo muestro el canal *Novedades de Claudia* (${ENLACE}): ${QUE_LLEVA}. .mostrarcanal off lo saca.`);
+  assert.equal(await mostrarcanal(client, GRUPO), `📣 En este grupo muestro el canal *Novedades de Claudia* (${ENLACE}): ${CON_LINK}.`);
   assert.equal(await mostrarcanal(client, PRIVADO), `📣 El canal del bot es *Novedades de Claudia* (${ENLACE}). Lo muestro en *Ventas del barrio*.`);
-  assert.equal(await mostrarcanal(client, OTRO, "Sí!"), `📣 Listo: en este grupo muestro el canal *Novedades de Claudia*: ${QUE_LLEVA}. .mostrarcanal off lo saca.`);
+  assert.equal(await mostrarcanal(client, OTRO, "Sí!"), `📣 Listo: en este grupo muestro el canal *Novedades de Claudia*: ${CON_LINK}.`);
   assert.equal(await mostrarcanal(client, PRIVADO), `📣 El canal del bot es *Novedades de Claudia* (${ENLACE}). Lo muestro en *Ventas del barrio*, *Los de siempre*.`);
   assert.equal(await mostrarcanal(client, PRIVADO, "on"), "📣 Se prende grupo por grupo: mandá .mostrarcanal on en el grupo.");
   assert.equal(await mostrarcanal(client, PRIVADO, "off"), "📣 Se prende grupo por grupo: mandá .mostrarcanal off en el grupo.");
@@ -292,8 +299,8 @@ test(".mostrarcanal con canal: on, off y cómo está; por privado, el canal y en
   assert.equal(await mostrarcanal(client, PRIVADO), `📣 El canal del bot es *Novedades de Claudia* (${ENLACE}). No lo muestro en ningún grupo: se prende en cada uno con .mostrarcanal on.`);
   // One WhatsApp gave no name, by its link.
   C.guardarCanal({ enlace: SIN_NOMBRE, jid: "120363000000000796@newsletter", nombre: "" });
-  assert.equal(await mostrarcanal(client, GRUPO, "on"), `📣 Listo: en este grupo muestro el canal ${SIN_NOMBRE}: ${QUE_LLEVA}. .mostrarcanal off lo saca.`);
-  assert.equal(await mostrarcanal(client, GRUPO), `📣 En este grupo muestro el canal ${SIN_NOMBRE}: ${QUE_LLEVA}. .mostrarcanal off lo saca.`);
+  assert.equal(await mostrarcanal(client, GRUPO, "on"), `📣 Listo: en este grupo muestro el canal ${SIN_NOMBRE}: ${CON_LINK}.`);
+  assert.equal(await mostrarcanal(client, GRUPO), `📣 En este grupo muestro el canal ${SIN_NOMBRE}: ${CON_LINK}.`);
 });
 
 test(".setcanal <link>: elige el canal del bot, desde un grupo o por privado, sin prenderlo en ningún grupo; sin link, dice cuál es", async (t) => {
@@ -397,8 +404,8 @@ test("el canal de config.toml sirve sin que el owner elija uno, y .mostrarcanal 
   const client = clienteDelOwner();
   assert.equal(await setcanal(client, PRIVADO), "📣 Todavía no hay canal: WhatsApp no me dio el de config.toml (https://whatsapp.com/channel/DELCONFIG). .setcanal <link del canal> elige uno.");
   conexion.canal = DE_CONFIG;
-  assert.equal(await mostrarcanal(client, GRUPO, "on"), `📣 Listo: en este grupo muestro el canal *El de config.toml*: ${QUE_LLEVA}. .mostrarcanal off lo saca.`);
-  assert.equal(await mostrarcanal(client, GRUPO), `📣 En este grupo muestro el canal *El de config.toml* (https://whatsapp.com/channel/DELCONFIG): ${QUE_LLEVA}. .mostrarcanal off lo saca.`);
+  assert.equal(await mostrarcanal(client, GRUPO, "on"), `📣 Listo: en este grupo muestro el canal *El de config.toml*: ${CON_LINK}.`);
+  assert.equal(await mostrarcanal(client, GRUPO), `📣 En este grupo muestro el canal *El de config.toml* (https://whatsapp.com/channel/DELCONFIG): ${CON_LINK}.`);
   assert.equal(await setcanal(client, PRIVADO), "📣 El canal del bot es *El de config.toml* (https://whatsapp.com/channel/DELCONFIG), el de config.toml. .setcanal <link del canal> elige otro.");
 });
 
@@ -415,7 +422,96 @@ test(".mostrarcanal on: su propia respuesta ya lleva el link, aunque el grupo lo
   E.envolverEnvios(client);
   const responder = (texto) => E.comoRespuestaAComando(() => mostrarcanal(client, GRUPO, texto));
   assert.equal(await responder("off"), "📣 Listo: en este grupo ya no muestro el canal.");
-  assert.equal(await responder("on"), `📣 Listo: en este grupo muestro el canal *${CANAL.nombre}*: ${QUE_LLEVA}. .mostrarcanal off lo saca.\n\n📣 ${ENLACE}`);
+  assert.equal(await responder("on"), `📣 Listo: en este grupo muestro el canal *${CANAL.nombre}*: ${CON_LINK}.\n\n📣 ${ENLACE}`);
   assert.equal(globalThis.enviados.at(-1).msg.linkPreview?.title, CANAL.nombre, "con su vista previa");
   assert.equal(await responder("on"), `📣 Ya estaba así: en este grupo muestro el canal *${CANAL.nombre}*.`, "ya prendido, el reloj sigue: el link acaba de salir");
+});
+
+// An admin who isn't the owner switches it as the owner does, and is told the channel is the owner's to choose.
+test(".mostrarcanal, de un admin que no es el owner: lo prende y lo apaga, y el canal se lo deja al owner", async () => {
+  const client = clienteDelOwner();
+  const admin = (texto) => correr(plugin, client, GRUPO, texto, { isOwner: false });
+  const ELIGE_EL_OWNER = "lo elige el owner del bot con .setcanal <link del canal>";
+  assert.equal(await admin(), `📣 En este grupo está apagado, pero todavía no hay canal: ${ELIGE_EL_OWNER}.`);
+  assert.equal(await admin("on"), `📣 Listo, prendido en este grupo, pero todavía no hay canal: ${ELIGE_EL_OWNER} y empieza a salir.`);
+  assert.equal(F.getChat(GRUPO).mostrarCanal, 1);
+  assert.equal(await admin(ENLACE), "📣 El canal lo elige el owner del bot con .setcanal <link del canal>; .mostrarcanal on u off lo muestra o no en cada grupo.");
+  assert.equal(await admin("prendelo"), "Usá .mostrarcanal on o .mostrarcanal off en un grupo; sin nada, te digo cómo está. El canal lo elige el owner del bot con .setcanal <link del canal>.");
+  C.guardarCanal({ enlace: ENLACE, ...CANAL });
+  assert.equal(await admin(), `📣 En este grupo muestro el canal *Novedades de Claudia* (${ENLACE}): ${CON_LINK}.`);
+  F.updateChat(GRUPO, { canalReenviado: 1 });
+  assert.equal(await admin(), `📣 En este grupo muestro el canal *Novedades de Claudia* (${ENLACE}): ${REENVIADO}.`, "y cómo se ve, según .canalreenviado");
+  assert.equal(await admin("off"), "📣 Listo: en este grupo ya no muestro el canal.");
+  assert.equal(F.getChat(GRUPO).mostrarCanal, 0);
+});
+
+// .canalreenviado on: as it went before the link, with WhatsApp's «Forwarded» label and the channel on top.
+test("conCanal, con .canalreenviado on: como reenviado desde el canal en cada respuesta y cada archivo, audios incluidos, y sin reloj", () => {
+  C.MOSTRAR_CANAL.CADA_MS = cadaReal;
+  C.guardarCanal({ enlace: ENLACE, ...CANAL });
+  F.updateChat(GRUPO, { mostrarCanal: 1, canalReenviado: 1 });
+  const REENVIO = { isForwarded: true, forwardingScore: 1, forwardedNewsletterMessageInfo: { newsletterJid: CANAL.jid, newsletterName: CANAL.nombre, serverMessageId: "" } };
+  const texto = { text: "Tenés 20 UruCoins", contextInfo: { mentionedJid: ["300000000000701@lid"] } };
+  assert.deepEqual(C.conCanal(GRUPO, texto, { deComando: true }), { text: "Tenés 20 UruCoins", contextInfo: { mentionedJid: ["300000000000701@lid"], ...REENVIO } }, "con sus menciones, sin link ni vista previa");
+  assert.equal(reenviado(C.conCanal(GRUPO, texto, { deComando: true })), CANAL.jid, "y otra vez enseguida: no hay link que repetir");
+  assert.equal(reenviado(C.conCanal(GRUPO, { text: "Miralo en https://ejemplo.uy/x" }, { deComando: true })), CANAL.jid, "aunque traiga un link suyo");
+  for (const archivo of [{ image: { url: "tapa.png" }, caption: "El Eco" }, { video: Buffer.from("v") }, { audio: { url: "a.mp3" }, ptt: true }, { document: Buffer.from("d"), fileName: "a.pdf" }]) {
+    const sale = C.conCanal(GRUPO, archivo);
+    assert.deepEqual([reenviado(sale), sale.contextInfo.isForwarded, sale.caption], [CANAL.jid, true, archivo.caption], `${Object.keys(archivo)[0]}: como reenviado, sin link al pie`);
+  }
+  for (const [nombre, contenido, opciones] of [
+    ["un texto que no contesta a un comando", { text: "⚡ Trivia relámpago" }, {}],
+    ["lo que dice como ella", { text: "jaja sí" }, { deComando: true, propio: true }],
+    ["un sticker", { sticker: Buffer.from("s") }, { deComando: true }],
+    ["una edición", { edit: { id: "X" }, text: "corregido" }, { deComando: true }],
+    ["una encuesta", { poll: { name: "¿Asado?", values: ["sí", "no"] } }, { deComando: true }],
+  ]) {
+    assert.equal(reenviado(C.conCanal(GRUPO, contenido, opciones)), null, nombre);
+  }
+  F.updateChat(GRUPO, { mostrarCanal: 0 });
+  assert.equal(reenviado(C.conCanal(GRUPO, { text: "hola" }, { deComando: true })), null, "con .mostrarcanal off, tampoco");
+  // As forwarded it doesn't spend the clock: back to the link, it shows at once.
+  F.updateChat(GRUPO, { mostrarCanal: 1, canalReenviado: 0 });
+  const conLink = C.conCanal(GRUPO, { text: "hola" }, { deComando: true });
+  assert.deepEqual([marca(conLink), reenviado(conLink)], [ENLACE, null]);
+});
+
+test("lo que arma Baileys como reenviado: un texto común con la marca del canal, sin link ni vista previa", async () => {
+  const { generateWAMessageContent } = await import("@whiskeysockets/baileys");
+  C.guardarCanal({ enlace: ENLACE, ...CANAL });
+  F.updateChat(GRUPO, { mostrarCanal: 1, canalReenviado: 1 });
+  const { extendedTextMessage: t } = await generateWAMessageContent(C.conCanal(GRUPO, { text: "Pong", contextInfo: { mentionedJid: [] } }, { deComando: true }), {});
+  const { isForwarded, forwardingScore, forwardedNewsletterMessageInfo: canal, externalAdReply } = t.contextInfo;
+  assert.deepEqual([t.text, t.matchedText ?? null, isForwarded, forwardingScore, canal.newsletterJid, canal.newsletterName, externalAdReply ?? null], ["Pong", null, true, 1, CANAL.jid, CANAL.nombre, null]);
+});
+
+// The admins' switch for how the channel looks. Its answers go as the dispatcher sends them, through lib/envios.js:
+// switched on, the answer already goes as forwarded; back off, it already brings the link.
+test(".canalreenviado: de los admins, grupo por grupo y apagado de entrada; cómo se ve el canal, y su respuesta ya lo muestra", async () => {
+  assert.deepEqual([Reenviado.cmd, Reenviado.onlyOwner, Reenviado.onlyAdmin, Reenviado.onlyGroup], [["canalreenviado"], undefined, true, true]);
+  const client = clienteDelOwner();
+  client.sendText = (chat, text, quoted) => client.sendMessage(chat, { text }, { quoted });
+  E.envolverEnvios(client);
+  const reenviar = (texto, opciones) => E.comoRespuestaAComando(() => correr(Reenviado, client, GRUPO, texto, opciones));
+  const COMO_LINK = "sale como su link, abajo de lo que contesto a un comando y de las fotos, videos y documentos, como mucho una vez cada 10 minutos";
+  const COMO_REENVIADO = "sale como reenviado desde él, con «Forwarded», en cada respuesta a un comando y en cada archivo";
+  const APAGADO = " Por ahora no lo muestro en este grupo: .mostrarcanal on lo prende.";
+  assert.equal(await reenviar(), `📣 En este grupo el canal ${COMO_LINK}. .canalreenviado on lo cambia.${APAGADO}`);
+  assert.equal(await reenviar("on"), `📣 Listo: en este grupo el canal ${COMO_REENVIADO}.${APAGADO}`, "se guarda aunque el grupo no lo muestre");
+  assert.equal(F.getChat(GRUPO).canalReenviado, 1);
+  F.updateChat(GRUPO, { mostrarCanal: 1 });
+  assert.equal(await reenviar(), `📣 En este grupo el canal ${COMO_REENVIADO}. .canalreenviado off lo cambia. Todavía no hay canal: elegilo con .setcanal <link del canal>.`);
+  assert.equal(await reenviar("", { isOwner: false }), `📣 En este grupo el canal ${COMO_REENVIADO}. .canalreenviado off lo cambia. Todavía no hay canal: lo elige el owner del bot con .setcanal <link del canal>.`);
+  C.guardarCanal({ enlace: ENLACE, ...CANAL });
+  assert.equal(await reenviar("on"), `📣 Ya estaba así: en este grupo el canal ${COMO_REENVIADO}.`);
+  assert.equal(reenviado(globalThis.enviados.at(-1).msg), CANAL.jid, "su respuesta ya sale como reenviada");
+  // The group saw the link a moment ago: back off, the answer brings it all the same.
+  C.MOSTRAR_CANAL.CADA_MS = cadaReal;
+  assert.equal(C.tocaElLink(GRUPO), true);
+  assert.equal(await reenviar("off"), `📣 Listo: en este grupo el canal ${COMO_LINK}.\n\n📣 ${ENLACE}`);
+  assert.deepEqual([F.getChat(GRUPO).canalReenviado, reenviado(globalThis.enviados.at(-1).msg)], [0, null]);
+  assert.equal(
+    await reenviar("dale"),
+    "Usá .canalreenviado on para que el canal salga como reenviado, con «Forwarded», en cada respuesta, o .canalreenviado off para su link abajo, como mucho una vez cada 10 minutos; sin nada, te digo cómo está.",
+  );
 });

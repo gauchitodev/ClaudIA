@@ -174,6 +174,30 @@ test("migra los grupos sin el interruptor del saludo de cumpleaños: cada uno co
   assert.deepEqual(fila(SIN), { saludos: 0, saludoCumple: 1 }, "prendido después, sigue prendido aunque .saludos siga apagado");
 });
 
+// .canalreenviado came after .mostrarcanal: a database from before gets its column, off, and a group that already shows
+// the channel goes on showing it as it did, as its link, until an admin switches it.
+test("migra los grupos sin el interruptor de cómo se ve el canal: apagado, y el canal sigue como estaba", async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "claudia-test-canalreenviado-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  process.chdir(dir);
+  fs.mkdirSync("database");
+  const CON_CANAL = "concanal@g.us";
+  const vieja = new Database("./database/database.db");
+  vieja.exec(`CREATE TABLE chats (remoteJid TEXT PRIMARY KEY, games BOOLEAN DEFAULT 1, monedas BOOLEAN DEFAULT 1, saludos BOOLEAN DEFAULT 1, mostrarCanal BOOLEAN DEFAULT 0)`);
+  vieja.prepare(`INSERT INTO chats (remoteJid, mostrarCanal) VALUES (?, ?)`).run(CON_CANAL, 1);
+  vieja.close();
+
+  const F = await import("../database-functions.js");
+  const dichos = [];
+  t.mock.method(console, "log", (...a) => dichos.push(a.join(" ")));
+  globalThis.db = F.loadDatabase();
+  const fila = () => db.prepare(`SELECT mostrarCanal, canalReenviado FROM chats WHERE remoteJid = ?`).get(CON_CANAL);
+  assert.deepEqual(fila(), { mostrarCanal: 1, canalReenviado: 0 });
+  assert.ok(dichos.includes("🟢 Migración: columna 'canalReenviado' agregada a la tabla chats"), dichos.join("\n"));
+  F.updateChat(CON_CANAL, { canalReenviado: 1 });
+  assert.deepEqual(fila(), { mostrarCanal: 1, canalReenviado: 1 });
+});
+
 // The markets on a match the bot follows (lib/partidos.js) need three columns the markets table didn't have, the groups
 // a switch, and the matches a table of their own.
 test("migra los mercados sin las columnas del partido, y los grupos sin el interruptor de los mercados automáticos", async () => {

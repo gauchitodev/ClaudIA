@@ -140,7 +140,7 @@ test(".config: cada ✅ o ❌ dice con qué comando se cambia, y arriba, que es 
   const lineas = texto.split("\n").filter((l) => /^[✅❌]/.test(l));
   assert.ok(lineas.length >= 35, `muy pocas líneas con ✅ o ❌ (${lineas.length})`);
   // The switches: plugins/config-on-off.js's, and those with a plugin of their own.
-  const interruptores = new Set([...Config.cmd, "claudia", "iniciativa", "changas", "espias", "encargos", "pueblo", "eco", "mostrarcanal"]);
+  const interruptores = new Set([...Config.cmd, "claudia", "iniciativa", "changas", "espias", "encargos", "pueblo", "eco", "mostrarcanal", "canalreenviado"]);
   const comandoDe = (linea) => linea.match(/ \(\.(\w+)(?:, solo el owner)?\)$/)?.[1];
   assert.deepEqual(
     lineas.filter((l) => !interruptores.has(comandoDe(l))),
@@ -149,7 +149,7 @@ test(".config: cada ✅ o ❌ dice con qué comando se cambia, y arriba, que es 
   );
   assert.deepEqual(
     lineas.filter((l) => l.endsWith(", solo el owner)")).map(comandoDe),
-    ["bc", "menciones", "mostrarcanal"],
+    ["bc", "menciones"],
   );
 });
 
@@ -384,4 +384,21 @@ test(".saludocumple: prendido por defecto, lo apaga y lo prende un admin, aparte
 test("config: .anticall y .audios, que no hacían nada, ya no son interruptores", () => {
   for (const cmd of ["anticall", "audios"]) assert.ok(!Config.cmd.includes(cmd), cmd);
   assert.ok(Config.cmd.includes("antiprivado") && Config.cmd.includes("autoread"), "los demás siguen");
+});
+
+// .mostrarcanal and .canalreenviado, the group's admins' (plugins/grupo-mostrar-canal.js,
+// plugins/grupo-canal-reenviado.js): .config shows both, each with its command, and they come off.
+test(".config muestra el canal del bot y cómo se ve: los dos apagados de entrada, y prendidos los dice", async () => {
+  const chat = "canal-config@g.us";
+  F.initDataDB({ chat, sender: "111@lid", senderJid: "111@s.whatsapp.net" });
+  const VerConfig = (await import("../plugins/grupo-config.js")).default;
+  const verConfig = async () => {
+    await VerConfig.run({ ...msg, chat }, { client: conexion.client, groupMetadata: { id: chat, subject: "Grupo" }, chat: F.getChat(chat) });
+    return ultimo();
+  };
+  const lineas = (si) =>
+    new RegExp(`\n${si} El canal del bot en lo que contesto a comandos y en los archivos \\(\\.mostrarcanal\\)\n${si} El canal como reenviado, con «Forwarded», en vez de su link \\(\\.canalreenviado\\)\n`);
+  assert.match(await verConfig(), lineas("❌"));
+  F.updateChat(chat, { mostrarCanal: 1, canalReenviado: 1 });
+  assert.match(await verConfig(), lineas("✅"));
 });

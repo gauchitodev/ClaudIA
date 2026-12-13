@@ -385,6 +385,8 @@ _Para moderadores y admins. Se abre con `.menu config`, `.menu configuracion`, `
 | `.preguntadeldia on\|off` 💬 | Pregunta del día para arrancar charla. |
 | `.triviarelampago on\|off` ⚡ | Trivias sorpresa con premio. |
 | `.recapsemanal on\|off` 📅 | Resumen automático los domingos. |
+| `.mostrarcanal on\|off` 📣 | Que en el grupo lo que contesto a un comando y las fotos, videos y documentos que mando lleven abajo el link del canal del bot, una vez cada 10 minutos como mucho (o salgan como reenviados desde él, con .canalreenviado); lo que charlo, no. Viene apagado, y sin nada dice cómo está. |
+| `.canalreenviado on\|off` 📣 | Cómo se ve el canal del bot donde está .mostrarcanal: con on, lo que contesto a un comando y los archivos (audios incluidos) salen como reenviados desde el canal, con «Forwarded», cada vez; con off, como viene, su link abajo, una vez cada 10 minutos como mucho. |
 
 <a id="owner"></a>
 ## 🥷 Solo el owner
@@ -415,7 +417,6 @@ _Solo para el owner del bot. Se abre con `.menu owner`, `.menu dueno`._
 | `.setmarry @a @b` 💍 | Casa a una pareja de una; con "\| 3 días", desde hace cuánto. |
 | `.leave` 👋🏻 | El bot se saldrá del grupo. |
 | `.menciones on\|off` 👤 | Que en el grupo anden los arrobazos a todos (.tagall, .tagall2, .ht, .ht2, los de Claudia y los de las encuestas); apagados, solo los hace el owner. |
-| `.mostrarcanal on\|off` 📣 | Que en el grupo lo que contesto a un comando y las fotos, videos y documentos que mando lleven abajo el link del canal del bot, una vez cada 10 minutos como mucho; lo que charlo, no. Viene apagado, y sin nada dice cómo está. |
 | `.setcanal <link del canal>` 📣 | Elige el canal del bot, el que muestra .mostrarcanal (si no, es el de config.toml); sin link, dice cuál es. |
 | `.rmcanal` 📣 | Saca el canal elegido con .setcanal y vuelve al de config.toml, si hay. También .delcanal. |
 | `.avisartodos <texto>` 📣 | El mismo aviso a todos los grupos, de a uno y con pausa; .avisartodos cancelar lo corta. |
