@@ -35,6 +35,7 @@ const SIN_NADA = {
   colmena: { servidor: "" },
   colmenas: {},
   owners: [""],
+  mensajes: "",
   canalConfig: { enlace: "", nombre: "" },
   tarjetaGrupo: { titulo: "ClaudIA :)", cuerpo: "Unite al grupo", enlace: "" },
   botVersion: "",
@@ -65,7 +66,7 @@ test("cargarConfiguracion lee cada clave de config.example.toml, y la versión d
   // read, and the bot has no setting the example doesn't show.
   const NOMBRE = { textofaggi: "textoFaggi", canal: "canalConfig", voz: "vozConfig" };
   const esperado = Object.fromEntries(Object.entries(puesto).map(([clave, valor]) => [NOMBRE[clave] ?? clave, valor]));
-  assert.deepEqual(configuracion, { ...esperado, botVersion: "v9.8.7" });
+  assert.deepEqual(configuracion, { mensajes: "", ...esperado, botVersion: "v9.8.7" });
 });
 
 test("sin config.toml, o con uno que no se lee, lo dice y el bot queda sin nada puesto", (t) => {
@@ -85,6 +86,24 @@ test("una clave que falta queda sin poner, y las otras se leen igual", () => {
   process.chdir(carpeta({ "config.toml": 'owners = ["59899000001"]\n\n[voz]\nvoz = "es-AR-TomasNeural"\n', "package.json": '{"version":"1.2.3"}' }));
   cargarConfiguracion();
   assert.deepEqual(configuracion, { ...SIN_NADA, owners: ["59899000001"], vozConfig: { voz: "es-AR-TomasNeural" }, botVersion: "v1.2.3" });
+});
+
+// mensajes: the groups' messages default. "off"/"on" as written; absent, nothing set (each group as it
+// stands); anything else is ignored, with a word in the log — a typo must not quietly lift an "off".
+test("mensajes: on y off se leen tal cual, ausente queda sin poner, y otro valor se ignora avisando", (t) => {
+  const errores = [];
+  t.mock.method(console, "error", (...args) => errores.push(args.join(" ")));
+  for (const [texto, esperado] of [
+    ['mensajes = "off"\n', "off"],
+    ['mensajes = "on"\n', "on"],
+    ['owners = ["59899000001"]\n', ""],
+    ['mensajes = "callada"\n', ""],
+  ]) {
+    process.chdir(carpeta({ "config.toml": texto, "package.json": '{"version":"1.2.3"}' }));
+    cargarConfiguracion();
+    assert.equal(configuracion.mensajes, esperado, texto.trim());
+  }
+  assert.ok(errores.some((e) => e.includes("[config] mensajes")), errores.join(" | "));
 });
 
 // The hive's address ([colmena] servidor), as config.toml has it: lib/colmena.js is the one that reads it as an address.

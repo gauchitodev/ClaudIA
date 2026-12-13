@@ -1537,6 +1537,72 @@ test("el despachador: con el bot apagado solo andan .claudia, .estado y .enviado
   }
 });
 
+// Silent in the group (.claudia mensajes off): everything arrives and is kept — the memory hook runs — but
+// nothing else takes part: no moderation hook, no other hook, no greeting, and no command but .claudia's own,
+// whose answers go out with the permit (lib/envios.js). A private chat is untouched.
+test("el despachador: en modo silencioso solo corre la memoria y .claudia, y nada sale al grupo", async () => {
+  const Cache = await import("../lib/cache-grupos.js");
+  const corrieron = [];
+  const vieron = [];
+  cargados.plugins = {
+    "claudia.js": carpeta["claudia.js"],
+    "probar.js": { cmd: ["probar"], run: async () => corrieron.push("probar") },
+    "moderacion.js": { moderacion: true, before: async (m) => vieron.push(`moderacion:${m.text}`) },
+    "memoria.js": {
+      trasModeracion: true,
+      before: async (m) => {
+        vieron.push(`memoria:${m.text}`);
+        contextoChat.get(GRUPO)?.push?.({ texto: m.text });
+      },
+    },
+    "otro.js": { before: async (m) => vieron.push(`otro:${m.text}`) },
+  };
+  const client = cliente();
+  client.sendText = (chat, text, quoted, opciones = {}) => client.sendMessage(chat, { text, ...(opciones.mentions ? { mentions: opciones.mentions } : {}) }, { quoted });
+  (await import("../lib/envios.js")).envolverEnvios(client);
+  const pausa = RITMO.MIN_ENTRE_MENSAJES_MS;
+  RITMO.MIN_ENTRE_MENSAJES_MS = 1;
+  const DUENO = "300000000000099@lid";
+  const DUENO_JID = "59899111222@s.whatsapp.net";
+  client.groupMetadata = async (id) => ({ id, subject: "Grupo", participants: [{ id: ANA, admin: "admin" }, { id: BETO, admin: null }, { id: DUENO, admin: null }, { id: BOT, admin: "admin" }] });
+  Cache.vaciar();
+  const mandar = async (quien, texto, alt = null) => {
+    globalThis.enviados = [];
+    corrieron.length = 0;
+    vieron.length = 0;
+    const id = `SILENCIOSO${String(++numero).padStart(4, "0")}`;
+    await handleMessage.call(client, {
+      key: { remoteJid: GRUPO, fromMe: false, id, participant: quien, ...(alt ? { participantAlt: alt } : {}) },
+      message: { conversation: texto },
+      messageTimestamp: Math.floor(Date.now() / 1000),
+      pushName: quien === ANA ? "Ana" : quien === DUENO ? "Dueño" : "Beto",
+      _upsertType: "notify",
+      _llegada: Date.now(),
+    });
+    return globalThis.enviados.map((e) => e.msg?.text ?? e.msg?.react?.text);
+  };
+  try {
+    assert.equal((await mandar(ANA, ".claudia mensajes off"))[0], "Prender y apagar mis mensajes en un grupo es solo del dueño del bot.", "un admin de WhatsApp no la silencia");
+    assert.equal(F.getChat(GRUPO).mensajesDesde, 0);
+    const [avisoOff] = await mandar(DUENO, ".claudia mensajes off", DUENO_JID);
+    assert.match(avisoOff, /^🔇 Me silencio en este grupo desde ahora/);
+    assert.ok(F.getChat(GRUPO).mensajesDesde > 0);
+    assert.deepEqual([await mandar(BETO, "hola grupo"), vieron, corrieron], [[], ["memoria:hola grupo"], []], "lee y guarda, pero ni saluda ni corre nada");
+    assert.deepEqual([await mandar(BETO, ".probar"), corrieron], [[], []], "un comando ajeno no corre ni contesta");
+    assert.match((await mandar(BETO, ".claudia"))[0], /🔇 Estoy en modo silencioso en este grupo/, ".claudia contesta, con el permiso");
+    assert.match((await mandar(DUENO, ".claudia mensajes on", DUENO_JID))[0], /^✅ Mensajes reactivados en este grupo\./);
+    assert.equal(F.getChat(GRUPO).mensajesDesde, 0);
+    assert.ok(F.getChat(GRUPO).mensajesOnDesde > 0, "y queda su decisión explícita de prenderla acá");
+    await mandar(BETO, ".probar");
+    assert.deepEqual(corrieron, ["probar"], "reactivada, los comandos vuelven");
+    assert.ok(vieron.some((v) => v.startsWith("moderacion:")), "y también la moderación");
+  } finally {
+    F.updateChat(GRUPO, { mensajesDesde: 0, mensajesPor: "", mensajesOnDesde: 0 });
+    Cache.vaciar();
+    RITMO.MIN_ENTRE_MENSAJES_MS = pausa;
+  }
+});
+
 // Before admin mode and the banned notice: a banned person who wrote "..." or mentioned someone got "ESTÁS BANEADO".
 test("el despachador: a un baneado que escribe «...» o menciona a alguien no le llega el aviso de baneado", async () => {
   cargados.plugins = { "probar.js": { cmd: ["probar"], run: async () => {} } };

@@ -5,6 +5,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { prepararBase, ultimoEnviado, fijarSaldo } from "./helpers.mjs";
 import { conexion } from "../lib/conexion.js";
+import { configuracion } from "../lib/configuracion.js";
 
 // The bot's master switch in a group (.claudia off, plugins/claudia.js) and the door every part of the bot goes through
 // (lib/apagado.js): switched off by its admins, or the group banned by an owner (.banchat), the bot reads, does and says
@@ -36,7 +37,7 @@ let expulsiones = [];
 let miembros = [];
 let pedidasDelGrupo = 0;
 beforeEach(() => {
-  F.updateChat(G, { apagadoDesde: 0, apagadoPor: "", isBanned: 0 });
+  F.updateChat(G, { apagadoDesde: 0, apagadoPor: "", isBanned: 0, mensajesDesde: 0, mensajesPor: "", mensajesOnDesde: 0 });
   globalThis.enviados = [];
   expulsiones = [];
   pedidasDelGrupo = 0;
@@ -58,7 +59,30 @@ test("la compuerta: un grupo con el bot apagado o baneado queda afuera; uno pren
   F.updateChat(G, { apagadoDesde: 0, isBanned: 1 });
   assert.equal(Ap.fueraDelGrupo(G), "baneado");
   assert.equal(Ap.estaFuera(F.getChat(G)), true);
+  // Silent is not out: she still reads and keeps, so fueraDelGrupo doesn't cut — but no part takes in it.
+  F.updateChat(G, { isBanned: 0, mensajesDesde: Date.now() });
+  assert.equal(Ap.fueraDelGrupo(G), null, "silenciosa no es corte de lectura");
+  assert.equal(Ap.silenciosaEn(G), true);
+  assert.equal(Ap.estaFuera(F.getChat(G)), true, "pero sí queda afuera de toda participación");
+  F.updateChat(G, { mensajesDesde: 0 });
+  assert.equal(Ap.silenciosaEn(G), false);
+  // With mensajes = "off" in config.toml, a group nobody decided on is silent by default — and the bot
+  // owner's explicit on there wins over the config, as an explicit off does over a talking default.
+  try {
+    configuracion.mensajes = "off";
+    assert.equal(Ap.silenciosaEn(G), true, "sin decisión propia, manda el default de la config");
+    assert.equal(Ap.estaFuera(F.getChat(G)), true);
+    F.updateChat(G, { mensajesOnDesde: Date.now() });
+    assert.equal(Ap.silenciosaEn(G), false, "prendida por el dueño acá, habla aunque la config diga off");
+    assert.equal(Ap.estaFuera(F.getChat(G)), false);
+    F.updateChat(G, { mensajesDesde: Date.now(), mensajesOnDesde: 0 });
+    assert.equal(Ap.silenciosaEn(G), true, "y apagada por el dueño acá, calla");
+  } finally {
+    configuracion.mensajes = "";
+    F.updateChat(G, { mensajesDesde: 0, mensajesOnDesde: 0 });
+  }
   assert.equal(Ap.fueraDelGrupo("59899000000@s.whatsapp.net"), null, "un privado no");
+  assert.equal(Ap.silenciosaEn("59899000000@s.whatsapp.net"), false, "un privado tampoco es silencioso");
   assert.equal(Ap.fueraDelGrupo("nunca-visto@g.us"), null);
   assert.equal(Ap.estaFuera(null), false);
 });
@@ -73,7 +97,18 @@ test("las tareas programadas no ven un grupo con el bot afuera: ni chatsConOpcio
   assert.ok(enNinguna(), "apagado, en ninguna");
   F.updateChat(G, { apagadoDesde: 0, isBanned: 1 });
   assert.ok(enNinguna(), "baneado, tampoco");
-  F.updateChat(G, { ...Object.fromEntries(opciones.map((o) => [o, 0])), horarioGrupo: "", isBanned: 0 });
+  F.updateChat(G, { isBanned: 0, mensajesDesde: Date.now() });
+  assert.ok(enNinguna(), "silencioso, tampoco: ninguna tarea programada lo recorre");
+  try {
+    configuracion.mensajes = "off";
+    F.updateChat(G, { mensajesDesde: 0 });
+    assert.ok(enNinguna(), "y sin decisión propia, el default de la config tampoco las recorre");
+    F.updateChat(G, { mensajesOnDesde: Date.now() });
+    assert.ok(enTodas(), "prendido por el dueño acá, vuelve a todas aunque la config diga off");
+  } finally {
+    configuracion.mensajes = "";
+  }
+  F.updateChat(G, { ...Object.fromEntries(opciones.map((o) => [o, 0])), horarioGrupo: "", isBanned: 0, mensajesDesde: 0, mensajesOnDesde: 0 });
 });
 
 // Each task of lib/tareas-programadas.js that goes over the groups does it through the door: chatsConOpcion (and
@@ -104,6 +139,19 @@ test("pendientes: los de un grupo con el bot apagado esperan, sin gastar un inte
   assert.match(globalThis.enviados.at(-1).msg.text, /sacar la pizza/);
 });
 
+test("pendientes: los de un grupo en modo silencioso también esperan, sin gastar un intento", async () => {
+  const id = F.crearPendiente(G, MIEMBRO, "recordatorio", { texto: "sacar la pizza" }, Date.now() - 1000);
+  const fila = () => db.prepare(`SELECT estado, intentos FROM pendientes WHERE id = ?`).get(id);
+  F.updateChat(G, { mensajesDesde: Date.now() });
+  await Pendientes.procesarPendientes(conexion.client);
+  assert.deepEqual({ ...fila() }, { estado: "pendiente", intentos: 0 });
+  assert.equal(globalThis.enviados.length, 0);
+  F.updateChat(G, { mensajesDesde: 0 });
+  await Pendientes.procesarPendientes(conexion.client);
+  assert.equal(fila().estado, "hecho");
+  assert.match(globalThis.enviados.at(-1).msg.text, /sacar la pizza/);
+});
+
 test("entradas al grupo: con el bot apagado nadie es recibido ni sacado, pero el grupo se vuelve a pedir", async () => {
   F.addToBlacklist(LISTADO, "estafa", ADMIN, G, LISTADO);
   F.updateChat(G, { apagadoDesde: Date.now() });
@@ -113,6 +161,24 @@ test("entradas al grupo: con el bot apagado nadie es recibido ni sacado, pero el
   assert.equal(globalThis.enviados.length, 0, "ni da la bienvenida");
   assert.ok(pedidasDelGrupo > 0, "quién es admin, para .claudia on");
   F.removeFromBlacklist(LISTADO, G);
+});
+
+test("entradas al grupo: en modo silencioso se anota el ingreso pero no se recibe ni se saca a nadie", async () => {
+  F.addToBlacklist(LISTADO, "estafa", ADMIN, G, LISTADO);
+  try {
+    miembros.push({ id: LISTADO, admin: null });
+    const CC = await import("../lib/contexto-chat.js");
+    F.updateChat(G, { mensajesDesde: Date.now() });
+    await Participantes.alCambiarParticipantes(conexion.client, { id: G, participants: [{ id: LISTADO }], action: "add" });
+    assert.deepEqual(expulsiones, [], "ni al de la lista negra saca");
+    assert.equal(globalThis.enviados.length, 0, "ni bienvenida");
+    assert.ok(CC.ingresoDe(G, LISTADO) > 0, "pero el ingreso quedó en la memoria, como todo lo que lee");
+    F.updateChat(G, { mensajesDesde: 0 });
+    await Participantes.alCambiarParticipantes(conexion.client, { id: G, participants: [{ id: LISTADO }], action: "add" });
+    assert.deepEqual(expulsiones, [{ chat: G, ids: [LISTADO], accion: "remove" }], "reactivada, vuelve a sacarlos");
+  } finally {
+    F.removeFromBlacklist(LISTADO, G);
+  }
 });
 
 test("reacciones: con el bot apagado no cuentan", () => {
@@ -150,6 +216,64 @@ test(".claudia: cómo está, quién la prende y la apaga, y el aviso de que se a
   assert.equal(F.getChat(G).apagadoDesde, 0);
   await correr("on", { isOwner: true });
   assert.equal(ultimo(), "Ya estaba prendida en este grupo.");
+});
+
+test(".claudia mensajes: el modo silencioso lo prende y apaga solo el dueño del bot, avisa al apagar y al reactivar, y .claudia lo muestra", async () => {
+  await correr("mensajes off", {}, MIEMBRO);
+  assert.equal(ultimo(), "Prender y apagar mis mensajes en un grupo es solo del dueño del bot.", "un miembro común no la silencia");
+  await correr("mensajes off", { isWaAdmin: true });
+  assert.equal(ultimo(), "Prender y apagar mis mensajes en un grupo es solo del dueño del bot.", "ni un admin de WhatsApp: esto es del dueño del bot, no del grupo");
+  assert.equal(F.getChat(G).mensajesDesde, 0);
+  await correr("mensajes", { isWaAdmin: true });
+  assert.equal(ultimo(), "Usá .claudia mensajes on o .claudia mensajes off; solo, .claudia te dice cómo estoy.");
+  await correr("mensajes off", { isOwner: true });
+  assert.match(ultimo(), /^🔇 Me silencio en este grupo desde ahora: leo y guardo todo, pero no mando nada acá/);
+  assert.ok(F.getChat(G).mensajesDesde > 0);
+  assert.equal(F.getChat(G).mensajesPor, ADMIN);
+  assert.equal(F.getChat(G).apagadoDesde, 0, "silenciosa no es apagada: sigue leyendo y guardando");
+  await correr("mensajes off", { isOwner: true });
+  assert.equal(ultimo(), "Ya estoy silenciosa en este grupo. Me reactivás con .claudia mensajes on.");
+  await correr("", {}, MIEMBRO);
+  assert.match(ultimo(), /🔇 Estoy en modo silencioso en este grupo desde el \d\d\/\d\d\/\d{4} \d\d:\d\d \(me silenció \*@100\*\)/);
+  await correr("mensajes on", { isWaAdmin: true });
+  assert.equal(ultimo(), "Prender y apagar mis mensajes en un grupo es solo del dueño del bot.", "tampoco la reactiva un admin");
+  await correr("mensajes on", { isOwner: true });
+  assert.equal(ultimo(), "✅ Mensajes reactivados en este grupo.");
+  assert.deepEqual([F.getChat(G).mensajesDesde, F.getChat(G).mensajesPor], [0, ADMIN]);
+  assert.ok(F.getChat(G).mensajesOnDesde > 0, "y queda su decisión explícita de prenderla acá");
+  await correr("mensajes on", { isOwner: true });
+  assert.match(ultimo(), /^Ya estoy mandando mensajes en este grupo\./);
+});
+
+test(".claudia mensajes: con mensajes = \"off\" en la config nace silencioso y solo el dueño lo prende ahí", async () => {
+  try {
+    configuracion.mensajes = "off";
+    assert.equal(Ap.silenciosaEn(G), true, "sin decisión propia, está silenciosa por la config");
+    await correr("", {}, MIEMBRO);
+    assert.match(ultimo(), /🔇 Estoy en modo silencioso en este grupo por la config del bot \(mensajes = "off"\)/);
+    await correr("mensajes on", { isWaAdmin: true });
+    assert.equal(ultimo(), "Prender y apagar mis mensajes en un grupo es solo del dueño del bot.");
+    assert.equal(Ap.silenciosaEn(G), true, "un admin no la puede prender");
+    await correr("mensajes on", { isOwner: true });
+    assert.equal(ultimo(), "✅ Mensajes reactivados en este grupo.");
+    assert.equal(Ap.silenciosaEn(G), false, "prendida por el dueño acá, habla aunque la config diga off");
+    assert.ok(F.getChat(G).mensajesOnDesde > 0);
+    await correr("mensajes off", { isOwner: true });
+    assert.match(ultimo(), /^🔇 Me silencio en este grupo desde ahora/);
+    assert.equal(Ap.silenciosaEn(G), true, "y apagada por el dueño acá, calla aunque la config ya no manda");
+  } finally {
+    configuracion.mensajes = "";
+  }
+});
+
+test(".claudia mensajes: con el bot apagado del todo, el estado silencioso se muestra y la reactivación igual se guarda", async () => {
+  await correr("mensajes off", { isOwner: true });
+  await correr("off", { isWaAdmin: true });
+  await correr("", {}, MIEMBRO);
+  assert.match(ultimo(), /^💤 Estoy apagada en este grupo/, "apagada manda: el estado que se muestra es el de apagada");
+  await correr("mensajes on", { isOwner: true });
+  assert.equal(F.getChat(G).mensajesDesde, 0, "se puede reactivar los mensajes estando apagada");
+  assert.ok(F.getChat(G).apagadoDesde > 0, "pero sigue apagada del todo");
 });
 
 // Switching the bot off isn't a way in: whoever on the blacklist got in meanwhile goes when it's back on. Without admin,

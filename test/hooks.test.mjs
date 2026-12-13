@@ -114,8 +114,9 @@ test("orden: los hooks reales tienen su marca, y handle-message corre cada uno p
   // nothing; and what it deleted reaches no other hook but the short-term memory.
   const fuente = fs.readFileSync(path.join(RAIZ, "handle-message.js"), "utf8");
   // With the bot switched off in the group (.claudia off, lib/apagado.js), none of them, nor the greeting.
-  assert.match(fuente, /const hooks = m\._apagado \? \[\] : hooksEnOrden\(cargados\.plugins\);[^]*?try \{\s*await plugin\.before\(/);
-  assert.match(fuente, /for \(const plugin of hooks\.filter\(\(p\) => p\.moderacion\)\) await correrHook\(plugin\);[^]*?if \(!m\.moderado && !m\._apagado\) saludar\([^]*?for \(const plugin of hooks\.filter\(\(p\) => !p\.moderacion\)\) \{[^]*?if \(m\.moderado && !plugin\.trasModeracion\) continue;\s*await correrHook\(plugin\);/);
+  // Silent (.claudia mensajes off), only the memory's own hook (trasModeracion) of them, nor the greeting.
+  assert.match(fuente, /const hooks = m\._apagado \? \[\] : silenciosa \? hooksEnOrden\(cargados\.plugins\)\.filter\(\(p\) => p\.trasModeracion\) : hooksEnOrden\(cargados\.plugins\);[^]*?try \{\s*await plugin\.before\(/);
+  assert.match(fuente, /for \(const plugin of hooks\.filter\(\(p\) => p\.moderacion\)\) await correrHook\(plugin\);[^]*?if \(!m\.moderado && !m\._apagado && !silenciosa\) saludar\([^]*?for \(const plugin of hooks\.filter\(\(p\) => !p\.moderacion\)\) \{[^]*?if \(m\.moderado && !plugin\.trasModeracion\) continue;\s*await correrHook\(plugin\);/);
 });
 
 test("trivia: una respuesta que nombra a Claudia se evalúa al toque, y Claudia no la charla", async () => {

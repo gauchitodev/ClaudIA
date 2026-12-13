@@ -1735,9 +1735,18 @@ export function olvidarTopeRondas() {
   db.prepare(`DELETE FROM tope_avisos`).run();
 }
 
-// The chats the bot is in, in SQL: not switched off by their admins (.claudia off) nor banned by an owner (.banchat), as
-// lib/apagado.js tells them. Every scheduled task that goes over the groups asks for them through this.
-const CON_EL_BOT = "COALESCE(apagadoDesde, 0) = 0 AND COALESCE(isBanned, 0) = 0";
+// The chats the bot takes part in, in SQL: not switched off by their admins (.claudia off), banned by an owner
+// (.banchat) nor silent (.claudia mensajes off — she still reads them, and her memory keeps filling), as
+// lib/apagado.js tells them. Silence here follows the same rule there: the owner's explicit decision in the
+// group (latest of mensajesDesde/mensajesOnDesde) wins; with none, config.toml's `mensajes` default ("off":
+// only a group the owner explicitly turned on takes part). Every scheduled task that goes over the groups
+// asks for them through this.
+const conElBot = () =>
+  `COALESCE(apagadoDesde, 0) = 0 AND COALESCE(isBanned, 0) = 0 AND ${
+    configuracion.mensajes === "off"
+      ? "COALESCE(mensajesOnDesde, 0) > COALESCE(mensajesDesde, 0)"
+      : "(COALESCE(mensajesDesde, 0) = 0 OR COALESCE(mensajesOnDesde, 0) > COALESCE(mensajesDesde, 0))"
+  }`;
 
 // groups with an activity switch on (known columns only, so no SQL is built from free text), and the bot in them: the
 // scheduled tasks that go through here (the daily question, the trivia, the changas, the towns, the bank, the
@@ -1745,7 +1754,7 @@ const CON_EL_BOT = "COALESCE(apagadoDesde, 0) = 0 AND COALESCE(isBanned, 0) = 0"
 const OPCIONES_ACTIVIDAD = new Set(["preguntaDia", "triviaRelampago", "recapSemanal", "iniciativa", "changas", "espias", "encargos", "pueblo"]);
 export function chatsConOpcion(columna) {
   if (!OPCIONES_ACTIVIDAD.has(columna)) return [];
-  return db.prepare(`SELECT remoteJid FROM chats WHERE ${columna} = 1 AND ${CON_EL_BOT}`).all().map((r) => r.remoteJid);
+  return db.prepare(`SELECT remoteJid FROM chats WHERE ${columna} = 1 AND ${conElBot()}`).all().map((r) => r.remoteJid);
 }
 
 export function contarLogDesde(chat, motivo, desdeMs) {
@@ -2108,7 +2117,7 @@ export function ultimasCalificaciones(para, n = 3) {
 // ===================== Group hours =====================
 // The groups with hours (.horariogrupo), and the bot in them: with it out, nobody closes or opens the group.
 export function chatsConHorarioGrupo() {
-  return db.prepare(`SELECT remoteJid, horarioGrupo, grupoCerradoPorHorario, horarioGrupoFalla FROM chats WHERE horarioGrupo != '' AND ${CON_EL_BOT}`).all();
+  return db.prepare(`SELECT remoteJid, horarioGrupo, grupoCerradoPorHorario, horarioGrupoFalla FROM chats WHERE horarioGrupo != '' AND ${conElBot()}`).all();
 }
 
 // One rating by id, all the ones a person received (with the group they were made in), plus editing and deleting

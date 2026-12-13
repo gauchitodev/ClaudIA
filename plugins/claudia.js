@@ -1,6 +1,6 @@
 import { getChat, updateChat } from "../database-functions.js";
 import { conPermisoDeEnvio } from "../lib/envios.js";
-import { reanudarPlazos } from "../lib/apagado.js";
+import { reanudarPlazos, silenciosaEn } from "../lib/apagado.js";
 import { devolverLoQueEstaEnJuego } from "../lib/cierre.js";
 import { metadataDe } from "../lib/cache-grupos.js";
 import { expulsarDeListaNegra, estaEnListaNegra } from "../lib/lista-negra.js";
@@ -13,6 +13,11 @@ import { fechaYHora, duracion } from "../lib/tiempo.js";
 // does nothing there, scheduled tasks and events included, but for .claudia on, .estado and .enviados. Only WhatsApp's
 // admins and the bot's owner switch it: it takes away the moderation that protects the group, and a bot admin is below
 // WhatsApp's. .claudia alone says how it stands.
+// .claudia mensajes on|off: the middle state, silent in the group. Everything still arrives and is kept (her
+// short-term memory fills as usual), but she takes no part: no command runs there but .claudia's own, no
+// moderation, no scheduled task, and nothing is sent to the group at all (lib/envios.js drops it, permit aside
+// for this reply and on's). In private she still answers her owner as always. Only the bot's owner switches
+// this (not a group admin): a group nobody decided on follows config.toml's `mensajes` default (lib/apagado.js).
 const plugin = {};
 plugin.cmd = ["claudia"];
 plugin.onlyGroup = true;
@@ -26,10 +31,46 @@ plugin.run = async (m, { client, args = [], usedPrefix = ".", isOwner, isWaAdmin
   const desde = Number(fila.apagadoDesde) || 0;
   const pedido = limpiarPalabra(args[0]);
   const prender = leerInterruptor(pedido);
+  const prenderMensajes = pedido === "mensajes" ? leerInterruptor(limpiarPalabra(args[1])) : null;
 
   if (!pedido) return client.sendText(m.chat, textoEstado(fila, usedPrefix), m, { mentions: fila.apagadoPor ? [fila.apagadoPor] : [] });
-  if (prender === null) return client.sendText(m.chat, `Usá ${usedPrefix}claudia on o ${usedPrefix}claudia off; solo, ${usedPrefix}claudia te dice cómo estoy.`, m);
+  if (pedido === "mensajes" && prenderMensajes === null)
+    return client.sendText(m.chat, `Usá ${usedPrefix}claudia mensajes on o ${usedPrefix}claudia mensajes off; solo, ${usedPrefix}claudia te dice cómo estoy.`, m);
+  if (prender === null && pedido !== "mensajes") return client.sendText(m.chat, `Usá ${usedPrefix}claudia on o ${usedPrefix}claudia off; solo, ${usedPrefix}claudia te dice cómo estoy.`, m);
+  // Messages on/off is the bot owner's call alone, in whichever group: a group admin can switch her off whole
+  // (.claudia off, below) but cannot silence or un-silence her messages.
+  if (pedido === "mensajes" && !isOwner) return client.sendText(m.chat, "Prender y apagar mis mensajes en un grupo es solo del dueño del bot.", m);
   if (!isWaAdmin && !isOwner) return client.sendText(m.chat, "Prenderme y apagarme es de los admins del grupo y del dueño del bot.", m);
+
+  if (pedido === "mensajes") {
+    const desdeMensajes = Number(fila.mensajesDesde) || 0;
+    const enMensajes = Number(fila.mensajesOnDesde) || 0;
+    const silenciosa = silenciosaEn(m.chat, fila);
+    if (!prenderMensajes) {
+      if (silenciosa && desdeMensajes > enMensajes)
+        return conPermisoDeEnvio(m.chat, () =>
+          client.sendText(m.chat, `Ya estoy silenciosa en este grupo. Me reactivás con ${usedPrefix}claudia mensajes on.`, m),
+        );
+      updateChat(m.chat, { mensajesDesde: Date.now(), mensajesOnDesde: 0, mensajesPor: m.sender });
+      return conPermisoDeEnvio(m.chat, () =>
+        client.sendText(
+          m.chat,
+          `🔇 Me silencio en este grupo desde ahora: leo y guardo todo, pero no mando nada acá — ni respuestas, ni moderación, ni reacciones — y no corre ningún comando acá. Solo le respondo a mi dueño por privado. Me reactivás con ${usedPrefix}claudia mensajes on.`,
+          m,
+        ),
+      );
+    }
+    if (!silenciosa && enMensajes > desdeMensajes)
+      return client.sendText(m.chat, `Ya estoy mandando mensajes en este grupo. Con ${usedPrefix}claudia mensajes off me silencio.`, m);
+    updateChat(m.chat, { mensajesOnDesde: Date.now(), mensajesDesde: 0, mensajesPor: m.sender });
+    return conPermisoDeEnvio(m.chat, () =>
+      client.sendText(
+        m.chat,
+        silenciosa ? "✅ Mensajes reactivados en este grupo." : `Ya estoy mandando mensajes en este grupo. Con ${usedPrefix}claudia mensajes off me silencio.`,
+        m,
+      ),
+    );
+  }
 
   if (!prender) {
     if (desde) return client.sendText(m.chat, "Ya estaba apagada en este grupo.", m);
@@ -58,7 +99,16 @@ plugin.run = async (m, { client, args = [], usedPrefix = ".", isOwner, isWaAdmin
 function textoEstado(fila, usedPrefix) {
   const desde = Number(fila.apagadoDesde) || 0;
   if (!desde) {
-    return `🤖 Estoy prendida en este grupo. Con ${usedPrefix}claudia off un admin del grupo me apaga del todo: ${LO_QUE_NO_HACE}, hasta ${usedPrefix}claudia on. Mientras tanto solo andan ${usedPrefix}claudia on, ${usedPrefix}estado y ${usedPrefix}enviados.`;
+    const desdeMensajes = Number(fila.mensajesDesde) || 0;
+    const enMensajes = Number(fila.mensajesOnDesde) || 0;
+    const silenciosa = silenciosaEn(fila.remoteJid || "", fila)
+      ? `\n🔇 Estoy en modo silencioso en este grupo${
+          desdeMensajes > enMensajes
+            ? ` desde el ${fechaYHora(desdeMensajes)}${fila.mensajesPor ? ` (me silenció *@${fila.mensajesPor.split("@")[0]}*)` : ""}`
+            : ` por la config del bot (mensajes = "off")`
+        }: leo y guardo todo, pero no mando nada acá ni corro comandos. Me reactivás con ${usedPrefix}claudia mensajes on.`
+      : "";
+    return `🤖 Estoy prendida en este grupo. Con ${usedPrefix}claudia off un admin del grupo me apaga del todo: ${LO_QUE_NO_HACE}, hasta ${usedPrefix}claudia on. Mientras tanto solo andan ${usedPrefix}claudia on, ${usedPrefix}estado y ${usedPrefix}enviados.${silenciosa}`;
   }
   const quien = fila.apagadoPor ? ` (me apagó *@${fila.apagadoPor.split("@")[0]}*)` : "";
   return `💤 Estoy apagada en este grupo desde el ${fechaYHora(desde)}${quien}: ${LO_QUE_NO_HACE}, ${LOS_PLAZOS}. Un admin del grupo me prende con ${usedPrefix}claudia on.`;

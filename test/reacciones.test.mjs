@@ -121,6 +121,20 @@ test(".ranking: «1 reacción» en singular, y por nombre, sin arrobar a nadie",
   assert.equal(ultimoEnviado().msg.mentions, undefined);
 });
 
+// Silent in the group (.claudia mensajes off): a reaction that arrives is nothing, like with the bot switched
+// off — no coins, no ranking, no vote or changa taken from it. Talking again, they count as always.
+test("en modo silencioso una reacción recibida se ignora, y al reactivar vuelve a contar", () => {
+  const C = "reacciones-silenciosa@g.us";
+  F.initDataDB({ chat: C, sender: "111@lid", senderJid: "", pushName: "Ana" });
+  F.updateChat(C, { mensajesDesde: Date.now() });
+  contar(reaccion("111@lid", "222@lid", { chat: C }));
+  assert.deepEqual([F.getSaldoCoins(C, "111@lid"), F.getSaldoCoins(C, "222@lid")], [0, 0]);
+  assert.deepEqual(F.obtenerRankingMensual(C, mesDe()), { masVotado: [], masActivo: [] });
+  F.updateChat(C, { mensajesDesde: 0 });
+  contar(reaccion("111@lid", "222@lid", { chat: C }));
+  assert.deepEqual([F.getSaldoCoins(C, "111@lid"), F.getSaldoCoins(C, "222@lid")], [COINS.REACCION_RECIBIDA, COINS.REACCION_EMITIDA]);
+});
+
 // Her own reactions by her number, as a group that lists people by number brings them: they count for nothing, as by
 // her LID.
 test("una reacción de Claudia por su número no cuenta, como por su LID", () => {

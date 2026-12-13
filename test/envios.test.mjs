@@ -703,6 +703,31 @@ test("envíos: a un grupo con el bot apagado no sale nada, salvo con el permiso 
   assert.ok(await client.sendMessage(APAGADO, { text: "prendido de nuevo, sale" }));
 });
 
+test("envíos: a un grupo en modo silencioso no sale nada de ningún tipo, salvo con permiso, y un privado sale siempre", async () => {
+  const { client, salidas } = clienteEnvuelto();
+  const [SILENCIOSO, PRENDIDO] = ["silencioso-envios@g.us", "prendido-envios@g.us"];
+  for (const chat of [SILENCIOSO, PRENDIDO]) F.initDataDB({ chat, sender: "300@lid", senderJid: "" });
+  F.updateChat(SILENCIOSO, { mensajesDesde: Date.now() });
+  const antes = E.enviosSilenciososDescartados();
+  assert.equal(await client.sendMessage(SILENCIOSO, { text: "no sale" }), undefined);
+  assert.equal(await client.sendMessage(SILENCIOSO, { image: Buffer.from("x") }), undefined, "ni multimedia");
+  assert.equal(await client.sendMessage(SILENCIOSO, { react: { text: "👍", key: { id: "X" } } }), undefined, "ni una reacción");
+  assert.equal(await client.sendMessage(SILENCIOSO, { delete: { id: "Y" } }), undefined, "ni un borrado: la moderación también está apagada");
+  assert.equal(await client.sendMessage(SILENCIOSO, { poll: { name: "¿sí?", options: ["sí", "no"] } }), undefined, "ni una encuesta");
+  assert.deepEqual([salidas.length, E.enviosSilenciososDescartados() - antes], [0, 5]);
+  await E.conPermisoDeEnvio(SILENCIOSO, async () => {
+    assert.ok(await client.sendMessage(SILENCIOSO, { text: "con permiso, sale" }));
+  });
+  await client.sendMessage(PRENDIDO, { text: "prendido, sale" });
+  await client.sendMessage("59899000300@s.whatsapp.net", { text: "un privado al dueño, sale" });
+  assert.deepEqual(
+    salidas.map((s) => s.contenido.text),
+    ["con permiso, sale", "prendido, sale", "un privado al dueño, sale"],
+  );
+  F.updateChat(SILENCIOSO, { mensajesDesde: 0 });
+  assert.ok(await client.sendMessage(SILENCIOSO, { text: "reactivado, sale" }));
+});
+
 test("envíos: la respuesta a alguien con insignia arranca con su símbolo; lo demás sale igual", async () => {
   const T = await import("../lib/tienda.js");
   const chat = "insignia-envios@g.us";

@@ -18,7 +18,7 @@ import txt from "./lib/strings.js";
 import { cargados } from "./lib/plugins-cargados.js";
 import { piezaDe } from "./lib/antiflood.js";
 import { comandosParecidos, bloqueadosEn, MENU } from "./lib/menu.js";
-import { fueraDelGrupo } from "./lib/apagado.js";
+import { fueraDelGrupo, silenciosaEn } from "./lib/apagado.js";
 import { conPermisoDeEnvio } from "./lib/envios.js";
 import { tocaSaludar, RESPUESTAS_SALUDO } from "./lib/saludos.js";
 import { puedeJugar, textoTope } from "./lib/tope-juegos.js";
@@ -76,6 +76,10 @@ export async function handleMessage(nMsg) {
       if (!andaConElBotApagado(m)) return;
       m._apagado = true;
     } else if (fuera === "baneado" && !(m.fromMe || esOwnerConfirmado([m.senderJid, m.sender]))) return;
+    // Silent in the group (.claudia mensajes off): everything is still read and kept, but nothing runs but the
+    // memory and .claudia's own command below — no moderation, no game, no chat, no greeting.
+    const silenciosa = !m._apagado && silenciosaEn(m.chat);
+    if (silenciosa) m._silenciosa = true;
 
     // A group closed or opened: .inactivos doesn't count the time it was closed. Ahead of the cut below, with the time
     // it happened: a notice from while the bot was offline arrives late.
@@ -123,7 +127,7 @@ export async function handleMessage(nMsg) {
     // there, since no hook sees their messages.
     // A view-once of theirs goes too, though it comes with no content (lib/vista-unica.js), and whether or not the group
     // has .antivistaunica on.
-    if (!m._apagado && user.inGroup[m.chat]?.mute && (m.message || m.key?.isViewOnce)) {
+    if (!m._apagado && !silenciosa && user.inGroup[m.chat]?.mute && (m.message || m.key?.isViewOnce)) {
       anotarPresencia(m);
       try {
         aplicarAMemoria(m, { guardar: false });
@@ -164,7 +168,7 @@ export async function handleMessage(nMsg) {
     // Run the 'before' plugins: the moderation first and Claudia's chat last (hooksEnOrden, load-functions.js). A hook
     // that throws takes only itself down: with the moderation first, a deletion that failed there would otherwise leave
     // the message without its count, its place in Claudia's memory and its command.
-    const hooks = m._apagado ? [] : hooksEnOrden(cargados.plugins);
+    const hooks = m._apagado ? [] : silenciosa ? hooksEnOrden(cargados.plugins).filter((p) => p.trasModeracion) : hooksEnOrden(cargados.plugins);
     const correrHook = async (plugin) => {
       try {
         await plugin.before(m, { client: this, text, args, participants, isRAdmin, isWaAdmin, isAdmin, isMod, rolBot, isBotAdmin, isOwner, user, chat, botSettings });
@@ -183,7 +187,7 @@ export async function handleMessage(nMsg) {
     // The greeting, once the moderation has had its say, and still ahead of the other hooks (Claudia's chat among
     // them). Ahead of the moderation, a spam with a link got a greeting quoting it, with the deleted link in sight, and
     // so did whoever the blacklist was about to remove.
-    if (!m.moderado && !m._apagado) saludar(this, m, text, chat);
+    if (!m.moderado && !m._apagado && !silenciosa) saludar(this, m, text, chat);
     for (const plugin of hooks.filter((p) => !p.moderacion)) {
       // What the moderation deleted (m.moderado) reaches no other hook: no game takes it as an answer, no counter
       // counts it, nothing reacts to it. Checked here once for all of them, the ones still to come included. Only
@@ -222,6 +226,8 @@ export async function handleMessage(nMsg) {
       const deLaColmena = pluginDeLaColmena(command);
       if (deLaColmena) matchPlugins = [deLaColmena];
     }
+    // Silent in the group: no command runs there but .claudia's own (above all, `mensajes on` to come back).
+    if (silenciosa) matchPlugins = matchPlugins.filter((plugin) => plugin.cmd?.includes("claudia"));
     if (matchPlugins.length === 0 && (usedPrefix === "@" || !pareceComando(command))) return;
 
     // Admin mode: the bot is for the owner, the admins and the mods, but for the commands that stay outside it
@@ -259,7 +265,7 @@ export async function handleMessage(nMsg) {
     // "continue" instead of "return". The first rejection notice is stored and sent once, at the end, and only if
     // no plugin got to run; that way two plugins with the same cmd neither mask each other nor send two messages.
     // With the bot switched off, what the command and its notices send goes out with the permit (lib/envios.js).
-    const conPermiso = (hacer) => (m._apagado ? conPermisoDeEnvio(m.chat, hacer) : hacer());
+    const conPermiso = (hacer) => (m._apagado || m._silenciosa ? conPermisoDeEnvio(m.chat, hacer) : hacer());
     let corrioAlguno = false;
     let avisarRechazo = null;
     let rondaPermitida = null; // the quick rounds' cap (lib/tope-juegos.js), asked once per message
