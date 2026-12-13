@@ -49,11 +49,11 @@ test("la base le pregunta a lib/conexion.js quién es el bot: su nombre, su fila
   assert.deepEqual(F.topCoins(G).map((f) => f.usuario), [ANA]);
 });
 
-// The group's card is sendFile's; the channel's, lib/envios.js's (lib/canal.js), which every send of this socket goes
+// The group's link is sendFile's; the channel's, lib/envios.js's (lib/canal.js), which every send of this socket goes
 // through: on a file, where the owner switched it on in the group (.mostrarcanal), in place of the group's, and the
 // channel of config.toml's [canal] is the bot's when the owner gave none. It used to be on every file of every group, as
-// soon as config.toml had a channel.
-test("los archivos llevan la tarjeta de lib/configuracion.js, y la del canal del bot en su lugar donde el owner lo prendió", async (t) => {
+// soon as config.toml had a channel. Either link, at most once every 10 minutes in each chat, the two on one clock.
+test("los archivos llevan el link del grupo de lib/configuracion.js, y el del canal en su lugar donde el owner lo prendió; uno cada 10 minutos por chat", async (t) => {
   const crearReal = WS._dep.crearSocket;
   WS._dep.crearSocket = () => ({ ...socketDe("200000000000121@lid", "59800000121"), ev: { emit() {}, on() {} } });
   let client;
@@ -72,8 +72,8 @@ test("los archivos llevan la tarjeta de lib/configuracion.js, y la del canal del
   // made as main.js makes it on starting up, since a fresh checkout (the CI's) doesn't bring it (.gitignore).
   fs.mkdirSync(new URL("../tmp/", import.meta.url), { recursive: true });
   const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
-  const contexto = async () => {
-    await client.sendFile(G, PNG, "foto.png", "una foto");
+  const contexto = async (jid = G) => {
+    await client.sendFile(jid, PNG, "foto.png", "una foto");
     const { msg } = globalThis.enviados.at(-1);
     fs.rmSync(msg.image.url, { force: true });
     const { isForwarded, forwardedNewsletterMessageInfo, externalAdReply } = msg.contextInfo;
@@ -81,15 +81,23 @@ test("los archivos llevan la tarjeta de lib/configuracion.js, y la del canal del
     assert.equal(externalAdReply, undefined, "ni con la tarjeta de los anuncios: WhatsApp no entrega ese mensaje");
     return msg.caption;
   };
+  const { olvidarMostrado } = await import("../lib/canal.js");
   assert.equal(await contexto(), "una foto", "sin canal ni enlace, nada");
   configuracion.canalConfig = { enlace: "https://whatsapp.com/channel/0029VaCANAL121", nombre: "" };
   conexion.canal = { jid: "120363000000000121@newsletter", nombre: "Canal de Claudia" };
   configuracion.tarjetaGrupo = { titulo: "ClaudIA :)", cuerpo: "Unite al grupo", enlace: "https://chat.whatsapp.com/GRUPO" };
-  assert.equal(await contexto(), "una foto\n\nUnite al grupo: https://chat.whatsapp.com/GRUPO", "con un canal, pero apagado en el grupo: el link del grupo");
+  const DEL_GRUPO = "una foto\n\nUnite al grupo: https://chat.whatsapp.com/GRUPO";
+  assert.equal(await contexto(), DEL_GRUPO, "con un canal, pero apagado en el grupo: el link del grupo");
+  assert.equal(await contexto(), "una foto", "y en ese chat, no otra vez hasta dentro de 10 minutos");
+  const PRIVADO = "59899000121@s.whatsapp.net";
+  assert.deepEqual([await contexto(PRIVADO), await contexto(PRIVADO)], [DEL_GRUPO, "una foto"], "cada chat con su reloj: por privado, también una vez");
   F.initDataDB({ chat: G, sender: "300000000000121@lid", senderJid: "", pushName: "Ana" });
   F.updateChat(G, { mostrarCanal: 1 });
   t.after(() => F.updateChat(G, { mostrarCanal: 0 }));
+  olvidarMostrado(); // every chat's clock back to zero: .mostrarcanal on does it for its group
   assert.equal(await contexto(), "una foto\n\n📣 https://whatsapp.com/channel/0029VaCANAL121", "prendido en el grupo: el del canal, en lugar del del grupo");
+  F.updateChat(G, { mostrarCanal: 0 });
+  assert.equal(await contexto(), "una foto", "el del canal y el del grupo, en un mismo reloj: apagado enseguida, el del grupo espera");
 });
 
 // main.js can't run here (it connects to WhatsApp): read as code (nodosQue), each socket it makes goes to

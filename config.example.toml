@@ -30,8 +30,9 @@ textofaggi = ""
 # .claudia mensajes on|off (solo el dueño). Cambiarla pide reiniciar el bot.
 #mensajes = "off"
 
-# Tarjeta con link que acompaña a los archivos que manda el bot (audio, video, imagen).
-# Tiene que ir al final del archivo, después de las claves sueltas. Sin "enlace" no se manda tarjeta.
+# Link del grupo que va al pie de las fotos, videos y documentos que manda el bot, como «cuerpo: enlace» (sin cuerpo,
+# va el título), como mucho una vez cada 10 minutos en cada chat; donde se muestra el canal del bot (.mostrarcanal),
+# va el del canal en su lugar. Sin "enlace" no va. Tiene que ir al final del archivo, después de las claves sueltas.
 
 [gemini]
 # Modelos de Gemini a usar, en orden (si uno falla o se queda sin cuota, prueba el siguiente). Vacío = los de

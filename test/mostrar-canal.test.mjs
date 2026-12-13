@@ -148,13 +148,15 @@ test("conCanal: en un grupo prendido, lo que contesta a un comando y los archivo
   assert.equal(marca(C.conCanal(GRUPO, { text: "hola" }, { deComando: true })), CONFIG_ENLACE, "el de config.toml, si el owner no dio otro");
 });
 
-test("el link sale como mucho una vez cada 10 minutos en cada grupo", () => {
+test("el link sale como mucho una vez cada 10 minutos en cada chat; el del canal y el del grupo, en un mismo reloj", () => {
   C.MOSTRAR_CANAL.CADA_MS = cadaReal;
   assert.equal(cadaReal, 600_000);
   C.guardarCanal({ enlace: ENLACE, ...CANAL });
   for (const g of [GRUPO, OTRO]) F.updateChat(g, { mostrarCanal: 1 });
   const en = (chat, ahora) => marca(C.conCanal(chat, { text: "hola" }, { deComando: true, ahora }));
   assert.deepEqual([en(GRUPO, 1000), en(GRUPO, 2000), en(OTRO, 2000), en(GRUPO, 600_999), en(GRUPO, 601_000), en(GRUPO, 602_000)], [ENLACE, null, ENLACE, null, ENLACE, null]);
+  // The group's link on a file ([tarjetaGrupo], lib/wa-socket.js's sendFile) asks the same clock, chat by chat.
+  assert.deepEqual([C.tocaElLink(GRUPO, 602_500), C.tocaElLink(PRIVADO, 602_500), C.tocaElLink(PRIVADO, 603_000)], [false, true, false]);
 });
 
 // WhatsApp doesn't deliver a message with the ads' card, and says nothing: nothing the bot sends may carry one.
@@ -208,6 +210,14 @@ test("lib/envios.js: lleva el canal lo que contesta a un comando, también desde
       ["otro", "en el otro", null],
       ["grupo", "⏰ Se acabó el tiempo", ENLACE],
     ],
+  );
+  // Her memory keeps them without the link at their foot: it isn't something she said.
+  const CC = await import("../lib/contexto-chat.js");
+  const recordado = new Map((CC.contextoChat.get(GRUPO) || []).map((e) => [e.id, e.texto]));
+  assert.deepEqual(
+    salidas.flatMap((s, i) => (marca(s.contenido) ? [recordado.get(`CANAL${i + 1}`)] : [])),
+    ["Tenés 20 UruCoins", "📷 (foto) El Eco", "⏰ Se acabó el tiempo"],
+    "en su memoria, sin el link",
   );
 });
 
@@ -390,4 +400,22 @@ test("el canal de config.toml sirve sin que el owner elija uno, y .mostrarcanal 
   assert.equal(await mostrarcanal(client, GRUPO, "on"), `📣 Listo: en este grupo muestro el canal *El de config.toml*: ${QUE_LLEVA}. .mostrarcanal off lo saca.`);
   assert.equal(await mostrarcanal(client, GRUPO), `📣 En este grupo muestro el canal *El de config.toml* (https://whatsapp.com/channel/DELCONFIG): ${QUE_LLEVA}. .mostrarcanal off lo saca.`);
   assert.equal(await setcanal(client, PRIVADO), "📣 El canal del bot es *El de config.toml* (https://whatsapp.com/channel/DELCONFIG), el de config.toml. .setcanal <link del canal> elige otro.");
+});
+
+// .mostrarcanal on sets the group's clock back (lib/canal.js, olvidarMostrado): its own answer shows how the link looks,
+// though the group saw it a moment ago. Its answers go as the dispatcher sends them: through lib/envios.js, as answers
+// to a command.
+test(".mostrarcanal on: su propia respuesta ya lleva el link, aunque el grupo lo haya visto recién", async () => {
+  C.MOSTRAR_CANAL.CADA_MS = cadaReal;
+  C.guardarCanal({ enlace: ENLACE, ...CANAL });
+  F.updateChat(GRUPO, { mostrarCanal: 1 });
+  assert.equal(marca(C.conCanal(GRUPO, { text: "Tenés 20 UruCoins" }, { deComando: true })), ENLACE, "el grupo lo acaba de ver");
+  const client = clienteDelOwner();
+  client.sendText = (chat, text, quoted) => client.sendMessage(chat, { text }, { quoted });
+  E.envolverEnvios(client);
+  const responder = (texto) => E.comoRespuestaAComando(() => mostrarcanal(client, GRUPO, texto));
+  assert.equal(await responder("off"), "📣 Listo: en este grupo ya no muestro el canal.");
+  assert.equal(await responder("on"), `📣 Listo: en este grupo muestro el canal *${CANAL.nombre}*: ${QUE_LLEVA}. .mostrarcanal off lo saca.\n\n📣 ${ENLACE}`);
+  assert.equal(globalThis.enviados.at(-1).msg.linkPreview?.title, CANAL.nombre, "con su vista previa");
+  assert.equal(await responder("on"), `📣 Ya estaba así: en este grupo muestro el canal *${CANAL.nombre}*.`, "ya prendido, el reloj sigue: el link acaba de salir");
 });
