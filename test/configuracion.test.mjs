@@ -29,6 +29,7 @@ const SIN_NADA = {
   openrouterApiKey: "",
   nvidiaApiKey: "",
   gemini: { modelos: [] },
+  textoFaggi: "",
   vozConfig: {},
   pueblo: {},
   colmena: { servidor: "" },
@@ -63,7 +64,7 @@ test("cargarConfiguracion lee cada clave de config.example.toml, y la versión d
   assert.equal(cargarConfiguracion(), configuracion);
   // The keys of config.toml that the bot calls otherwise; the rest go by their own name. Every one of the example is
   // read, and the bot has no setting the example doesn't show.
-  const NOMBRE = { canal: "canalConfig", voz: "vozConfig" };
+  const NOMBRE = { textofaggi: "textoFaggi", canal: "canalConfig", voz: "vozConfig" };
   const esperado = Object.fromEntries(Object.entries(puesto).map(([clave, valor]) => [NOMBRE[clave] ?? clave, valor]));
   assert.deepEqual(configuracion, { mensajes: "", ...esperado, botVersion: "v9.8.7" });
 });

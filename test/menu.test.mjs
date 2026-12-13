@@ -229,7 +229,7 @@ test("diversión: los comandos para divertirse llevan un interruptor, y los tema
   // .delttt clears a tic-tac-toe room already open; .noaura and .siaura are about oneself (plugins/fun-noaura.js).
   assert.deepEqual(sinInterruptor.sort(), ["fun-noaura", "fun-ttt-del"]);
   const deDiversion = new Set(plugins.filter(([, p]) => p.diversion).map(([archivo]) => archivo));
-  for (const archivo of ["fun-orsi", "fun-say", "fun-fake-reply", "fun-ruleta-del-ban", "fun-suicidarse", "horoscopo", "versiculos-biblia", "queja-del-lunes", "historias-random", "recomendado-del-dia", "recomendar-cine", "lista-parejas", "ranking-mensual"]) {
+  for (const archivo of ["fun-orsi", "fun-say", "fun-fake-reply", "fun-ruleta-del-ban", "fun-suicidarse", "faggi", "horoscopo", "versiculos-biblia", "queja-del-lunes", "historias-random", "recomendado-del-dia", "recomendar-cine", "lista-parejas", "ranking-mensual"]) {
     assert.ok(deDiversion.has(archivo), archivo);
   }
   for (const archivo of ["fun-besar", "fun-si-o-no", "coins-poker-cartas"]) assert.equal(cargados.plugins[archivo].juego, true, `${archivo} va con los juegos`);
