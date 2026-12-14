@@ -1,12 +1,13 @@
 import { updateChat } from "../database-functions.js";
-import { canalDelBot, olvidarMostrado } from "../lib/canal.js";
+import { CUANTO, canalDelBot, olvidarMostrado } from "../lib/canal.js";
 import { leerInterruptor } from "../lib/comandos.js";
 
 // .canalreenviado: how the bot's channel shows in the group, where .mostrarcanal shows it (lib/canal.js): the group's
 // admins' (WhatsApp's or the bot's) and the owner's. Off by default.
-//   on: what answers a command and the files, audios too, go out as forwarded from the channel, every one: WhatsApp
+//   on: what answers a command and the files, audios too, go out as forwarded from the channel: WhatsApp
 //   labels them «Forwarded» and shows the channel on top;
-//   off: the channel's link at their foot, with its preview, at most once every 10 minutes;
+//   off: the channel's link at their foot, with its preview;
+//   either way, three times a day at most (lib/canal.js, tocaMostrar);
 //   alone: how it stands.
 // It's said and kept even while the group doesn't show the channel, or there's none yet: it holds once there is.
 const plugin = {};
@@ -16,8 +17,8 @@ plugin.onlyAdmin = true;
 
 const como = (reenviado) =>
   reenviado
-    ? "sale como reenviado desde él, con «Forwarded», en cada respuesta a un comando y en cada archivo"
-    : "sale como su link, abajo de lo que contesto a un comando y de las fotos, videos y documentos, como mucho una vez cada 10 minutos";
+    ? `sale como reenviado desde él, con «Forwarded», en lo que contesto a un comando y en los archivos, ${CUANTO}`
+    : `sale como su link, abajo de lo que contesto a un comando y de las fotos, videos y documentos, ${CUANTO}`;
 
 plugin.run = async (m, { client, args = [], chat = {}, usedPrefix = ".", isOwner = false }) => {
   const responder = (texto) => client.sendText(m.chat, texto, m);
@@ -30,12 +31,12 @@ plugin.run = async (m, { client, args = [], chat = {}, usedPrefix = ".", isOwner
   const reenviado = leerInterruptor(args[0]);
   if (reenviado === null) {
     return responder(
-      `Usá ${usedPrefix}canalreenviado on para que el canal salga como reenviado, con «Forwarded», en cada respuesta, o ${usedPrefix}canalreenviado off para su link abajo, como mucho una vez cada 10 minutos; sin nada, te digo cómo está.`,
+      `Usá ${usedPrefix}canalreenviado on para que el canal salga como reenviado, con «Forwarded», o ${usedPrefix}canalreenviado off para su link abajo; sin nada, te digo cómo está.`,
     );
   }
   if (reenviado === estaba) return responder(`📣 Ya estaba así: en este grupo el canal ${como(estaba)}.${aparte}`);
   updateChat(m.chat, { canalReenviado: reenviado ? 1 : 0 });
-  if (!reenviado) olvidarMostrado(m.chat); // this very answer shows the link
+  olvidarMostrado(m.chat); // this very answer shows how it looks now
   return responder(`📣 Listo: en este grupo el canal ${como(reenviado)}.${aparte}`);
 };
 

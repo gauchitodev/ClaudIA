@@ -22,10 +22,9 @@ const ENLACE = "https://whatsapp.com/channel/0029VaCLAUDIA";
 const DE_CONFIG = { jid: "120363000000000798@newsletter", nombre: "El de config.toml" };
 const CONFIG_ENLACE = "https://whatsapp.com/channel/0029VaDELCONFIG";
 // What .mostrarcanal says carries the channel, as its link (the default) or as forwarded (.canalreenviado on).
-const CON_LINK = "lo que contesto a un comando y las fotos, videos y documentos que mando llevan abajo el link que lo abre, como mucho una vez cada 10 minutos. Lo que charlo, no. .mostrarcanal off lo saca, y .canalreenviado on lo muestra como reenviado";
-const REENVIADO = "lo que contesto a un comando y los archivos que mando salen como reenviados desde él, con «Forwarded», cada vez. Lo que charlo, no. .mostrarcanal off lo saca, y .canalreenviado off lo cambia por su link";
+const CON_LINK = "lo que contesto a un comando y las fotos, videos y documentos que mando llevan abajo el link que lo abre, a lo sumo tres veces por día (de mañana, al mediodía y de tarde o noche). Lo que charlo, no. .mostrarcanal off lo saca, y .canalreenviado on lo muestra como reenviado";
+const REENVIADO = "lo que contesto a un comando y los archivos que mando salen como reenviados desde él, con «Forwarded», a lo sumo tres veces por día (de mañana, al mediodía y de tarde o noche). Lo que charlo, no. .mostrarcanal off lo saca, y .canalreenviado off lo cambia por su link";
 const ritmoReal = {};
-let cadaReal;
 const canalConfigReal = configuracion.canalConfig;
 
 before(async () => {
@@ -38,13 +37,12 @@ before(async () => {
   Set = (await import("../plugins/owner-set-canal.js")).default;
   Rm = (await import("../plugins/owner-rm-canal.js")).default;
   Tag = (await import("../plugins/grupo-set-canal-tag.js")).default;
-  cadaReal = C.MOSTRAR_CANAL.CADA_MS;
+  C._dep.ahora = () => new Date(2026, 11, 13, 15).getTime(); // three in the afternoon: the tests run at any hour
   ritmoReal.MIN_ENTRE_MENSAJES_MS = R.RITMO.MIN_ENTRE_MENSAJES_MS;
   R.RITMO.MIN_ENTRE_MENSAJES_MS = 20;
   for (const chat of [GRUPO, OTRO, PRIVADO]) F.initDataDB({ chat, sender: "300000000000701@lid", senderJid: "", pushName: "Ana" });
 });
 after(() => {
-  C.MOSTRAR_CANAL.CADA_MS = cadaReal;
   R.RITMO.MIN_ENTRE_MENSAJES_MS = ritmoReal.MIN_ENTRE_MENSAJES_MS;
   configuracion.canalConfig = canalConfigReal;
   conexion.canal = null;
@@ -53,7 +51,7 @@ after(() => {
 // the channel's own name on top of what's forwarded, in every group.
 beforeEach(() => {
   C.olvidarMostrado();
-  C.MOSTRAR_CANAL.CADA_MS = 0; // on every message, but in the test of how often
+  C.MOSTRAR_CANAL.siempre = true; // on every message, but in the test of how often
   F.db.prepare(`DELETE FROM canal_bot`).run();
   F.db.prepare(`DELETE FROM canal_etiqueta`).run();
   conexion.canal = null;
@@ -158,15 +156,26 @@ test("conCanal: en un grupo prendido, lo que contesta a un comando y los archivo
   assert.equal(marca(C.conCanal(GRUPO, { text: "hola" }, { deComando: true })), CONFIG_ENLACE, "el de config.toml, si el owner no dio otro");
 });
 
-test("el link sale como mucho una vez cada 10 minutos en cada chat; el del canal y el del grupo, en un mismo reloj", () => {
-  C.MOSTRAR_CANAL.CADA_MS = cadaReal;
-  assert.equal(cadaReal, 600_000);
+// The channel as its link or as forwarded, and the group's link on a file: one count, three a day at most.
+test("el canal sale a lo sumo tres veces por día en cada chat: una de mañana, una al mediodía y una de tarde o noche, como link o como reenviado, y un reinicio no lo repite", () => {
+  C.MOSTRAR_CANAL.siempre = false;
   C.guardarCanal({ enlace: ENLACE, ...CANAL });
-  for (const g of [GRUPO, OTRO]) F.updateChat(g, { mostrarCanal: 1 });
-  const en = (chat, ahora) => marca(C.conCanal(chat, { text: "hola" }, { deComando: true, ahora }));
-  assert.deepEqual([en(GRUPO, 1000), en(GRUPO, 2000), en(OTRO, 2000), en(GRUPO, 600_999), en(GRUPO, 601_000), en(GRUPO, 602_000)], [ENLACE, null, ENLACE, null, ENLACE, null]);
-  // The group's link on a file ([tarjetaGrupo], lib/wa-socket.js's sendFile) asks the same clock, chat by chat.
-  assert.deepEqual([C.tocaElLink(GRUPO, 602_500), C.tocaElLink(PRIVADO, 602_500), C.tocaElLink(PRIVADO, 603_000)], [false, true, false]);
+  const a = (hora, minutos = 0, dia = 13) => new Date(2026, 11, dia, hora, minutos).getTime();
+  for (const modo of [0, 1]) {
+    C.olvidarMostrado();
+    for (const g of [GRUPO, OTRO]) F.updateChat(g, { mostrarCanal: 1, canalReenviado: modo });
+    const sale = (chat, ahora) => {
+      const contenido = C.conCanal(chat, { text: "hola" }, { deComando: true, ahora });
+      return Boolean(modo ? reenviado(contenido) : marca(contenido));
+    };
+    const horas = [[6, 59], [7, 0], [8, 0], [11, 59], [12, 0], [12, 1], [17, 59], [18, 0], [21, 0], [23, 59]];
+    assert.deepEqual(horas.filter(([h, m]) => sale(GRUPO, a(h, m))), [[7, 0], [12, 0], [18, 0]], `modo ${modo}`);
+    assert.deepEqual([sale(GRUPO, a(0, 30, 14)), sale(GRUPO, a(9, 0, 14))], [false, true], "de madrugada no, y al otro día de nuevo");
+    assert.equal(sale(OTRO, a(21)), true, "cada grupo con su cuenta");
+    // The group's link on a file ([tarjetaGrupo], lib/wa-socket.js's sendFile) asks the same count, chat by chat.
+    assert.deepEqual([C.tocaMostrar(OTRO, a(22)), C.tocaMostrar(PRIVADO, a(22)), C.tocaMostrar(PRIVADO, a(23))], [false, true, false]);
+  }
+  assert.equal(F.db.prepare(`SELECT COUNT(*) AS n FROM periodos_cerrados WHERE tipo = 'canal_mostrado' AND chat = ?`).get(GRUPO).n, 1, "en la base, una fila por chat");
 });
 
 // WhatsApp doesn't deliver a message with the ads' card, and says nothing: nothing the bot sends may carry one.
@@ -412,11 +421,11 @@ test("el canal de config.toml sirve sin que el owner elija uno, y .mostrarcanal 
   assert.equal(await setcanal(client, PRIVADO), "📣 El canal del bot es *El de config.toml* (https://whatsapp.com/channel/DELCONFIG), el de config.toml. .setcanal <link del canal> elige otro.");
 });
 
-// .mostrarcanal on sets the group's clock back (lib/canal.js, olvidarMostrado): its own answer shows how the link looks,
+// .mostrarcanal on sets the group's count back (lib/canal.js, olvidarMostrado): its own answer shows how the link looks,
 // though the group saw it a moment ago. Its answers go as the dispatcher sends them: through lib/envios.js, as answers
 // to a command.
 test(".mostrarcanal on: su propia respuesta ya lleva el link, aunque el grupo lo haya visto recién", async () => {
-  C.MOSTRAR_CANAL.CADA_MS = cadaReal;
+  C.MOSTRAR_CANAL.siempre = false;
   C.guardarCanal({ enlace: ENLACE, ...CANAL });
   F.updateChat(GRUPO, { mostrarCanal: 1 });
   assert.equal(marca(C.conCanal(GRUPO, { text: "Tenés 20 UruCoins" }, { deComando: true })), ENLACE, "el grupo lo acaba de ver");
@@ -427,7 +436,7 @@ test(".mostrarcanal on: su propia respuesta ya lleva el link, aunque el grupo lo
   assert.equal(await responder("off"), "📣 Listo: en este grupo ya no muestro el canal.");
   assert.equal(await responder("on"), `📣 Listo: en este grupo muestro el canal *${CANAL.nombre}*: ${CON_LINK}.\n\n📣 ${ENLACE}`);
   assert.equal(globalThis.enviados.at(-1).msg.linkPreview?.title, CANAL.nombre, "con su vista previa");
-  assert.equal(await responder("on"), `📣 Ya estaba así: en este grupo muestro el canal *${CANAL.nombre}*.`, "ya prendido, el reloj sigue: el link acaba de salir");
+  assert.equal(await responder("on"), `📣 Ya estaba así: en este grupo muestro el canal *${CANAL.nombre}*.`, "ya prendido, la cuenta sigue: el link acaba de salir");
 });
 
 // An admin who isn't the owner switches it as the owner does, and is told the channel is the owner's to choose.
@@ -449,14 +458,12 @@ test(".mostrarcanal, de un admin que no es el owner: lo prende y lo apaga, y el 
 });
 
 // .canalreenviado on: as it went before the link, with WhatsApp's «Forwarded» label and the channel on top.
-test("conCanal, con .canalreenviado on: como reenviado desde el canal en cada respuesta y cada archivo, audios incluidos, y sin reloj", () => {
-  C.MOSTRAR_CANAL.CADA_MS = cadaReal;
+test("conCanal, con .canalreenviado on: como reenviado desde el canal en las respuestas y los archivos, audios incluidos", () => {
   C.guardarCanal({ enlace: ENLACE, ...CANAL });
   F.updateChat(GRUPO, { mostrarCanal: 1, canalReenviado: 1 });
   const REENVIO = { isForwarded: true, forwardingScore: 1, forwardedNewsletterMessageInfo: { newsletterJid: CANAL.jid, newsletterName: CANAL.nombre, serverMessageId: "" } };
   const texto = { text: "Tenés 20 UruCoins", contextInfo: { mentionedJid: ["300000000000701@lid"] } };
   assert.deepEqual(C.conCanal(GRUPO, texto, { deComando: true }), { text: "Tenés 20 UruCoins", contextInfo: { mentionedJid: ["300000000000701@lid"], ...REENVIO } }, "con sus menciones, sin link ni vista previa");
-  assert.equal(reenviado(C.conCanal(GRUPO, texto, { deComando: true })), CANAL.jid, "y otra vez enseguida: no hay link que repetir");
   assert.equal(reenviado(C.conCanal(GRUPO, { text: "Miralo en https://ejemplo.uy/x" }, { deComando: true })), CANAL.jid, "aunque traiga un link suyo");
   for (const archivo of [{ image: { url: "tapa.png" }, caption: "El Eco" }, { video: Buffer.from("v") }, { audio: { url: "a.mp3" }, ptt: true }, { document: Buffer.from("d"), fileName: "a.pdf" }]) {
     const sale = C.conCanal(GRUPO, archivo);
@@ -473,7 +480,6 @@ test("conCanal, con .canalreenviado on: como reenviado desde el canal en cada re
   }
   F.updateChat(GRUPO, { mostrarCanal: 0 });
   assert.equal(reenviado(C.conCanal(GRUPO, { text: "hola" }, { deComando: true })), null, "con .mostrarcanal off, tampoco");
-  // As forwarded it doesn't spend the clock: back to the link, it shows at once.
   F.updateChat(GRUPO, { mostrarCanal: 1, canalReenviado: 0 });
   const conLink = C.conCanal(GRUPO, { text: "hola" }, { deComando: true });
   assert.deepEqual([marca(conLink), reenviado(conLink)], [ENLACE, null]);
@@ -496,8 +502,8 @@ test(".canalreenviado: de los admins, grupo por grupo y apagado de entrada; cóm
   client.sendText = (chat, text, quoted) => client.sendMessage(chat, { text }, { quoted });
   E.envolverEnvios(client);
   const reenviar = (texto, opciones) => E.comoRespuestaAComando(() => correr(Reenviado, client, GRUPO, texto, opciones));
-  const COMO_LINK = "sale como su link, abajo de lo que contesto a un comando y de las fotos, videos y documentos, como mucho una vez cada 10 minutos";
-  const COMO_REENVIADO = "sale como reenviado desde él, con «Forwarded», en cada respuesta a un comando y en cada archivo";
+  const COMO_LINK = "sale como su link, abajo de lo que contesto a un comando y de las fotos, videos y documentos, a lo sumo tres veces por día (de mañana, al mediodía y de tarde o noche)";
+  const COMO_REENVIADO = "sale como reenviado desde él, con «Forwarded», en lo que contesto a un comando y en los archivos, a lo sumo tres veces por día (de mañana, al mediodía y de tarde o noche)";
   const APAGADO = " Por ahora no lo muestro en este grupo: .mostrarcanal on lo prende.";
   assert.equal(await reenviar(), `📣 En este grupo el canal ${COMO_LINK}. .canalreenviado on lo cambia.${APAGADO}`);
   assert.equal(await reenviar("on"), `📣 Listo: en este grupo el canal ${COMO_REENVIADO}.${APAGADO}`, "se guarda aunque el grupo no lo muestre");
@@ -509,13 +515,13 @@ test(".canalreenviado: de los admins, grupo por grupo y apagado de entrada; cóm
   assert.equal(await reenviar("on"), `📣 Ya estaba así: en este grupo el canal ${COMO_REENVIADO}.`);
   assert.equal(reenviado(globalThis.enviados.at(-1).msg), CANAL.jid, "su respuesta ya sale como reenviada");
   // The group saw the link a moment ago: back off, the answer brings it all the same.
-  C.MOSTRAR_CANAL.CADA_MS = cadaReal;
-  assert.equal(C.tocaElLink(GRUPO), true);
+  C.MOSTRAR_CANAL.siempre = false;
+  assert.equal(C.tocaMostrar(GRUPO), true);
   assert.equal(await reenviar("off"), `📣 Listo: en este grupo el canal ${COMO_LINK}.\n\n📣 ${ENLACE}`);
   assert.deepEqual([F.getChat(GRUPO).canalReenviado, reenviado(globalThis.enviados.at(-1).msg)], [0, null]);
   assert.equal(
     await reenviar("dale"),
-    "Usá .canalreenviado on para que el canal salga como reenviado, con «Forwarded», en cada respuesta, o .canalreenviado off para su link abajo, como mucho una vez cada 10 minutos; sin nada, te digo cómo está.",
+    "Usá .canalreenviado on para que el canal salga como reenviado, con «Forwarded», o .canalreenviado off para su link abajo; sin nada, te digo cómo está.",
   );
 });
 

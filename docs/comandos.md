@@ -385,8 +385,8 @@ _Para moderadores y admins. Se abre con `.menu config`, `.menu configuracion`, `
 | `.preguntadeldia on\|off` 💬 | Pregunta del día para arrancar charla. |
 | `.triviarelampago on\|off` ⚡ | Trivias sorpresa con premio. |
 | `.recapsemanal on\|off` 📅 | Resumen automático los domingos. |
-| `.mostrarcanal on\|off` 📣 | Que en el grupo lo que contesto a un comando y las fotos, videos y documentos que mando lleven abajo el link del canal del bot, una vez cada 10 minutos como mucho (o salgan como reenviados desde él, con .canalreenviado); lo que charlo, no. Viene apagado, y sin nada dice cómo está. |
-| `.canalreenviado on\|off` 📣 | Cómo se ve el canal del bot donde está .mostrarcanal: con on, lo que contesto a un comando y los archivos (audios incluidos) salen como reenviados desde el canal, con «Forwarded», cada vez; con off, como viene, su link abajo, una vez cada 10 minutos como mucho. |
+| `.mostrarcanal on\|off` 📣 | Que en el grupo lo que contesto a un comando y las fotos, videos y documentos que mando lleven abajo el link del canal del bot, a lo sumo tres veces por día (de mañana, al mediodía y de tarde o noche), o salgan como reenviados desde él, con .canalreenviado; lo que charlo, no. Viene apagado, y sin nada dice cómo está. |
+| `.canalreenviado on\|off` 📣 | Cómo se ve el canal del bot donde está .mostrarcanal: con on, lo que contesto a un comando y los archivos (audios incluidos) salen como reenviados desde el canal, con «Forwarded»; con off, como viene, su link abajo. De las dos formas, a lo sumo tres veces por día (de mañana, al mediodía y de tarde o noche). |
 | `.setcanaltag [texto]` 📣 | Lo que sale arriba de lo reenviado desde el canal en el grupo (donde está .canalreenviado on), en lugar de su nombre, como .setcanaltag HOLAAAAAA; sin texto, vuelve al de siempre. Por privado, el owner pone el de los grupos que no eligieron uno. |
 
 <a id="owner"></a>

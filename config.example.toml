@@ -31,7 +31,7 @@ textofaggi = ""
 #mensajes = "off"
 
 # Link del grupo que va al pie de las fotos, videos y documentos que manda el bot, como «cuerpo: enlace» (sin cuerpo,
-# va el título), como mucho una vez cada 10 minutos en cada chat; donde se muestra el canal del bot (.mostrarcanal),
+# va el título), a lo sumo tres veces por día en cada chat; donde se muestra el canal del bot (.mostrarcanal),
 # va el del canal en su lugar. Sin "enlace" no va. Tiene que ir al final del archivo, después de las claves sueltas.
 
 [gemini]
@@ -55,9 +55,10 @@ cuerpo = "Unite al grupo"
 enlace = ""
 
 # Canal de WhatsApp del bot. En los grupos donde un admin o el dueño puso .mostrarcanal on (viene apagado), lo que el
-# bot contesta a un comando y las fotos, videos y documentos que manda llevan abajo el link del canal, como mucho una
-# vez cada 10 minutos (ahí no va el de [tarjetaGrupo]: un mensaje lleva uno solo); con .canalreenviado on, en cambio,
-# salen como reenviados desde él, con «Forwarded», cada vez. Y es el canal de .redes donde un grupo no cargó uno.
+# bot contesta a un comando y las fotos, videos y documentos que manda llevan abajo el link del canal
+# (ahí no va el de [tarjetaGrupo]: un mensaje lleva uno solo); con .canalreenviado on, en cambio,
+# salen como reenviados desde él, con «Forwarded». De las dos formas, a lo sumo tres veces por día: de
+# mañana, al mediodía y de tarde o noche. Y es el canal de .redes donde un grupo no cargó uno.
 # .setcanal <link> elige otro sin tocar este archivo, y ese manda sobre este; .rmcanal lo saca y vuelve este. El bot
 # obtiene el ID del canal solo, a partir del link, al conectarse. "nombre" es opcional: si no está, usa el real.
 [canal]

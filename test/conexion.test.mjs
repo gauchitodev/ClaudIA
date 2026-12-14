@@ -52,9 +52,9 @@ test("la base le pregunta a lib/conexion.js quién es el bot: su nombre, su fila
 // The group's link is sendFile's; the channel's, lib/envios.js's (lib/canal.js), which every send of this socket goes
 // through: on a file, where the owner switched it on in the group (.mostrarcanal), in place of the group's, and the
 // channel of config.toml's [canal] is the bot's when the owner gave none. It used to be on every file of every group, as
-// soon as config.toml had a channel. Either link, at most once every 10 minutes in each chat, the two on one clock; or,
-// where the group's admins chose it (.canalreenviado), the file goes as forwarded from the channel, with no link.
-test("los archivos llevan el link del grupo de lib/configuracion.js, y el del canal en su lugar donde el owner lo prendió; uno cada 10 minutos por chat", async (t) => {
+// soon as config.toml had a channel. Or, where the group's admins chose it (.canalreenviado), the file goes as forwarded
+// from the channel, with no link. Any of them, once in each stretch of the day in each chat, all on one count.
+test("los archivos llevan el link del grupo de lib/configuracion.js, y el del canal en su lugar donde el owner lo prendió; uno por franja del día en cada chat", async (t) => {
   const crearReal = WS._dep.crearSocket;
   WS._dep.crearSocket = () => ({ ...socketDe("200000000000121@lid", "59800000121"), ev: { emit() {}, on() {} } });
   let client;
@@ -86,29 +86,34 @@ test("los archivos llevan el link del grupo de lib/configuracion.js, y el del ca
     assert.equal(isForwarded ?? forwardedNewsletterMessageInfo ?? null, null, "con su link, no como reenviado");
     return msg.caption;
   };
-  const { olvidarMostrado } = await import("../lib/canal.js");
+  const { olvidarMostrado, _dep: reloj } = await import("../lib/canal.js");
+  const ahoraReal = reloj.ahora;
+  t.after(() => (reloj.ahora = ahoraReal));
+  reloj.ahora = () => new Date(2026, 11, 13, 15).getTime();
   assert.equal(await contexto(), "una foto", "sin canal ni enlace, nada");
   configuracion.canalConfig = { enlace: "https://whatsapp.com/channel/0029VaCANAL121", nombre: "" };
   conexion.canal = { jid: "120363000000000121@newsletter", nombre: "Canal de Claudia" };
   configuracion.tarjetaGrupo = { titulo: "ClaudIA :)", cuerpo: "Unite al grupo", enlace: "https://chat.whatsapp.com/GRUPO" };
   const DEL_GRUPO = "una foto\n\nUnite al grupo: https://chat.whatsapp.com/GRUPO";
   assert.equal(await contexto(), DEL_GRUPO, "con un canal, pero apagado en el grupo: el link del grupo");
-  assert.equal(await contexto(), "una foto", "y en ese chat, no otra vez hasta dentro de 10 minutos");
+  assert.equal(await contexto(), "una foto", "y en ese chat, no otra vez hasta la franja siguiente");
   const PRIVADO = "59899000121@s.whatsapp.net";
-  assert.deepEqual([await contexto(PRIVADO), await contexto(PRIVADO)], [DEL_GRUPO, "una foto"], "cada chat con su reloj: por privado, también una vez");
+  assert.deepEqual([await contexto(PRIVADO), await contexto(PRIVADO)], [DEL_GRUPO, "una foto"], "cada chat con su cuenta: por privado, también una vez");
   F.initDataDB({ chat: G, sender: "300000000000121@lid", senderJid: "", pushName: "Ana" });
   F.updateChat(G, { mostrarCanal: 1 });
   t.after(() => F.updateChat(G, { mostrarCanal: 0, canalReenviado: 0 }));
-  olvidarMostrado(); // every chat's clock back to zero: .mostrarcanal on does it for its group
+  olvidarMostrado(); // every chat's count back to zero: .mostrarcanal on does it for its group
   assert.equal(await contexto(), "una foto\n\n📣 https://whatsapp.com/channel/0029VaCANAL121", "prendido en el grupo: el del canal, en lugar del del grupo");
   F.updateChat(G, { mostrarCanal: 0 });
-  assert.equal(await contexto(), "una foto", "el del canal y el del grupo, en un mismo reloj: apagado enseguida, el del grupo espera");
+  assert.equal(await contexto(), "una foto", "el del canal y el del grupo, en una misma cuenta: apagado enseguida, el del grupo espera");
   F.updateChat(G, { mostrarCanal: 1, canalReenviado: 1 });
+  assert.equal((await enviar()).contextInfo.isForwarded ?? null, null, "con .canalreenviado on, la misma cuenta");
+  olvidarMostrado(G);
   const reenviada = await enviar();
   assert.deepEqual(
     [reenviada.caption, reenviada.contextInfo.isForwarded, reenviada.contextInfo.forwardedNewsletterMessageInfo?.newsletterJid],
     ["una foto", true, "120363000000000121@newsletter"],
-    "con .canalreenviado on: como reenviado desde el canal, sin link al pie, y aunque el grupo haya visto un link recién",
+    "con .canalreenviado on: como reenviado desde el canal, sin link al pie",
   );
 });
 

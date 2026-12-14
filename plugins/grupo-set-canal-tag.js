@@ -1,5 +1,5 @@
 import { updateChat } from "../database-functions.js";
-import { ETIQUETA_MAX, borrarEtiqueta, canalDelBot, etiquetaDelCanal, gruposConEtiqueta, guardarEtiqueta, limpiarEtiqueta, nombreDeCanal } from "../lib/canal.js";
+import { ETIQUETA_MAX, borrarEtiqueta, canalDelBot, etiquetaDelCanal, gruposConEtiqueta, guardarEtiqueta, limpiarEtiqueta, nombreDeCanal, olvidarMostrado } from "../lib/canal.js";
 
 // .setcanaltag: the name on top of what goes out as forwarded from the bot's channel (lib/canal.js), in place of the
 // channel's own. It shows only where the channel goes as forwarded (.mostrarcanal on and .canalreenviado on): the link
@@ -49,6 +49,7 @@ plugin.run = async (m, { client, text = "", chat = {}, usedPrefix = ".", isOwner
   }
   if (etiqueta === habia) return responder(`📣 Ya estaba así: en este grupo, arriba de lo reenviado desde el canal sale «${etiqueta}».${sinCanal}`);
   updateChat(m.chat, { canalEtiqueta: etiqueta });
+  olvidarMostrado(m.chat);
   // Where it already goes as forwarded, this very answer shows it.
   const falta = chat.mostrarCanal !== 1 ? `${usedPrefix}mostrarcanal on y ${usedPrefix}canalreenviado on` : chat.canalReenviado !== 1 ? `${usedPrefix}canalreenviado on` : "";
   const cuando = falta ? ` Se ve cuando acá el canal sale reenviado: ${falta}.` : "";
