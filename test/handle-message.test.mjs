@@ -1726,13 +1726,17 @@ test("el despachador: en el horario de juegos del grupo no hay pausa, aunque cha
 // Last in the file: the wrapper leaves what it sent in Claudia's memory of the group.
 test("el despachador: lo que contesta a un comando lleva el canal del bot donde el owner lo prendió", async (t) => {
   const { envolverEnvios } = await import("../lib/envios.js");
-  const { guardarCanal } = await import("../lib/canal.js");
+  const { guardarCanal, olvidarMostrado, _dep: reloj } = await import("../lib/canal.js");
+  // Three in the afternoon: before seven in the morning the channel doesn't go out, and the CI runs at any hour.
+  const ahoraReal = reloj.ahora;
+  reloj.ahora = () => new Date(2026, 11, 13, 15).getTime();
   cargados.plugins = { "eco-canal.js": { cmd: ["ecocanal"], run: async (m, { client }) => client.sendMessage(m.chat, { text: "eco" }, { quoted: m }) } };
   const client = cliente();
   envolverEnvios(client);
   guardarCanal({ enlace: "https://whatsapp.com/channel/0029VaCLAUDIA", jid: "120363000000000799@newsletter", nombre: "Novedades de Claudia" });
   F.updateChat(GRUPO, { mostrarCanal: 1 });
   t.after(() => {
+    reloj.ahora = ahoraReal;
     F.updateChat(GRUPO, { mostrarCanal: 0 });
     F.db.prepare(`DELETE FROM canal_bot`).run();
   });
@@ -1740,6 +1744,7 @@ test("el despachador: lo que contesta a un comando lleva el canal del bot donde 
   globalThis.enviados = [];
   await llega(client, ANA, ".ecocanal").hecho;
   assert.deepEqual(globalThis.enviados.map((e) => [e.msg?.text, canalDe(e)]), [["eco\n\n📣 https://whatsapp.com/channel/0029VaCLAUDIA", "Novedades de Claudia"]]);
+  olvidarMostrado(); // so it isn't the day's count that keeps it off
   await client.sendMessage(GRUPO, { text: "por mi cuenta" });
   assert.equal(canalDe(globalThis.enviados.at(-1)), null, "un texto fuera de un comando, no");
   F.updateChat(GRUPO, { mostrarCanal: 0 });
