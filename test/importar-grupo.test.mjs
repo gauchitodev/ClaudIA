@@ -20,11 +20,11 @@ const DIA = 86400e3;
 // A group's settings, column by column, as the module has to take them: written here and not taken from it, so that
 // one it stopped copying, or a new column nobody said what to do with, shows. Copied as they are, switched as their
 // commands do it, and left as they are here.
-const SE_COPIAN = ["adminMode", "adultMode", "antiStatus", "antiGroups", "antiChannels", "antiInstagram", "antiTiktok", "antiTelegram", "allAntiLinks", "antiLiveLocation", "antiViewOnce", "antiFlood", "detect", "antiDelete", "welcome", "mentions", "mostrarCanal", "canalReenviado", "canalEtiqueta", "blacklistMode", "games", "casino", "diversion", "convertidores", "reactions", "preguntaDia", "triviaRelampago", "recapSemanal", "charla", "saludos", "saludoCumple", "monedas", "ascensos", "changas", "espias", "encargos", "eco", "compraventa", "catalogoAuto", "mercadosSolos", "mercadosEnHorario", "stickersAuto", "reglas", "plantilla", "redes", "voz", "horarioJuegos", "juegosApagados"];
+const SE_COPIAN = ["adminMode", "adultMode", "antiStatus", "antiGroups", "antiChannels", "antiInstagram", "antiTiktok", "antiTelegram", "allAntiLinks", "antiLiveLocation", "antiViewOnce", "antiFlood", "detect", "antiDelete", "welcome", "mentions", "mostrarCanal", "canalReenviado", "canalVeces", "canalEtiqueta", "blacklistMode", "games", "casino", "diversion", "convertidores", "reactions", "preguntaDia", "triviaRelampago", "recapSemanal", "charla", "saludos", "saludoCumple", "monedas", "ascensos", "changas", "espias", "encargos", "eco", "compraventa", "catalogoAuto", "mercadosSolos", "mercadosEnHorario", "stickersAuto", "reglas", "plantilla", "redes", "voz", "horarioJuegos", "juegosApagados"];
 const PROPIAS = ["iniciativa", "diarioDesde", "horarioGrupo"];
 const QUEDAN = ["remoteJid", "isBanned", "apagadoDesde", "apagadoPor", "mensajesDesde", "mensajesPor", "mensajesOnDesde", "pueblo", "grupoCerradoPorHorario", "horarioGrupoFalla", "catalogoMostrado", "catalogoMensaje"];
 // The texts' values in the group things come from.
-const TEXTOS_ALLA = { reglas: "Nada de spam", plantilla: "#vendo qué · precio", redes: JSON.stringify({ instagram: "losdesiempre" }), voz: "audios", horarioJuegos: "10:00-22:00", juegosApagados: JSON.stringify(["mines"]), canalEtiqueta: "HOLAAAAAA" };
+const TEXTOS_ALLA = { reglas: "Nada de spam", plantilla: "#vendo qué · precio", redes: JSON.stringify({ instagram: "losdesiempre" }), voz: "audios", horarioJuegos: "10:00-22:00", juegosApagados: JSON.stringify(["mines"]), canalEtiqueta: "HOLAAAAAA", canalVeces: 6 };
 
 let F, G, P, plugin, INICIATIVA;
 

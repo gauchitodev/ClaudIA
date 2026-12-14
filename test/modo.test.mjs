@@ -397,7 +397,7 @@ test(".config muestra el canal del bot y cómo se ve: los dos apagados de entrad
     return ultimo();
   };
   const lineas = (si) =>
-    new RegExp(`\n${si} El canal del bot en lo que contesto a comandos y en los archivos \\(\\.mostrarcanal\\)\n${si} El canal como reenviado, con «Forwarded», en vez de su link \\(\\.canalreenviado\\)\n`);
+    new RegExp(`\n${si} El canal del bot en lo que contesto a comandos y en los archivos${si === "✅" ? ", hasta 4 veces por día" : ""} \\(\\.mostrarcanal\\)\n${si} El canal como reenviado, con «Forwarded», en vez de su link \\(\\.canalreenviado\\)\n`);
   assert.match(await verConfig(), lineas("❌"));
   F.updateChat(chat, { mostrarCanal: 1, canalReenviado: 1 });
   assert.match(await verConfig(), lineas("✅"));

@@ -191,11 +191,11 @@ test("migra los grupos sin el interruptor de cómo se ve el canal: apagado, y el
   const dichos = [];
   t.mock.method(console, "log", (...a) => dichos.push(a.join(" ")));
   globalThis.db = F.loadDatabase();
-  const fila = () => db.prepare(`SELECT mostrarCanal, canalReenviado, canalEtiqueta FROM chats WHERE remoteJid = ?`).get(CON_CANAL);
-  assert.deepEqual(fila(), { mostrarCanal: 1, canalReenviado: 0, canalEtiqueta: "" });
-  for (const columna of ["canalReenviado", "canalEtiqueta"]) assert.ok(dichos.includes(`🟢 Migración: columna '${columna}' agregada a la tabla chats`), dichos.join("\n"));
+  const fila = () => db.prepare(`SELECT mostrarCanal, canalReenviado, canalVeces, canalEtiqueta FROM chats WHERE remoteJid = ?`).get(CON_CANAL);
+  assert.deepEqual(fila(), { mostrarCanal: 1, canalReenviado: 0, canalVeces: 4, canalEtiqueta: "" });
+  for (const columna of ["canalReenviado", "canalVeces", "canalEtiqueta"]) assert.ok(dichos.includes(`🟢 Migración: columna '${columna}' agregada a la tabla chats`), dichos.join("\n"));
   F.updateChat(CON_CANAL, { canalReenviado: 1, canalEtiqueta: "HOLAAAAAA" });
-  assert.deepEqual(fila(), { mostrarCanal: 1, canalReenviado: 1, canalEtiqueta: "HOLAAAAAA" });
+  assert.deepEqual(fila(), { mostrarCanal: 1, canalReenviado: 1, canalVeces: 4, canalEtiqueta: "HOLAAAAAA" });
 });
 
 // The markets on a match the bot follows (lib/partidos.js) need three columns the markets table didn't have, the groups

@@ -1,12 +1,14 @@
 import { updateChat } from "../database-functions.js";
-import { canalConEnlace, canalDelBot, codigoDeCanal, gruposConCanal, nombreDeCanal, olvidarMostrado, queLleva, reenviadoEn } from "../lib/canal.js";
-import { leerInterruptor } from "../lib/comandos.js";
+import { MOSTRAR_CANAL, canalConEnlace, canalDelBot, codigoDeCanal, cuanto, gruposConCanal, nombreDeCanal, olvidarMostrado, queLleva, reenviadoEn, vecesEn } from "../lib/canal.js";
+import { leerEntero, leerInterruptor } from "../lib/comandos.js";
 import { nombreDeGrupo } from "../lib/cache-grupos.js";
 
 // .mostrarcanal: the switch, group by group, for the bot's channel on what it sends in the group (lib/canal.js): the
 // group's admins' (WhatsApp's or the bot's) and the owner's. Off by default.
 //   .mostrarcanal on / off, in the group: shows it there or stops; on goes on even before there's a channel, and it
 //   shows from when there is one;
+//   .mostrarcanal 6, in the group: how many times a day it shows there, up to MOSTRAR_CANAL.MAX (four unless they
+//   chose), and switches it on; 0 is off;
 //   .mostrarcanal alone: how it stands, in the group there, and by private (the owner's alone) which channel and in
 //   which groups.
 // How it shows, as its link or as forwarded, is .canalreenviado's (plugins/grupo-canal-reenviado.js). The channel is the
@@ -25,7 +27,7 @@ plugin.run = async (m, { client, args = [], chat = {}, usedPrefix = ".", isOwner
   // What carries it in the group, and how to change how it looks.
   const comoVa = () => {
     const cambiar = reenviadoEn(m.chat) ? `${usedPrefix}canalreenviado off lo cambia por su link` : `${usedPrefix}canalreenviado on lo muestra como reenviado`;
-    return `${queLleva(m.chat)}. Lo que charlo, no. ${usedPrefix}mostrarcanal off lo saca, y ${cambiar}.`;
+    return `${queLleva(m.chat)}. Lo que charlo, no. ${usedPrefix}mostrarcanal off lo saca, ${usedPrefix}mostrarcanal <número> cambia cuántas veces por día, y ${cambiar}.`;
   };
 
   if (args.some((a) => codigoDeCanal(a))) {
@@ -53,21 +55,26 @@ plugin.run = async (m, { client, args = [], chat = {}, usedPrefix = ".", isOwner
     return responder(`📣 El canal del bot es ${canalConEnlace(canal)}. ${donde}`);
   }
 
-  const prender = leerInterruptor(args[0]);
+  // A number is how many times a day: "1" would read as on.
+  const veces = leerEntero(args[0]);
+  if (veces > MOSTRAR_CANAL.MAX) return responder(`Es mucho: lo puedo mostrar hasta ${MOSTRAR_CANAL.MAX} veces por día.`);
+  const prender = veces === null ? leerInterruptor(args[0]) : veces > 0;
   if (prender === null) {
-    return responder(`Usá ${usedPrefix}mostrarcanal on o ${usedPrefix}mostrarcanal off en un grupo; sin nada, te digo cómo está. ${SE_ELIGE}.`);
+    return responder(`Usá ${usedPrefix}mostrarcanal on o ${usedPrefix}mostrarcanal off en un grupo, o ${usedPrefix}mostrarcanal <número> para elegir cuántas veces por día; sin nada, te digo cómo está. ${SE_ELIGE}.`);
   }
-  if (!enGrupo) return responder(`📣 Se prende grupo por grupo: mandá ${usedPrefix}mostrarcanal ${prender ? "on" : "off"} en el grupo.`);
+  if (!enGrupo) return responder(`📣 Se prende grupo por grupo: mandá ${usedPrefix}mostrarcanal ${veces ?? (prender ? "on" : "off")} en el grupo.`);
   if (!prender) {
     if (estaba) updateChat(m.chat, { mostrarCanal: 0 });
     return responder(estaba ? "📣 Listo: en este grupo ya no muestro el canal." : "📣 Ya estaba así: en este grupo no muestro el canal.");
   }
-  if (!estaba) {
-    updateChat(m.chat, { mostrarCanal: 1 });
+  const cambia = veces !== null && veces !== vecesEn(m.chat);
+  if (!estaba || cambia) {
+    updateChat(m.chat, { mostrarCanal: 1, ...(cambia && { canalVeces: veces }) });
     olvidarMostrado(m.chat); // this very answer shows how it looks
   }
   if (!canal) return responder(`📣 ${estaba ? "Ya estaba prendido" : "Listo, prendido"} en este grupo, pero todavía no hay canal: ${ELEGIR} y empieza a salir.`);
-  if (estaba) return responder(`📣 Ya estaba así: en este grupo muestro el canal ${nombreDeCanal(canal)}.`);
+  if (estaba && cambia) return responder(`📣 Listo: en este grupo muestro el canal ${cuanto(m.chat)}.`);
+  if (estaba) return responder(`📣 Ya estaba así: en este grupo muestro el canal ${nombreDeCanal(canal)}, ${cuanto(m.chat)}.`);
   return responder(`📣 Listo: en este grupo muestro el canal ${nombreDeCanal(canal)}: ${comoVa()}`);
 };
 
