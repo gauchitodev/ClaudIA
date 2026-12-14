@@ -401,6 +401,8 @@ test(".config muestra el canal del bot y cómo se ve: los dos apagados de entrad
   assert.match(await verConfig(), lineas("❌"));
   F.updateChat(chat, { mostrarCanal: 1, canalReenviado: 1 });
   assert.match(await verConfig(), lineas("✅"));
+  F.updateChat(chat, { canalVeces: -1 });
+  assert.match(await verConfig(), /en los archivos, siempre \(\.mostrarcanal\)\n/);
   // And what shows on top of it as forwarded (.setcanaltag): the group's, or else the bot's, or else the channel's name.
   const arriba = async () => (await verConfig()).match(/\n📣 Arriba de lo reenviado desde el canal: (.+) \(\.setcanaltag\)\n/)?.[1];
   assert.equal(await arriba(), "su nombre");

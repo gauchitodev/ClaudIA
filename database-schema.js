@@ -124,7 +124,7 @@ export function ponerAlDia(db) {
       compraventa BOOLEAN DEFAULT 1, -- whether the marketplace runs in the group: its commands (plugin.compraventa), #vendo and the loose sales (plugins/_compraventa.js); .compraventa, .modo amigos turns it off and .modo compraventa on
       mostrarCanal BOOLEAN DEFAULT 0, -- whether what answers a command and the files carry the bot's channel in the group (.mostrarcanal, an admin's or the owner's; lib/canal.js)
       canalReenviado BOOLEAN DEFAULT 0, -- how: as forwarded from the channel («Forwarded»), or else its link at their foot (.canalreenviado)
-      canalVeces INTEGER DEFAULT 4, -- how many times a day at most (.mostrarcanal 6; lib/canal.js, MOSTRAR_CANAL)
+      canalVeces INTEGER DEFAULT 4, -- how many times a day at most (.mostrarcanal 6), or -1 for every time (.mostrarcanal siempre; lib/canal.js, MOSTRAR_CANAL)
       canalEtiqueta TEXT DEFAULT "", -- what shows on top of it as forwarded, in place of the channel's name ("": the bot's, or the name; .setcanaltag)
       reglas TEXT DEFAULT "",
       plantilla TEXT DEFAULT "",

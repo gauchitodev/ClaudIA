@@ -2,7 +2,7 @@ import { rolesPorPersona } from "../lib/roles.js";
 import { apagadosDe } from "../lib/juegos-apagados.js";
 import { MODOS_VOZ } from "../lib/voz.js";
 import { limiteEnPalabras } from "../lib/antiflood.js";
-import { etiquetaDelCanal } from "../lib/canal.js";
+import { MOSTRAR_CANAL, etiquetaDelCanal } from "../lib/canal.js";
 
 const plugin = {};
 plugin.cmd = ["config"];
@@ -57,7 +57,7 @@ ${stickersAuto ? "✅" : "❌"} Stickers por su cuenta (.respuestastickers)
 ${welcome ? "✅" : "❌"} Welcome - Bye (.welcome)
 ${detect ? "✅" : "❌"} Alertas de grupo (.detect)
 ${mentions ? "✅" : "❌"} Uso de .tagall y ht (.menciones, solo el owner)
-${mostrarCanal ? "✅" : "❌"} El canal del bot en lo que contesto a comandos y en los archivos${mostrarCanal ? `, hasta ${canalVeces} ${canalVeces === 1 ? "vez" : "veces"} por día` : ""} (.mostrarcanal)
+${mostrarCanal ? "✅" : "❌"} El canal del bot en lo que contesto a comandos y en los archivos${mostrarCanal ? canalVeces === MOSTRAR_CANAL.SIEMPRE ? ", siempre" : `, hasta ${canalVeces} ${canalVeces === 1 ? "vez" : "veces"} por día` : ""} (.mostrarcanal)
 ${canalReenviado ? "✅" : "❌"} El canal como reenviado, con «Forwarded», en vez de su link (.canalreenviado)
 📣 Arriba de lo reenviado desde el canal: ${canalEtiqueta ? `«${canalEtiqueta}»` : etiquetaDelCanal() ? `«${etiquetaDelCanal()}», el de todos los grupos` : "su nombre"} (.setcanaltag)
 ${del ? "✅" : "❌"} Anti Eliminar Mensajes (.antieliminar)

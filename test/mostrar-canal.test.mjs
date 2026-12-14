@@ -22,8 +22,8 @@ const ENLACE = "https://whatsapp.com/channel/0029VaCLAUDIA";
 const DE_CONFIG = { jid: "120363000000000798@newsletter", nombre: "El de config.toml" };
 const CONFIG_ENLACE = "https://whatsapp.com/channel/0029VaDELCONFIG";
 // What .mostrarcanal says carries the channel, as its link (the default) or as forwarded (.canalreenviado on).
-const CON_LINK = "lo que contesto a un comando y las fotos, videos y documentos que mando llevan abajo el link que lo abre, a lo sumo cuatro veces por día (a la mañana, al mediodía, a la tarde y a la noche). Lo que charlo, no. .mostrarcanal off lo saca, .mostrarcanal <número> cambia cuántas veces por día, y .canalreenviado on lo muestra como reenviado";
-const REENVIADO = "lo que contesto a un comando y los archivos que mando salen como reenviados desde él, con «Forwarded», a lo sumo cuatro veces por día (a la mañana, al mediodía, a la tarde y a la noche). Lo que charlo, no. .mostrarcanal off lo saca, .mostrarcanal <número> cambia cuántas veces por día, y .canalreenviado off lo cambia por su link";
+const CON_LINK = "lo que contesto a un comando y las fotos, videos y documentos que mando llevan abajo el link que lo abre, a lo sumo cuatro veces por día (a la mañana, al mediodía, a la tarde y a la noche). Lo que charlo, no. .mostrarcanal off lo saca, .mostrarcanal <número> cambia cuántas veces por día, .mostrarcanal siempre lo pone en todo, y .canalreenviado on lo muestra como reenviado";
+const REENVIADO = "lo que contesto a un comando y los archivos que mando salen como reenviados desde él, con «Forwarded», a lo sumo cuatro veces por día (a la mañana, al mediodía, a la tarde y a la noche). Lo que charlo, no. .mostrarcanal off lo saca, .mostrarcanal <número> cambia cuántas veces por día, .mostrarcanal siempre lo pone en todo, y .canalreenviado off lo cambia por su link";
 const ritmoReal = {};
 const canalConfigReal = configuracion.canalConfig;
 
@@ -205,6 +205,33 @@ test(".mostrarcanal <número>: cuántas veces por día, lo prende, y se reparten
   assert.equal(await correr(plugin, client, PRIVADO, "6"), "📣 Se prende grupo por grupo: mandá .mostrarcanal 6 en el grupo.");
 });
 
+// .mostrarcanal siempre: on everything, at any hour; the group's link on a file keeps its four a day.
+test(".mostrarcanal siempre: en todo y a cualquier hora, como link o como reenviado, hasta que elijan otra cosa", async () => {
+  C.MOSTRAR_CANAL.siempre = false;
+  C.guardarCanal({ enlace: ENLACE, ...CANAL });
+  const client = clienteDelOwner();
+  const admin = (texto, chat = GRUPO) => correr(plugin, client, chat, texto, { isOwner: false });
+  const a = (hora, minutos = 0) => new Date(2026, 11, 14, hora, minutos).getTime();
+  const salen = (leer, contenido = { text: "hola" }) => [a(3), a(9), a(9), a(9, 1), a(23, 59)].filter((ahora) => leer(C.conCanal(GRUPO, contenido, { deComando: true, ahora }))).length;
+  assert.equal(await correr(plugin, client, PRIVADO, "siempre"), "📣 Se prende grupo por grupo: mandá .mostrarcanal siempre en el grupo.");
+  const alPrender = await admin("Siempre!");
+  assert.match(alPrender, /^📣 Listo: en este grupo muestro el canal \*Novedades de Claudia\*: .*, siempre, a cualquier hora\. Lo que charlo, no\./);
+  assert.doesNotMatch(alPrender, /mostrarcanal siempre/, "no ofrece lo que ya está");
+  assert.deepEqual([F.getChat(GRUPO).mostrarCanal, F.getChat(GRUPO).canalVeces], [1, -1], "apagado, también lo prende");
+  assert.equal(salen(marca), 5);
+  assert.equal(marca(C.conCanal(GRUPO, { text: "jaja" }, { ahora: a(9) })), null, "lo que charla, no");
+  F.updateChat(GRUPO, { canalReenviado: 1 });
+  assert.equal(salen(reenviado), 5, "como reenviado, igual");
+  assert.equal(salen(reenviado, { audio: { url: "a.mp3" } }), 5, "y en los audios");
+  F.updateChat(GRUPO, { canalReenviado: 0 });
+  assert.equal(await admin("siempre"), "📣 Ya estaba así: en este grupo muestro el canal *Novedades de Claudia*, siempre, a cualquier hora.");
+  assert.equal(await admin("off"), "📣 Listo: en este grupo ya no muestro el canal.");
+  assert.deepEqual([a(3), a(9), a(9, 1), a(13)].map((ahora) => C.tocaMostrar(GRUPO, ahora)), [false, true, false, true], "apagado, el link del grupo en los archivos sigue con las cuatro");
+  assert.match(await admin("on"), /siempre, a cualquier hora/, "se acuerda");
+  assert.match(await admin("4"), /^📣 Listo: en este grupo muestro el canal a lo sumo cuatro veces por día/);
+  assert.equal(salen(marca), 2, "y vuelve a las cuatro");
+});
+
 // WhatsApp doesn't deliver a message with the ads' card, and says nothing: nothing the bot sends may carry one.
 test("lo que arma Baileys con el link: un texto común con su vista previa, sin tarjeta de anuncio ni marca de reenviado", async () => {
   const { generateWAMessageContent } = await import("@whiskeysockets/baileys");
@@ -306,7 +333,7 @@ test(".mostrarcanal: el interruptor de los admins y el owner, grupo por grupo y 
   assert.equal(await mostrarcanal(client, OTRO, ENLACE), alSetcanal);
   assert.equal(await mostrarcanal(client, OTRO, `on ${ENLACE}`), alSetcanal);
   assert.deepEqual([pedidos, C.canalGuardado(), F.getChat(OTRO).mostrarCanal], [[], null, 0]);
-  const uso = "Usá .mostrarcanal on o .mostrarcanal off en un grupo, o .mostrarcanal <número> para elegir cuántas veces por día; sin nada, te digo cómo está. El canal se elige con .setcanal <link del canal>.";
+  const uso = "Usá .mostrarcanal on o .mostrarcanal off en un grupo, o .mostrarcanal <número> para elegir cuántas veces por día, o .mostrarcanal siempre para que salga en todo; sin nada, te digo cómo está. El canal se elige con .setcanal <link del canal>.";
   assert.equal(await mostrarcanal(client, GRUPO, "prendelo"), uso);
   assert.equal(await mostrarcanal(client, GRUPO, "https://chat.whatsapp.com/ABCDEF123"), uso, "el link de un grupo no es un canal");
   assert.equal(await mostrarcanal(client, GRUPO, "off"), "📣 Listo: en este grupo ya no muestro el canal.");
@@ -475,7 +502,7 @@ test(".mostrarcanal, de un admin que no es el owner: lo prende y lo apaga, y el 
   assert.equal(await admin("on"), `📣 Listo, prendido en este grupo, pero todavía no hay canal: ${ELIGE_EL_OWNER} y empieza a salir.`);
   assert.equal(F.getChat(GRUPO).mostrarCanal, 1);
   assert.equal(await admin(ENLACE), "📣 El canal lo elige el owner del bot con .setcanal <link del canal>; .mostrarcanal on u off lo muestra o no en cada grupo.");
-  assert.equal(await admin("prendelo"), "Usá .mostrarcanal on o .mostrarcanal off en un grupo, o .mostrarcanal <número> para elegir cuántas veces por día; sin nada, te digo cómo está. El canal lo elige el owner del bot con .setcanal <link del canal>.");
+  assert.equal(await admin("prendelo"), "Usá .mostrarcanal on o .mostrarcanal off en un grupo, o .mostrarcanal <número> para elegir cuántas veces por día, o .mostrarcanal siempre para que salga en todo; sin nada, te digo cómo está. El canal lo elige el owner del bot con .setcanal <link del canal>.");
   C.guardarCanal({ enlace: ENLACE, ...CANAL });
   assert.equal(await admin(), `📣 En este grupo muestro el canal *Novedades de Claudia* (${ENLACE}): ${CON_LINK}.`);
   F.updateChat(GRUPO, { canalReenviado: 1 });
