@@ -309,6 +309,7 @@ _Para moderadores y admins. Se abre con `.menu admins`, `.menu admin`, `.menu mo
 | `.adminbot @mención` 🛡️ | Admin del bot solo en este grupo: configura, economía, juegos y modera. Con "quitar" se saca. |
 | `.moderador @mención` 🧹 | Moderador del bot en este grupo: advertir, silenciar, expulsar, fijar, borrar mensajes, inactivos, antecedentes de otros, tagall y ht. Con "quitar" se saca. |
 | `.roles` 📋 | Quiénes tienen rol del bot en este grupo. |
+| `.backupgrupo` 🗄️ | Solo quien creó el grupo (si ya no está, cualquiera de sus admins): te manda por privado un archivo con todo lo que el bot guarda de este grupo, y nada de ningún otro. Por privado, uno por cada grupo tuyo. |
 | `.horariogrupo 8:00-22:00` 🌙 | Cierra el grupo fuera de ese horario y lo abre solo. "off" lo saca. |
 | `.reglas set <texto>` 📋 | Carga las reglas del grupo; se mandan al que entra. .plantilla set &lt;texto&gt; hace lo mismo con el formato. |
 | `.redes instagram <link>` 🔗 | Solo admins: carga una red del grupo (instagram, facebook, x, tiktok, youtube, twitch, spotify, discord, telegram, canal, grupo, web); .redes borrar instagram la saca. |

@@ -1837,3 +1837,19 @@ function unificarExperiencia(db) {
   })();
   if (sumadas || pasados) console.log(`🟢 Migración: la experiencia de los puestos pasó a sus oficios (${sumadas} puesto(s) con experiencia, ${pasados} empleado(s) con el oficio de su puesto)`);
 }
+
+// The tables of a group's backup file (lib/backup-grupo.js), on a database just made: the bot's own, as ponerAlDia
+// leaves a new one, so that a later version reads the file by bringing it up to date as it does its own, and two the
+// file alone has. backup_info: what it's a copy of, clave by clave. backup_stickers: the group's sticker files, which
+// the database only names (lib/stickers-grupo.js).
+// With nothing in them: ponerAlDia leaves a row of the bot's in a new database (the day its count of resends starts).
+// And without the indexes, which are all there to make reading faster (a table's keys make their own, and those
+// stay): they were half of a big group's file, and ponerAlDia makes them again on a file it brings up to date.
+export function tablasDeBackup(db) {
+  ponerAlDia(db);
+  const propias = (tipo) => db.prepare(`SELECT name FROM sqlite_master WHERE type = ? AND name NOT LIKE 'sqlite_%' AND sql IS NOT NULL`).all(tipo);
+  for (const { name } of propias("table")) db.exec(`DELETE FROM "${name}"`);
+  for (const { name } of propias("index")) db.exec(`DROP INDEX "${name}"`);
+  db.exec(`CREATE TABLE backup_info (clave TEXT PRIMARY KEY, valor TEXT NOT NULL)`);
+  db.exec(`CREATE TABLE backup_stickers (sha TEXT PRIMARY KEY, webp BLOB NOT NULL)`);
+}
