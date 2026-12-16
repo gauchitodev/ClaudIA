@@ -1,6 +1,6 @@
 import { tamano } from "../lib/backup.js";
 import { enviarBackup, quienPuede } from "../lib/backup-grupo.js";
-import { guardarVarios, metadataDe } from "../lib/cache-grupos.js";
+import { guardarVarios, metadataAlDia } from "../lib/cache-grupos.js";
 import { sinMenciones } from "../lib/menciones.js";
 
 // .backupgrupo: a file with everything the bot keeps of a group and nothing of any other (lib/backup-grupo.js), by
@@ -26,8 +26,9 @@ const enCurso = new Set();
 async function deEsteGrupo(m, client, quien, responder) {
   // Asked of WhatsApp now, and not the list handle-message had: who created the group, or who's an admin of it, is
   // all that stands between someone and everything of the group.
-  const metadata = await metadataDe(client, m.chat, { fresca: true });
-  // WhatsApp didn't answer and there's no list of the group at hand: that isn't a group without its creator.
+  const metadata = await metadataAlDia(client, m.chat);
+  // WhatsApp didn't answer: that isn't a group without its creator, and the list the bot had at hand may be from
+  // before whoever asks stopped being who they were there.
   if (!metadata?.participants?.length) return responder(SIN_LISTA);
   const { puede, hayCreador } = quienPuede(metadata.participants, quien, client);
   if (!puede) return responder(hayCreador ? SOLO_CREADOR : SOLO_ADMINS);

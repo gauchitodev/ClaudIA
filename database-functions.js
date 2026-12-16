@@ -945,12 +945,27 @@ export function contarPendientesHoy(chat, tipo) {
   return row?.total || 0;
 }
 
-// the ones due to run; marks them as "running" in the same operation so they aren't repeated
+// the ones due to run; marks them as "running" in the same operation so they aren't repeated. One whose data can't be
+// read is closed as failed, and the rest go on: left waiting, it threw on every pass, and nothing that was due ran, in
+// any group.
 export function tomarPendientesVencidos() {
   const tx = db.transaction(() => {
     const filas = db.prepare(`SELECT * FROM pendientes WHERE estado = 'pendiente' AND ejecutar_en <= ? ORDER BY ejecutar_en ASC`).all(Date.now());
-    for (const f of filas) db.prepare(`UPDATE pendientes SET estado = 'ejecutando' WHERE id = ?`).run(f.id);
-    return filas.map((f) => ({ ...f, datos: JSON.parse(f.datos || "{}") }));
+    const marcar = db.prepare(`UPDATE pendientes SET estado = ? WHERE id = ?`);
+    const tomadas = [];
+    for (const f of filas) {
+      let datos;
+      try {
+        datos = JSON.parse(f.datos || "{}");
+      } catch {
+        console.error(`[pendientes] #${f.id} (${f.tipo}) tiene datos que no se leen, lo dejo`);
+        marcar.run("error", f.id);
+        continue;
+      }
+      marcar.run("ejecutando", f.id);
+      tomadas.push({ ...f, datos });
+    }
+    return tomadas;
   });
   return tx();
 }

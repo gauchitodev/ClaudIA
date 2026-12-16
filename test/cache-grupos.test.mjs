@@ -183,6 +183,68 @@ test("cache de grupos: prender o apagar los mensajes temporales invalida la copi
   assert.equal(C.aplicarCambioDeChat(client, { id: "alguien@s.whatsapp.net", ephemeralExpiration: 86400 }), false);
 });
 
+test("cache de grupos: metadataAlDia da la lista solo como WhatsApp la dio para ese pedido, y nunca la copia que había a mano", async () => {
+  const client = cliente();
+  const RESPONDE = responder;
+  const errorReal = console.error;
+  console.error = () => {};
+  const topeReal = C.CACHE_GRUPOS.ESPERA_MAX_MS;
+  try {
+    // Asked of WhatsApp, though the bot had a copy from a moment ago.
+    const deRutina = await C.metadataDe(client, G, { ahora: T0 });
+    responder = (jid) => ({ id: jid, subject: "la nueva", participants: [{ id: "b@lid", admin: "superadmin" }] });
+    const alDia = await C.metadataAlDia(client, G, { ahora: T0 + 1000 });
+    assert.equal(alDia.subject, "la nueva");
+    assert.notEqual(alDia, deRutina);
+    assert.equal(consultas.length, 2);
+    // Asked again right after, the same answer does: it's from now.
+    assert.equal(await C.metadataAlDia(client, G, { ahora: T0 + 1500 }), alDia);
+    assert.equal(consultas.length, 2);
+    // WhatsApp doesn't answer: metadataDe settles for the copy there was, and this doesn't.
+    responder = () => {
+      throw new Error("timed out");
+    };
+    const despues = T0 + 1000 + C.CACHE_GRUPOS.REFRESCO_MIN_MS;
+    assert.equal(await C.metadataAlDia(client, G, { ahora: despues }), null);
+    assert.equal(consultas.length, 3);
+    assert.equal(await C.metadataDe(client, G, { fresca: true, ahora: despues + C.CACHE_GRUPOS.REFRESCO_MIN_MS }), alDia);
+    // Nor while a failure is remembered and nothing is asked.
+    assert.equal(await C.metadataAlDia(client, G, { ahora: despues + C.CACHE_GRUPOS.REFRESCO_MIN_MS + 1 }), null);
+    assert.equal(consultas.length, 4);
+    // With no copy at all, and what isn't a group.
+    C.vaciar();
+    assert.equal(await C.metadataAlDia(client, G, { ahora: T0 }), null);
+    assert.equal(await C.metadataAlDia(client, "alguien@s.whatsapp.net"), null);
+    // But all the groups, asked of WhatsApp a moment before, brought this one: that copy is from now, whoever asked.
+    C.vaciar();
+    const deTodos = { id: G, subject: "la de todos", participants: [{ id: "a@lid", admin: "superadmin" }] };
+    C.guardarVarios(client, { [G]: deTodos }, T0 + 20_000);
+    assert.equal(await C.metadataAlDia(client, G, { ahora: T0 + 20_100 }), deTodos);
+    assert.equal(await C.metadataAlDia(client, G, { ahora: T0 + 20_000 + 2 * C.CACHE_GRUPOS.REFRESCO_MIN_MS }), null);
+    // And what a groups.update brought is taken as asked for long before, so it isn't.
+    C.vaciar();
+    C.aplicarCambioDeGrupo(client, deTodos);
+    assert.equal(await C.metadataAlDia(client, G, { ahora: Date.now() + C.CACHE_GRUPOS.REFRESCO_MIN_MS }), null);
+
+    // A refresh already on its way that takes long: the copy at hand is what the wait ends with, and it isn't taken.
+    C.vaciar();
+    responder = RESPONDE;
+    await C.metadataDe(client, G, { fresca: true, ahora: T0 });
+    C.CACHE_GRUPOS.ESPERA_MAX_MS = 30;
+    demora = 300;
+    const forzada = C.metadataDe(client, G, { fresca: true, ahora: T0 + 10_000 });
+    assert.equal(await C.metadataAlDia(client, G, { ahora: T0 + 10_001 }), null);
+    assert.ok(await forzada);
+    // Once that one arrived, it's from a moment before this ask, and it does.
+    assert.equal(await C.metadataAlDia(client, G, { ahora: T0 + 10_002 }), await forzada);
+  } finally {
+    console.error = errorReal;
+    C.CACHE_GRUPOS.ESPERA_MAX_MS = topeReal;
+    demora = 0;
+    responder = RESPONDE;
+  }
+});
+
 test("cache de grupos: si WhatsApp no contesta se usa la copia vieja", async () => {
   const client = cliente();
   const buena = await C.metadataDe(client, G, { ahora: T0 });

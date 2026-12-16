@@ -282,6 +282,20 @@ test("pueblo: con plata en las arcas, la intendencia hace obra y sube lo que est
   assert.equal(obra.datos.cual, "seguridad");
 });
 
+test("pueblo: sin día anotado, o con uno que no se lee, el día pasa igual y cuenta como uno", async () => {
+  const chat = "sindia@g.us";
+  await pueblo(chat);
+  const hoy = A.claveDia(new Date());
+  const unDia = 80 + (P.PUEBLO.REPOSO - 80) * (1 - (1 - P.PUEBLO.DERIVA) ** 1);
+  // None is how the column starts: the numbers were written as nothing, which the table refuses, on every pass.
+  for (const dia of ["", "no es un día"]) {
+    fijar(chat, { dia, prosperidad: 80 });
+    assert.equal(P.diaDelPueblo(chat), true, JSON.stringify(dia));
+    assert.equal(fila(chat).dia, hoy);
+    assert.ok(Math.abs(fila(chat).prosperidad - unDia) < 1e-9, `${fila(chat).prosperidad} y no ${unDia}`);
+  }
+});
+
 test("pueblo: los personajes se acuerdan", async () => {
   const chat = "memoria@g.us";
   await pueblo(chat);

@@ -88,6 +88,18 @@ test("pendientes: si se corta la conexión a mitad de la pasada, lo que falta vu
   assert.ok(fila(segundo).ejecutar_en <= Date.now(), "sale apenas vuelva la conexión");
 });
 
+test("pendientes: uno cuyos datos no se leen se cierra como fallido, y los demás salen en la misma pasada", async () => {
+  const roto = recordatorio("uno", Date.now() - 2000);
+  const sano = recordatorio("dos");
+  db.prepare("UPDATE pendientes SET datos = '{esto no es json' WHERE id = ?").run(roto);
+  await callado(() => P.procesarPendientes(clienteFalso()));
+  assert.equal(fila(roto).estado, "error");
+  assert.equal(fila(sano).estado, "hecho", "tiraba al leerlos, en cada pasada, y no salía ninguno, de ningún grupo");
+  assert.match(globalThis.enviados.at(-1).msg.text, /me pediste que te recuerde: \*dos\*/);
+  // And it's closed: the next pass doesn't find it again.
+  assert.deepEqual(F.tomarPendientesVencidos(), []);
+});
+
 test("trivia relámpago agendada: no sale fuera de su horario ni con la función apagada, y con la economía apagada no paga", async () => {
   const R = await import("../lib/trivia-relampago.js");
   const Tr = await import("../lib/trivia.js");

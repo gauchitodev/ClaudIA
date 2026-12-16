@@ -1853,3 +1853,24 @@ export function tablasDeBackup(db) {
   db.exec(`CREATE TABLE backup_info (clave TEXT PRIMARY KEY, valor TEXT NOT NULL)`);
   db.exec(`CREATE TABLE backup_stickers (sha TEXT PRIMARY KEY, webp BLOB NOT NULL)`);
 }
+
+// The tables of a backup someone handed in (lib/leer-backup.js), made again on a database of the bot's own from
+// what each one's columns are, and never from the file's own text: [{ nombre, columnas: [{ nombre, tipo, noNulo,
+// defecto, clave }], unicas: [[column]], contador }], clave being the column's place in the table's key (0, none) and
+// contador whether its ids are never given twice (AUTOINCREMENT). Whoever calls has checked every name, type and
+// default against what a table of the bot's may have: here they go into the statement as they come.
+export function tablasRecibidas(db, tablas) {
+  const entre = (nombres) => nombres.map((n) => `"${n}"`).join(", ");
+  for (const t of tablas) {
+    const clave = t.columnas.filter((c) => c.clave).sort((a, b) => a.clave - b.clave);
+    const columnas = t.columnas.map((c) => `"${c.nombre}" ${c.tipo}${t.contador && c.clave ? " PRIMARY KEY AUTOINCREMENT" : ""}${c.noNulo ? " NOT NULL" : ""}${c.defecto === null ? "" : ` DEFAULT ${c.defecto}`}`);
+    const restricciones = [...(clave.length && !t.contador ? [`PRIMARY KEY (${entre(clave.map((c) => c.nombre))})`] : []), ...t.unicas.map((u) => `UNIQUE (${entre(u)})`)];
+    db.exec(`CREATE TABLE "${t.nombre}" (${[...columnas, ...restricciones].join(", ")})`);
+  }
+}
+
+// Where a restore keeps, in the copy it reads from, the id each row and each pointer gets in the bot's database
+// (lib/restaurar-grupo.js): by table, the one it had in the file and the one it gets.
+export function tablaDeIds(db) {
+  db.exec(`CREATE TABLE restaurar_ids (tabla TEXT NOT NULL, viejo INTEGER NOT NULL, nuevo INTEGER NOT NULL, PRIMARY KEY (tabla, viejo)) WITHOUT ROWID`);
+}

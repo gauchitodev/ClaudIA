@@ -690,6 +690,29 @@ test("la resolución del bot solo toma una opción que el mercado tiene", () => 
   assert.equal(F.getMercado(mercado).estado, "abierto");
 });
 
+test("un mercado que falla al resolverse no deja esperando a los de después, de ningún grupo", async (t) => {
+  const ahora = Date.now();
+  const inicio = ahora - 2 * HORA;
+  // The same match, with a market in each of two groups.
+  const uno = enJuego({ inicio });
+  const otro = enJuego({ inicio });
+  globalThis.db.prepare(`UPDATE mercados SET cierra_en = ?, estado = 'cerrado' WHERE id IN (?, ?)`).run(inicio, uno.mercado, otro.mercado);
+  finDe({ id: 1, local: NACIONAL, visitante: ALBION, inicio, nombre: "STATUS_FULL_TIME", goles: [2, 1], ganador: "home" });
+  // The first one's can't be written, as with a row its code trips on: it ended the pass there, on every pass.
+  globalThis.db.exec(`CREATE TEMP TRIGGER roto BEFORE UPDATE ON mercados WHEN NEW.id = ${uno.mercado} AND NEW.estado = 'resuelto' BEGIN SELECT RAISE(ABORT, 'se rompió'); END`);
+  t.after(() => globalThis.db.exec(`DROP TRIGGER IF EXISTS roto`));
+  const errores = t.mock.method(console, "error", () => {});
+  await P.seguirPartidos(ahora, clienteFalso());
+  assert.equal(errores.mock.callCount(), 1);
+  assert.equal(errores.mock.calls[0].arguments[0], `[partidos] mercado #${uno.mercado} de ${uno.chat}:`);
+  assert.deepEqual([F.getMercado(uno.mercado).estado, F.getMercado(otro.mercado).estado], ["cerrado", "resuelto"]);
+  assert.match(aca(otro.chat)[0], new RegExp(`^📊 \\*Mercado #${otro.mercado} resuelto: Partido\\*\nTerminó Nacional 2-1 Albion\\.`));
+  // Once it can be, it's resolved on the pass that follows.
+  globalThis.db.exec(`DROP TRIGGER roto`);
+  await P.seguirPartidos(ahora + 5 * MIN, clienteFalso());
+  assert.equal(F.getMercado(uno.mercado).estado, "resuelto");
+});
+
 // ---------- the pass of every 5 minutes ----------
 
 test("la pasada: sin grupos con mercados ni nada que esperar no le pregunta nada a ESPN; con grupos, la cartelera cada 6 horas", async () => {

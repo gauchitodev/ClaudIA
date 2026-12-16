@@ -566,6 +566,15 @@ test(".backupgrupo en un grupo: sin número en el mensaje va al chat de su LID; 
     assert.deepEqual(sinLista.archivos, []);
     assert.deepEqual(textos(), [[B, "❌ No pude preguntarle a WhatsApp quién creó este grupo. Probá de nuevo en un rato."]]);
 
+    // Nor with one at hand, from a minute ago, in which they created it: it may be from before they stopped being so.
+    CACHE.vaciar();
+    CACHE.guardar(sinLista, B, { id: B, subject: "Otro", participants: [{ id: CARO, admin: "superadmin" }] }, { ahora: Date.now() - 60 * 1000, forzada: true });
+    globalThis.enviados.length = 0;
+    await plugin.run(enElGrupo(DE_CARO, B), { client: sinLista, participants: [{ id: CARO, admin: "superadmin" }] });
+    assert.deepEqual(sinLista.archivos, []);
+    assert.deepEqual(textos(), [[B, "❌ No pude preguntarle a WhatsApp quién creó este grupo. Probá de nuevo en un rato."]]);
+    globalThis.enviados.length = 0;
+
     CACHE.vaciar();
     const sinEnvio = cliente({ [A]: { subject: "Ventas del barrio", participants: [{ id: CARO, admin: "superadmin" }] } });
     sinEnvio.sendFile = async () => {
