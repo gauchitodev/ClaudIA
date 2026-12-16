@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import fs from "fs";
 import path from "path";
 import Database from "better-sqlite3";
-import { clienteFalso, esperar } from "./helpers.mjs";
 import { partidasMines } from "../lib/mines.js";
 import { fechaYHora, haceCuanto } from "../lib/tiempo.js";
 import {
@@ -14,18 +13,31 @@ import {
   BETO,
   CACHE,
   CARO,
+  CON_OTRO,
+  DE_ANA,
+  DE_BETO,
+  DE_CARO,
   DIA,
   F,
   GENTE,
   HORA,
   L,
+  MINUTO,
   NUMERO_ANA,
   NUMERO_BETO,
+  OWNER,
   R,
   RESPALDO,
+  SIGUE,
+  SUYOS,
+  VENTAS,
   archivoDe,
+  callarErrores,
   carpeta,
+  clienteDeGrupos as cliente,
   columnasDe,
+  conArchivo,
+  copiasDeLaBase,
   deLaPersona,
   enLaCarpeta,
   enPiezas,
@@ -34,7 +46,10 @@ import {
   filas,
   limpiar,
   persona,
+  porPrivado,
   preparar,
+  pronto,
+  textos,
 } from "./helpers-backup-grupo.mjs";
 
 let P, plugin, LECTOR;
@@ -175,71 +190,12 @@ test("leerAparte: lo que quedó en la carpeta de una lectura que el bot no termi
 
 // ---------- the command ----------
 
-// A client that keeps what goes out as a file with what the file had when it went: the plugin takes it away after.
-// grupos: what WhatsApp says of each group, { chat: { subject, participants } }.
-function cliente(grupos = {}) {
-  const client = clienteFalso();
-  client.archivos = [];
-  client.pedidas = [];
-  client.groupMetadata = async (chat) => {
-    client.pedidas.push(chat);
-    if (!grupos[chat]) throw new Error("item-not-found");
-    return { id: chat, ...grupos[chat] };
-  };
-  client.listas = 0;
-  client.groupFetchAllParticipating = async () => {
-    client.listas++;
-    if (!grupos) throw new Error("timed out");
-    return Object.fromEntries(Object.entries(grupos).map(([chat, g]) => [chat, { id: chat, ...g }]));
-  };
-  client.sendFile = async (chat, archivo, nombre, caption, quoted, ptt, opciones) => {
-    const base = new Database(fs.readFileSync(archivo));
-    const saldos = base.prepare(`SELECT chat, usuario, saldo FROM urucoins ORDER BY usuario`).all();
-    base.close();
-    client.archivos.push({ chat, nombre, caption, opciones, saldos });
-    return {};
-  };
-  return client;
-}
-const textos = () => globalThis.enviados.filter((e) => e.msg?.text).map((e) => [e.chat, e.msg.text]);
-const DE_ANA = { sender: ANA, senderJid: NUMERO_ANA };
-const DE_BETO = { sender: BETO, senderJid: NUMERO_BETO };
-const DE_CARO = { sender: CARO, senderJid: "" };
-const OWNER = { sender: "99999999@lid", senderJid: "59899111222@s.whatsapp.net" };
-// Ana created the group, Beto is an admin of it and Caro is in it.
-const SUYOS = [
-  { id: ANA, admin: "superadmin" },
-  { id: BETO, admin: "admin" },
-  { id: CARO, admin: null },
-  { id: OWNER.sender, admin: "admin" },
-];
-const VENTAS = { [A]: { subject: "Ventas del barrio", participants: SUYOS } };
-// And another group, which Beto created, with the bot's owner and Caro as its admins.
-const CON_OTRO = {
-  ...VENTAS,
-  [B]: {
-    subject: "Otro",
-    participants: [
-      { id: BETO, admin: "superadmin" },
-      { id: CARO, admin: "admin" },
-      { id: OWNER.sender, admin: "admin" },
-    ],
-  },
-};
-const SIN_GRUPO = "🗄️ Ese backup es de un grupo en el que no estoy, o WhatsApp no me contestó por él. Un backup se carga en el grupo del que se hizo, y tengo que estar ahí: si estoy, probá de nuevo en un rato.";
+const SIN_GRUPO = "🗄️ Ese backup es de un grupo en el que no estoy, o WhatsApp no me contestó por él: si estoy, probá de nuevo en un rato.";
 const NINGUNO = "🗄️ No estoy en ningún grupo que hayas creado. El backup de un grupo lo carga quien lo creó o, si ya no está en el grupo, cualquiera de sus admins de WhatsApp.";
-const porPrivado = (quien) => ({ chat: quien.senderJid || quien.sender, isGroup: false, sender: quien.sender, senderJid: quien.senderJid || "" });
-// A message by private with a file: replying to it, or the file itself with the command written on it.
-function conArchivo(quien, bytes, { citado = true, pesa = bytes.length } = {}) {
-  const adjunto = { mediaType: "documentMessage", mediaMessage: { documentMessage: { fileLength: pesa, fileName: "backup.db", bytes } } };
-  return { ...porPrivado(quien), ...(citado ? { quoted: adjunto } : adjunto) };
-}
 const correr = (m, client, ...args) => plugin.run(m, { client, args });
 const saldo = (chat, usuario, n) => F.db.prepare(`INSERT INTO urucoins (chat, usuario, saldo) VALUES (?, ?, ?) ON CONFLICT (chat, usuario) DO UPDATE SET saldo = excluded.saldo`).run(chat, usuario, n);
 const saldoDe = (chat, usuario) => F.db.prepare(`SELECT saldo FROM urucoins WHERE chat = ? AND usuario = ?`).get(chat, usuario)?.saldo;
-const copiasDeLaBase = () => (fs.existsSync("database/backups") ? fs.readdirSync("database/backups").filter((f) => /^antes-de-restaurargrupo-.*\.db$/.test(f)) : []);
 const DE_ANTES = AHORA - 3 * DIA;
-const MINUTO = 60 * 1000;
 const cuando = () => `el ${fechaYHora(DE_ANTES)} (${haceCuanto(DE_ANTES, AHORA)})`;
 // The group with Ana at 100, its backup of three days ago, and Ana at 900 since. Returns the file's bytes.
 function grupoConBackup(t, cambio = null) {
@@ -251,26 +207,24 @@ function grupoConBackup(t, cambio = null) {
   saldo(A, ANA, 900);
   return bytes;
 }
-function callarErrores(t) {
-  const original = console.error;
-  const vistos = [];
-  console.error = (...a) => vistos.push(a);
-  t.after(() => (console.error = original));
-  return vistos;
-}
-// What a call gives, or SIGUE if it was left waiting behind a gate the test holds closed: awaited as it is, a call that
-// got through where it shouldn't would wait there for good, and the file would never end.
-const SIGUE = "sigue esperando";
-const pronto = async (promesa) => {
-  const corte = new AbortController();
-  try {
-    return await Promise.race([promesa, esperar(2000, SIGUE, { signal: corte.signal })]);
-  } finally {
-    corte.abort();
-  }
-};
-const COMO = "🗄️ Va así: por privado, respondé con *.restaurargrupo* al archivo que te mandé con .backupgrupo (o mandámelo con eso escrito). Te digo qué trae y qué pasaría, y recién lo cargo con *.restaurargrupo confirmar*.";
+const COMO =
+  "🗄️ Va así: por privado, respondé con *.restaurargrupo* al archivo que te mandé con .backupgrupo (o mandámelo con eso escrito). Te digo qué trae y qué pasaría, y recién lo cargo con *.restaurargrupo confirmar*. Para cargarlo en otro grupo tuyo, *.restaurargrupo en* te los lista.";
 const NADA = "🗄️ No hay nada para confirmar: respondé con *.restaurargrupo* al archivo del backup, y confirmá dentro de los 5 minutos.";
+const SIN_DESTINO = "🗄️ Decime primero en qué grupo lo cargo: *.restaurargrupo en* te los lista, y con *.restaurargrupo en <número>* te digo qué pasaría.";
+// What's said of a file that can't be loaded into its own group for whoever asked, with another group it can go into
+// (test/grupo-restaurar-en-otro.test.mjs has the rest of that).
+const OFRECE_OTRO = (porQue) =>
+  [
+    "🗄️ *Backup de Ventas del barrio*",
+    `Es del ${fechaYHora(DE_ANTES)} (${haceCuanto(DE_ANTES, AHORA)}), hecho con la versión v9.9.9.`,
+    "",
+    "Trae 2 datos del grupo, lo de 0 personas y 0 stickers.",
+    "",
+    `${porQue} Lo podés cargar en:`,
+    "1. *Otro*",
+    "",
+    "En otro grupo no vuelve todo: entra lo que se muda de un grupo a otro (las stats, el pueblo, los antecedentes, la configuración, lo que sé y lo que cada uno eligió). Elegí con *.restaurargrupo en <número>* en los próximos 5 minutos y te digo qué pasaría. Con *.restaurargrupo cancelar* lo descarto.",
+  ].join("\n");
 
 test(".restaurargrupo: quien creó el grupo responde por privado al archivo, ve qué trae y qué pasaría, y al confirmar el grupo queda como estaba en él", async (t) => {
   const bytes = grupoConBackup(t);
@@ -405,8 +359,9 @@ test(".restaurargrupo: solo quien creó el grupo; ni el dueño del bot, ni un ad
     assert.deepEqual(textos(), [[quien.senderJid || quien.sender, NINGUNO]], quien.sender);
   }
   assert.deepEqual([bajados, client.pedidas, enLaCarpeta()], [0, [], []]);
-  // And whoever may in another group, when the file turns out to be this one's: Beto created the other, and Caro and
-  // the bot's owner are admins of it with its creator there.
+  // And whoever may in another group, when the file turns out to be this one's, doesn't load it into this one: Beto
+  // created the other, and is told he can load it there; the bot's owner is an admin of both, with their creators
+  // there, and can in neither.
   const conOtro = cliente(CON_OTRO);
   for (const quien of [DE_BETO, OWNER]) {
     globalThis.enviados.length = 0;
@@ -414,16 +369,23 @@ test(".restaurargrupo: solo quien creó el grupo; ni el dueño del bot, ni un ad
     await correr(porPrivado(quien), conOtro, "confirmar");
     assert.deepEqual(
       textos(),
-      [
-        [quien.senderJid, quien === OWNER ? NINGUNO : "🗄️ El backup de ese grupo lo carga quien lo creó."],
-        [quien.senderJid, NADA],
-      ],
+      quien === OWNER
+        ? [
+            [quien.senderJid, NINGUNO],
+            [quien.senderJid, NADA],
+          ]
+        : [
+            [quien.senderJid, OFRECE_OTRO("En su grupo lo carga quien lo creó.")],
+            [quien.senderJid, SIN_DESTINO],
+          ],
       quien.sender,
     );
-    // Nothing of the file is kept for someone who can't load it.
+    // Nothing of the file is kept for someone who can't load it anywhere.
+    assert.equal(enLaCarpeta().length, quien === OWNER ? 0 : 1, quien.sender);
+    await correr(porPrivado(quien), conOtro, "cancelar");
     assert.deepEqual(enLaCarpeta(), [], quien.sender);
   }
-  assert.deepEqual([bajados, saldoDe(A, ANA)], [1, 900]);
+  assert.deepEqual([bajados, saldoDe(A, ANA), saldoDe(B, ANA), conOtro.archivos], [1, 900, 7, []]);
 
   // With whoever created it gone: any of its admins, and nobody who isn't one.
   const sinAna = cliente({ [A]: { subject: "Ventas del barrio", participants: SUYOS.filter((p) => p.id !== ANA) } });
@@ -443,14 +405,37 @@ test(".restaurargrupo: solo quien creó el grupo; ni el dueño del bot, ni un ad
   assert.match(textos()[1][1], /^♻️ Cargué un backup de este grupo, a pedido de @22222222: /);
 });
 
-test(".restaurargrupo: el archivo se carga en el grupo del que se hizo, y el bot tiene que estar en él; si WhatsApp no dice quién es quién, no se carga", async (t) => {
+test(".restaurargrupo: en el grupo del archivo se carga solo si el bot está en él, y si no se ofrece otro grupo de quien lo pide; si WhatsApp no dice quién es quién, no se carga", async (t) => {
   const bytes = grupoConBackup(t);
   const vistos = callarErrores(t);
-  // Ana created another group, and the bot isn't in the file's.
+  // WhatsApp lists the file's group among the bot's, and by the time the file is read it doesn't answer for it; Ana
+  // created no other: there's nowhere to load it, and nothing of it is kept.
+  const sinElSuyo = cliente(VENTAS);
+  sinElSuyo.groupMetadata = async (chat) => {
+    sinElSuyo.pedidas.push(chat);
+    throw new Error("timed out");
+  };
+  let pasaron = 0;
+  P._dep.ahora = () => AHORA + pasaron++ * MINUTO;
+  await correr(conArchivo(DE_ANA, bytes), sinElSuyo);
+  P._dep.ahora = () => AHORA;
+  assert.deepEqual(textos(), [[NUMERO_ANA, SIN_GRUPO]]);
+  assert.deepEqual([sinElSuyo.pedidas, enLaCarpeta()], [[A], []]);
+  // She created another one: the file isn't loaded into it for that, but she's told she can.
+  P._olvidar();
+  CACHE.vaciar();
+  globalThis.enviados.length = 0;
   const client = cliente({ [B]: { subject: "Otro", participants: SUYOS } });
   await correr(conArchivo(DE_ANA, bytes), client);
-  assert.deepEqual(textos(), [[NUMERO_ANA, SIN_GRUPO]]);
-  assert.deepEqual([client.pedidas, enLaCarpeta()], [[A], []]);
+  await correr(porPrivado(DE_ANA), client, "confirmar");
+  assert.deepEqual(textos(), [
+    [NUMERO_ANA, OFRECE_OTRO("Es de un grupo en el que no estoy, o WhatsApp no me contestó por él.")],
+    [NUMERO_ANA, SIN_DESTINO],
+  ]);
+  assert.deepEqual([client.pedidas, client.archivos, saldoDe(B, ANA), enLaCarpeta().length], [[A], [], 7, 1]);
+  P._olvidar();
+  CACHE.vaciar();
+  globalThis.enviados.length = 0;
   // WhatsApp doesn't give the bot's groups: nothing comes down.
   const sinGrupos = cliente(null);
   let bajados = 0;
@@ -493,8 +478,8 @@ test(".restaurargrupo: el archivo se carga en el grupo del que se hizo, y el bot
   P._dep.ahora = () => AHORA + 2 * MINUTO;
   await correr(porPrivado(DE_ANA), antes, "confirmar");
   assert.deepEqual([saldoDe(A, ANA), antes.archivos.length, enLaCarpeta()], [100, 1, []]);
-  // What was logged: the group's list that didn't come, twice, and the bot's groups, once.
-  assert.equal(vistos.length, 3);
+  // What was logged: the group's list that didn't come, three times, and the bot's groups, once.
+  assert.equal(vistos.length, 4);
 });
 
 test(".restaurargrupo: lo que no es un backup se dice con su motivo, y un archivo más grande de lo que se lee no se baja o se corta al bajarlo", async (t) => {

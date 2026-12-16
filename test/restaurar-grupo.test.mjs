@@ -30,6 +30,7 @@ import {
   columnasDe,
   dados,
   deLaPersona,
+  diaDe,
   enganchadas,
   fila,
   filas,
@@ -556,7 +557,8 @@ test("restaurar: el tiempo entre el archivo y ahora es, para los plazos del grup
   const changa = fila("changas", { chat: A, vence: DE_ANTES + 2 * HORA });
   const vencida = fila("changas", { chat: A, vence: DE_ANTES - HORA });
   fila("banco_prestamos", { chat: A, proxima: DE_ANTES + DIA });
-  fila("rachas", { chat: A, usuario: ANA, ultimoDia: "2026-12-12" });
+  fila("rachas", { chat: A, usuario: ANA, ultimoDia: diaDe(DE_ANTES, 1) });
+  fila("rachas", { chat: A, usuario: BETO, ultimoDia: diaDe(DE_ANTES, 2) });
   const pendiente = (tipo, cuando, datos = {}) => fila("pendientes", { chat: A, usuario: "bot", tipo, datos: JSON.stringify(datos), estado: "pendiente", ejecutar_en: cuando });
   pendiente("changa_vence", DE_ANTES + 2 * HORA, { id: changa.id });
   pendiente("trivia_relampago", DE_ANTES + HORA);
@@ -579,8 +581,9 @@ test("restaurar: el tiempo entre el archivo y ahora es, para los plazos del grup
   assert.deepEqual(enA("changas", "vence"), [DE_ANTES - HORA, AHORA + 2 * HORA]);
   assert.deepEqual(enA("banco_prestamos", "proxima"), [AHORA + DIA]);
   assert.deepEqual(enA("mercados", "cierra_en"), [DE_ANTES + HORA]);
-  // A streak alive when the file was made is alive: its last day is yesterday's.
-  assert.deepEqual(enA("rachas", "ultimoDia"), ["2026-12-14"]);
+  // A streak alive when the file was made (its last day was that day or the one before) is alive: its last day is
+  // yesterday's. One that was already cut then, still is.
+  assert.deepEqual(enA("rachas", "ultimoDia"), [diaDe(DE_ANTES, 2), diaDe(AHORA, 1)]);
   const pendientes = F.db.prepare(`SELECT tipo, estado, ejecutar_en FROM pendientes WHERE chat = ? ORDER BY ejecutar_en, tipo`).all(A);
   assert.deepEqual(
     pendientes.map((p) => [p.tipo, p.estado, p.ejecutar_en - AHORA]),

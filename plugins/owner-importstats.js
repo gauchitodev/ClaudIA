@@ -14,6 +14,7 @@ import { gruposConStats, queHariaImportar, copiarStats } from "../lib/importar-s
 import { gruposConPueblo, resumenPueblo, copiarPueblo } from "../lib/importar-pueblo.js";
 import { gruposConAntecedentes, resumenAntecedentes, hayAntecedentes, copiarAntecedentes, gruposConConfig, cambiosDeConfig, hayCambios, copiarConfig, gruposConMemoria, queHariaMemoria, copiarMemoria, gruposConPreferencias, queSumariaPreferencias, haySuma, tienePreferencias, sumarPreferencias } from "../lib/importar-grupo.js";
 import { gruposConAlgo, queTraeriaTodo, hayAlgo, importarTodo } from "../lib/importar-todo.js";
+import { QUE_SE_TRAE, antecedentesEnPalabras, cuenta, enumerar, lineasDePreferencias, loQueTiene, personas, preferenciasEnPalabras, rolesEnPalabras } from "../lib/importar-palabras.js";
 import { respaldarAntesDe } from "../lib/backup.js";
 import { guardarVarios, nombreDeGrupo, ultimaCopia } from "../lib/cache-grupos.js";
 import { sinMenciones } from "../lib/menciones.js";
@@ -39,52 +40,12 @@ const clave = (tipo, m) => `${tipo.cmd}|${m.chat}`;
 const idsDe = (m) => [m.sender, m.senderJid].filter(Boolean);
 const esDe = (guardado, m, plazo) => guardado && _dep.ahora() - guardado.en <= plazo && guardado.quien.some((id) => idsDe(m).includes(id));
 
-const cuenta = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
-const personas = (n) => cuenta(n, "persona", "personas");
 const minutos = () => Math.round(IMPORTAR.CONFIRMAR_MS / 60000);
-const enumerar = (partes) => (partes.length > 1 ? `${partes.slice(0, -1).join(", ")} y ${partes.at(-1)}` : partes[0]);
-const QUE_SE_TRAE = "mensajes, rango, UruCoins, aura, ranking del mes, rachas, laburos, inventario y cumpleaños";
 
-// What a group's town has, as the preview tells it (lib/importar-pueblo.js, resumenPueblo): "su banco (3 plazos fijos y
-// 1 préstamo), 2 empresas, sus elecciones y los 4 números de El Eco".
-function loQueTiene(r) {
-  const banco = [r.plazos && cuenta(r.plazos, "plazo fijo", "plazos fijos"), r.prestamos && cuenta(r.prestamos, "préstamo", "préstamos")].filter(Boolean);
-  return enumerar([
-    `su banco${banco.length ? ` (${banco.join(" y ")})` : ""}`,
-    ...(r.empresas ? [cuenta(r.empresas, "empresa", "empresas")] : []),
-    "sus elecciones",
-    ...(r.diarios ? [r.diarios === 1 ? "el número de *El Eco*" : `los ${r.diarios} números de *El Eco*`] : []),
-  ]);
-}
-
-// A group's record as the previews tell it (resumenAntecedentes): "12 advertencias anotadas, 3 personas con
-// advertencias vigentes, 1 persona silenciada y 4 en la lista negra".
-const antecedentesEnPalabras = (r) =>
-  enumerar(
-    [
-      r.anotadas && cuenta(r.anotadas, "advertencia anotada", "advertencias anotadas"),
-      r.vigentes && `${personas(r.vigentes)} con advertencias vigentes`,
-      r.silenciados && cuenta(r.silenciados, "persona silenciada", "personas silenciadas"),
-      r.listaNegra && `${r.listaNegra} en la lista negra`,
-    ].filter(Boolean),
-  );
-// The bot's roles in a group ({ admin, mod }): "2 admins y 3 moderadores", or "nadie".
-const rolesEnPalabras = (r) => enumerar([r.admin && cuenta(r.admin, "admin", "admins"), r.mod && cuenta(r.mod, "moderador", "moderadores")].filter(Boolean)) || "nadie";
-// What Claudia knows of a group: "lo que aprendió de 23 personas y las 12 notas del grupo".
+// What a group has, in the words that are the same for a backup loaded into another group, is in
+// lib/importar-palabras.js. What Claudia knows of a group: "lo que aprendió de 23 personas y las 12 notas del grupo".
 const memoriaEnPalabras = (personasConocidas, notas) =>
   enumerar([personasConocidas && `lo que aprendió de ${personas(personasConocidas)}`, notas && (notas === 1 ? "la nota del grupo" : `las ${notas} notas del grupo`)].filter(Boolean));
-// What was added of each one's choices (queSumariaPreferencias): "2 personas fuera de los llamados a todos, las redes de
-// 1 persona y 3 alertas de compraventa".
-const preferenciasEnPalabras = (c) =>
-  enumerar(
-    [
-      c.sinTagall && `${personas(c.sinTagall)} fuera de los llamados a todos`,
-      c.sinAura && `${personas(c.sinAura)} fuera de las batallas de aura`,
-      c.redes && `las redes de ${personas(c.redes)}`,
-      c.alertas && `${cuenta(c.alertas, "alerta", "alertas")} de compraventa`,
-      c.espias && cuenta(c.espias, "espía", "espías"),
-    ].filter(Boolean),
-  ) || "nada nuevo";
 // The spies who don't come, someone here having their emoji: who they are is a secret, so each one finds out in private.
 const sinDisfraz = (n, { viene = "viene", vienen = "vienen" } = {}) =>
   `${n === 1 ? `1 espía de allá no ${viene}, porque acá otro tiene su disfraz` : `${n} espías de allá no ${vienen}, porque acá otros tienen sus disfraces`}: con *.espia* por privado, cada uno ve dónde quedó anotado.`;
@@ -123,16 +84,6 @@ function avisoMemoria(q) {
   const diario = q.diario ? "El diario de allá (.diario) no viene: cada uno lo lee desde el día después de entrar al grupo, así que acá no se vería. " : "";
   return `${reemplaza}${diario}`;
 }
-// Each one's choices: a line for each that comes (queSumariaPreferencias).
-const lineasDePreferencias = (c) =>
-  [
-    c.sinTagall && `• ${personas(c.sinTagall)} fuera de los llamados a todos (.notagall)`,
-    c.sinAura && `• ${personas(c.sinAura)} fuera de las batallas de aura (.noaura)`,
-    c.redes && `• Las redes de ${personas(c.redes)} (.misredes)`,
-    c.alertas && `• ${cuenta(c.alertas, "alerta", "alertas")} de compraventa, de ${personas(c.conAlertas)} (.avisame)`,
-    c.espias && `• ${cuenta(c.espias, "espía", "espías")}, con el mismo disfraz que allá (.espia)`,
-  ].filter(Boolean);
-
 // What changes from one import to the other. tienen: what the groups offered have ("los grupos que tienen stats"); lo:
 // what's brought ("no pude traer las stats"); grupos(aca): the ones to offer; detalle(g): what their line says of them;
 // vista(g, nombre, aca): what it would do, as said in the group, or null with nothing to bring any more, which nada

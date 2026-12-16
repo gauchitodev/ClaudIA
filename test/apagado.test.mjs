@@ -362,6 +362,44 @@ test("al volver, una racha viva cuando se apagó sigue; una ya cortada, no; y el
   db.prepare(`DELETE FROM cierres_grupo WHERE chat = ?`).run(G);
 });
 
+// What goes into a group the bot has been off in since before its deadlines stopped counting (a backup's rows,
+// lib/restaurar-en-otro.js) goes back first by what's between the two moments.
+test("atrasar los plazos de un grupo: todos van para atrás lo que hay entre los dos momentos, los que ya habían vencido también, y las rachas los días que hay entre los dos; al volver quedan donde iban, y lo de otro grupo no se toca", () => {
+  const OTRO = "otro-apagado@g.us";
+  // They stopped counting on the 10th at noon, the bot has been off there since the 7th, and it's back on the 12th.
+  const [desde, hasta, vuelve] = [10, 7, 12].map((d) => new Date(2026, 5, d, 12).getTime());
+  const dia = (d) => A.claveDia(new Date(2026, 5, d, 12));
+  const encargo = (chat, vence) => Number(db.prepare(`INSERT INTO encargos (chat, usuario, clave, creada, vence, estado) VALUES (?, ?, 'x', ?, ?, 'abierto')`).run(chat, MIEMBRO, desde - DIA, vence).lastInsertRowid);
+  const [enCurso, yaVencido, sinPlazo, deOtro] = [encargo(G, desde + HORA), encargo(G, desde - HORA), encargo(G, 0), encargo(OTRO, desde + HORA)];
+  const termina = F.crearPendiente(G, MIEMBRO, "encargo_vence", {}, desde + HORA);
+  const recordatorio = F.crearPendiente(G, MIEMBRO, "recordatorio", { texto: "x" }, desde + HORA);
+  const terminaEnOtro = F.crearPendiente(OTRO, MIEMBRO, "encargo_vence", {}, desde + HORA);
+  // A streak alive when they stopped counting (its last day was the one before), and one already cut then.
+  F.setRacha(G, "viva@lid", 5, dia(9));
+  F.setRacha(G, "cortada@lid", 2, dia(8));
+  F.setRacha(OTRO, "viva@lid", 5, dia(9));
+  const vence = (id) => db.prepare(`SELECT vence FROM encargos WHERE id = ?`).get(id).vence;
+  const cuando = (id) => db.prepare(`SELECT ejecutar_en FROM pendientes WHERE id = ?`).get(id).ejecutar_en;
+  const rachas = () => ["viva@lid", "cortada@lid"].map((u) => F.getRacha(G, u).ultimoDia);
+  // No stretch with the bot off is noted for it, as one is when it's back: other tests' may be there.
+  const cierres = F.cierresGrupo(G);
+  try {
+    Ap.atrasarPlazos(G, desde, hasta);
+    assert.deepEqual([vence(enCurso), vence(yaVencido), vence(sinPlazo), vence(deOtro)], [hasta + HORA, hasta - HORA, 0, desde + HORA]);
+    // What ends something goes with its deadline; a reminder is for its own hour.
+    assert.deepEqual([cuando(termina), cuando(recordatorio), cuando(terminaEnOtro)], [hasta + HORA, desde + HORA, desde + HORA]);
+    assert.deepEqual([rachas(), F.getRacha(OTRO, "viva@lid").ultimoDia], [[dia(6), dia(5)], dia(9)]);
+    assert.deepEqual(F.cierresGrupo(G), cierres);
+    // Back on, as .claudia on does it from when it went off there: each as far along as it was.
+    Ap.reanudarPlazos(G, hasta, vuelve);
+    assert.deepEqual([vence(enCurso), vence(yaVencido), vence(sinPlazo)], [vuelve + HORA, hasta - HORA, 0]);
+    assert.equal(cuando(termina), vuelve + HORA);
+    assert.deepEqual(rachas(), [dia(11), dia(5)]);
+  } finally {
+    for (const tabla of ["encargos", "pendientes", "rachas", "cierres_grupo"]) db.prepare(`DELETE FROM ${tabla} WHERE chat IN (?, ?)`).run(G, OTRO);
+  }
+});
+
 // Every until-when column of a group's table, and every kind of pending work, says what happens to it when the bot is
 // back: moved on, or not (a market's close is its match's hour). A new one has to be put on one of the lists, or a
 // group switched off would have it run out while nobody could do anything.

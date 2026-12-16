@@ -1022,18 +1022,36 @@ export const PENDIENTES_A_SU_HORA = ["recordatorio", "cerrar_mercado", "anular_m
 // closed stretch (cierres_grupo); and a streak alive when it went off ("antesDeApagar": its last day was that day or
 // the one before) goes on from the day before it came back ("ayerDeVuelta"), when that's a later day. Returns how many
 // pending ones moved and how many were dropped.
-export function correrPlazosDelGrupo(chat, desde, ahora, { antesDeApagar = null, ayerDeVuelta = null } = {}) {
+// "esquema": the database the group's rows are in. The bot's own, but for a group's backup read into one of its own
+// and attached (lib/restaurar-en-otro.js), whose rows are moved on there before any of them is loaded.
+export function correrPlazosDelGrupo(chat, desde, ahora, { antesDeApagar = null, ayerDeVuelta = null, esquema = "main" } = {}) {
   const ms = Math.max(0, ahora - desde);
   const tipos = (lista) => lista.map((t) => `'${t}'`).join(", ");
+  const de = (tabla) => `${esquema}.${tabla}`;
   return db.transaction(() => {
-    for (const [tabla, columna] of PLAZOS_QUE_SE_CORREN) db.prepare(`UPDATE ${tabla} SET ${columna} = ${columna} + ? WHERE chat = ? AND ${columna} > ?`).run(ms, chat, desde);
-    const corridos = db.prepare(`UPDATE pendientes SET ejecutar_en = ejecutar_en + ? WHERE chat = ? AND estado = 'pendiente' AND ejecutar_en > ? AND tipo IN (${tipos(PENDIENTES_QUE_TERMINAN)})`).run(ms, chat, desde).changes;
-    const cancelados = db.prepare(`UPDATE pendientes SET estado = 'cancelado' WHERE chat = ? AND estado = 'pendiente' AND ejecutar_en <= ? AND tipo IN (${tipos(PENDIENTES_QUE_EMPIEZAN)})`).run(chat, ahora).changes;
-    db.prepare(`UPDATE publicaciones SET actualizada = actualizada + ? WHERE chat = ? AND estado IN ${ESTADOS_VIGENTES}`).run(ms, chat);
-    db.prepare(`UPDATE publicaciones SET aviso = aviso + ? WHERE chat = ? AND estado IN ${ESTADOS_VIGENTES} AND aviso > 0`).run(ms, chat);
-    if (ms > 0) db.prepare(`INSERT INTO cierres_grupo (chat, desde, hasta) VALUES (?, ?, ?)`).run(chat, desde, ahora);
-    if (antesDeApagar && ayerDeVuelta) db.prepare(`UPDATE rachas SET ultimoDia = ? WHERE chat = ? AND ultimoDia >= ? AND ultimoDia < ?`).run(ayerDeVuelta, chat, antesDeApagar, ayerDeVuelta);
+    for (const [tabla, columna] of PLAZOS_QUE_SE_CORREN) db.prepare(`UPDATE ${de(tabla)} SET ${columna} = ${columna} + ? WHERE chat = ? AND ${columna} > ?`).run(ms, chat, desde);
+    const corridos = db.prepare(`UPDATE ${de("pendientes")} SET ejecutar_en = ejecutar_en + ? WHERE chat = ? AND estado = 'pendiente' AND ejecutar_en > ? AND tipo IN (${tipos(PENDIENTES_QUE_TERMINAN)})`).run(ms, chat, desde).changes;
+    const cancelados = db.prepare(`UPDATE ${de("pendientes")} SET estado = 'cancelado' WHERE chat = ? AND estado = 'pendiente' AND ejecutar_en <= ? AND tipo IN (${tipos(PENDIENTES_QUE_EMPIEZAN)})`).run(chat, ahora).changes;
+    db.prepare(`UPDATE ${de("publicaciones")} SET actualizada = actualizada + ? WHERE chat = ? AND estado IN ${ESTADOS_VIGENTES}`).run(ms, chat);
+    db.prepare(`UPDATE ${de("publicaciones")} SET aviso = aviso + ? WHERE chat = ? AND estado IN ${ESTADOS_VIGENTES} AND aviso > 0`).run(ms, chat);
+    if (ms > 0) db.prepare(`INSERT INTO ${de("cierres_grupo")} (chat, desde, hasta) VALUES (?, ?, ?)`).run(chat, desde, ahora);
+    if (antesDeApagar && ayerDeVuelta) db.prepare(`UPDATE ${de("rachas")} SET ultimoDia = ? WHERE chat = ? AND ultimoDia >= ? AND ultimoDia < ?`).run(ayerDeVuelta, chat, antesDeApagar, ayerDeVuelta);
     return { corridos, cancelados };
+  })();
+}
+
+// The other way round, for rows about to go into a group the bot has been off in since before their deadlines stopped
+// counting (a backup's, lib/restaurar-en-otro.js): every deadline "ms" earlier, the ones that had run out too, and each
+// streak's last day "dias" days earlier. Each is then as far from when the bot went off there as it was from when it
+// stopped counting, so that correrPlazosDelGrupo, once the bot is back there, moves on the ones that were still ahead
+// and only those. None is left at zero or below, which most of these columns read as having none.
+export function atrasarPlazosDelGrupo(chat, ms, { dias = 0, esquema = "main" } = {}) {
+  const de = (tabla) => `${esquema}.${tabla}`;
+  db.transaction(() => {
+    for (const [tabla, columna] of PLAZOS_QUE_SE_CORREN) db.prepare(`UPDATE ${de(tabla)} SET ${columna} = MAX(1, ${columna} - ?) WHERE chat = ? AND ${columna} > 0`).run(ms, chat);
+    const terminan = PENDIENTES_QUE_TERMINAN.map((t) => `'${t}'`).join(", ");
+    db.prepare(`UPDATE ${de("pendientes")} SET ejecutar_en = MAX(1, ejecutar_en - ?) WHERE chat = ? AND estado = 'pendiente' AND ejecutar_en > 0 AND tipo IN (${terminan})`).run(ms, chat);
+    if (dias > 0) db.prepare(`UPDATE ${de("rachas")} SET ultimoDia = date(ultimoDia, ?) WHERE chat = ? AND date(ultimoDia) IS ultimoDia`).run(`-${dias} days`, chat);
   })();
 }
 
