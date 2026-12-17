@@ -117,10 +117,16 @@ test("las tareas programadas no ven un grupo con el bot afuera: ni chatsConOpcio
 test("cada tarea programada que recorre grupos pasa por la compuerta", () => {
   const PUERTAS = /\b(chatsConOpcion|chatsConHorarioGrupo|estaFuera|fueraDelGrupo|andanLosMercados)\(/;
   const SIN_GRUPOS = new Set(["backup", "ytdlp", "claros", "bateria", "contexto-chat", "charla-grupo", "conexion", "difusion"]);
+  // And the one that goes over groups and past the door on purpose: a group's backup to whoever asked for it every
+  // week goes by private, says nothing in the group, and is theirs with the bot switched off or banned there
+  // (lib/copias-grupo.js; test/copias-grupo.test.mjs holds it to that).
+  const POR_PRIVADO = new Set(["copias-grupo"]);
   const fuente = fs.readFileSync(path.join(RAIZ, "lib", "tareas-programadas.js"), "utf8");
   const modulos = [...fuente.matchAll(/from "\.\/([\w-]+)\.js"/g)].map((x) => x[1]);
   assert.ok(modulos.length > 20, modulos.join(" "));
-  const sinPuerta = modulos.filter((mod) => !SIN_GRUPOS.has(mod) && !PUERTAS.test(fs.readFileSync(path.join(RAIZ, "lib", `${mod}.js`), "utf8")));
+  for (const mod of POR_PRIVADO) assert.ok(modulos.includes(mod), `${mod} sigue siendo una tarea programada`);
+  assert.match(fuente, /unaALaVez\("backup de los grupos", \(\) => chequearCopiasSemanales\(conexion\.client\)\)/);
+  const sinPuerta = modulos.filter((mod) => !SIN_GRUPOS.has(mod) && !POR_PRIVADO.has(mod) && !PUERTAS.test(fs.readFileSync(path.join(RAIZ, "lib", `${mod}.js`), "utf8")));
   assert.deepEqual(sinPuerta, []);
   // And the pending ones, which main.js starts apart.
   assert.match(fs.readFileSync(path.join(RAIZ, "lib", "pendientes.js"), "utf8"), PUERTAS);

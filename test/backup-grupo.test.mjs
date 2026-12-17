@@ -20,7 +20,7 @@ const AHORA = Date.UTC(2026, 11, 15, 15);
 
 // Whose each table is, written here and not taken from the module, so that one it stopped copying shows, and a new
 // table nobody said anything of. The ones with a column for the group that are the bot's all the same:
-const CON_CHAT_Y_DEL_BOT = ["calificaciones", "solicitudes_adopcion", "solicitudes_pareja"];
+const CON_CHAT_Y_DEL_BOT = ["backups_semanales", "calificaciones", "solicitudes_adopcion", "solicitudes_pareja"];
 // the ones without one that are a group's through another table's rows:
 const POR_SUS_FILAS = {
   apuestas_mercado: ["mercado_id", "mercados", "id"],
@@ -43,6 +43,7 @@ const POR_SUS_FILAS = {
 const DEL_BOT = [
   "apellidos",
   "avisos_owner",
+  "backups_semanales",
   "calificaciones",
   "canal_bot",
   "canal_etiqueta",
@@ -96,6 +97,8 @@ beforeEach(() => {
   for (const tabla of tablas()) F.db.exec(`DELETE FROM "${tabla}"`);
   fs.rmSync("database/backups", { recursive: true, force: true });
   fs.rmSync("database/stickers", { recursive: true, force: true });
+  P._olvidar();
+  P._dep.ahora = () => Date.now();
   CACHE.vaciar();
 });
 
@@ -140,7 +143,7 @@ test("cada tabla de la base dice de quién son sus filas: de un grupo por una co
   const clasificadas = [...R.DEL_GRUPO.chat, ...R.DEL_GRUPO.remoteJid, ...Object.keys(R.POR_SUS_FILAS), ...Object.keys(R.DEL_BOT), R.PERSONAS];
   // Each one once, and none that isn't a table any more.
   assert.deepEqual([...clasificadas].sort(), [...todas].sort());
-  // A table with a column for the group is the group's by it, but for the three that are the bot's.
+  // A table with a column for the group is the group's by it, but for the ones that are the bot's.
   for (const columna of ["chat", "remoteJid"]) {
     const conEsa = todas.filter((t) => columnasDe(t).some((c) => c.name === columna) && !CON_CHAT_Y_DEL_BOT.includes(t));
     assert.deepEqual([...R.DEL_GRUPO[columna]].sort(), conEsa.sort(), `las tablas con la columna ${columna}`);
@@ -407,6 +410,211 @@ const DE_BETO = { sender: BETO, senderJid: NUMERO_BETO };
 const DE_CARO = { sender: CARO, senderJid: "" };
 const saldo = (chat, usuario, n) => F.db.prepare(`INSERT INTO urucoins (chat, usuario, saldo) VALUES (?, ?, ?)`).run(chat, usuario, n);
 
+test("quienesPueden: quien creó el grupo, o cada admin si no está, y nunca la cuenta del bot; los mismos a los que quienPuede deja", async () => {
+  const { identidadDelGrupo } = await import("../lib/identidad.js");
+  const BOT = "bot@lid";
+  const DANI = "dani@lid";
+  const ids = (lista, client) => R.quienesPueden(lista, client).map((p) => p.id);
+  const conCreador = [
+    { id: ANA, admin: "superadmin" },
+    { id: BETO, admin: "admin" },
+    { id: CARO, admin: null },
+    { id: BOT, admin: "admin" },
+  ];
+  assert.deepEqual(ids(conCreador), [ANA]);
+  const sinCreador = [
+    { id: BETO, admin: "admin" },
+    { id: CARO, admin: null },
+    { id: DANI, admin: "admin" },
+    { id: BOT, admin: "admin" },
+  ];
+  assert.deepEqual(ids(sinCreador), [BETO, DANI]);
+  // A group the bot's own account made: its admins, and with none, nobody.
+  const delBot = [
+    { id: BOT, admin: "superadmin" },
+    { id: BETO, admin: "admin" },
+    { id: CARO, admin: null },
+  ];
+  assert.deepEqual(ids(delBot), [BETO]);
+  assert.deepEqual(ids([{ id: BOT, admin: "superadmin" }, { id: CARO, admin: null }]), []);
+  // By the account the client says is the bot's.
+  assert.deepEqual(ids(delBot, { user: { lid: "otro@lid", id: "otro@s.whatsapp.net" } }), [BOT]);
+  // A group that lists its people by number.
+  const porNumero = [
+    { id: NUMERO_ANA, admin: "superadmin" },
+    { id: NUMERO_BETO, lid: BETO, admin: "admin" },
+  ];
+  assert.deepEqual(ids(porNumero), [NUMERO_ANA]);
+  for (const lista of [null, undefined, [], [null]]) assert.deepEqual(R.quienesPueden(lista), []);
+  // One by one, they're whoever quienPuede lets through, by the ids the group lists each with.
+  for (const lista of [conCreador, sinCreador, delBot, porNumero]) {
+    const pasan = lista.filter((p) => {
+      const { lid, jid } = identidadDelGrupo(p);
+      return R.quienPuede(lista, { lid: lid || jid, jid }).puede;
+    });
+    assert.deepEqual(R.quienesPueden(lista), pasan);
+  }
+});
+
+test("hayAlgoDe: si alguien tiene algo en el grupo; no por lo de otro grupo, ni por una fila rota, ni de lo que no es un grupo", () => {
+  assert.equal(R.hayAlgoDe(A), false, "sin nadie");
+  persona(ANA, NUMERO_ANA, "Ana", { [B]: { warn: 1 }, [NUMERO_ANA]: { memoria: "por privado" } });
+  assert.equal(R.hayAlgoDe(A), false, "lo de otro grupo no es de este");
+  persona("rota@lid", "", "Rota", "{esto no es json");
+  persona("lista@lid", "", "Lista", "[1, 2]");
+  assert.equal(R.hayAlgoDe(A), false, "una fila que no se lee no es de ninguno");
+  persona(BETO, NUMERO_BETO, "Beto", { [A]: { messageCount: 3 } });
+  assert.equal(R.hayAlgoDe(A), true);
+  assert.equal(R.hayAlgoDe(B), true);
+  assert.equal(R.hayAlgoDe(NUMERO_ANA), false, "un chat privado no es un grupo");
+  for (const raro of [null, undefined, "", 12, 'x".y@g.us']) assert.equal(R.hayAlgoDe(raro), false);
+});
+
+// ---------- who runs some group ----------
+
+// A client that counts how many times every group is asked of WhatsApp.
+function clienteQueCuenta(grupos) {
+  const client = cliente(grupos);
+  const pedir = client.groupFetchAllParticipating;
+  client.listas = 0;
+  client.groupFetchAllParticipating = async () => {
+    client.listas++;
+    return pedir();
+  };
+  return client;
+}
+const MINUTO = 60 * 1000;
+const DOS_GRUPOS = {
+  [A]: { subject: "Ventas del barrio", participants: [{ id: ANA, admin: "superadmin" }, { id: BETO, admin: "admin" }, { id: CARO, admin: null }] },
+  [B]: { subject: "Los de siempre", participants: [{ id: CARO, admin: "admin" }, { id: BETO, admin: null }] },
+};
+
+test("manejaAlgunGrupo: por las copias a mano sin preguntarle a WhatsApp; si ninguna lo dice, por todos sus grupos, y de quien no maneja ninguno no se pregunta de nuevo por un rato", async () => {
+  R.olvidarSinGrupo();
+  const client = clienteQueCuenta(DOS_GRUPOS);
+  const maneja = (quien, cuando) => R.manejaAlgunGrupo(client, quien, cuando);
+  // A copy at hand says Ana created a group: nobody is asked.
+  CACHE.guardar(client, A, { id: A, ...DOS_GRUPOS[A] }, { ahora: AHORA });
+  assert.equal(await maneja({ lid: ANA, jid: NUMERO_ANA }, AHORA), true);
+  assert.equal(client.listas, 0);
+  // Beto is an admin of a group that has its creator, and nothing in the other one: asked of WhatsApp, once.
+  assert.equal(await maneja({ lid: BETO, jid: NUMERO_BETO }, AHORA), false);
+  assert.equal(client.listas, 1);
+  assert.equal(await maneja({ lid: BETO, jid: NUMERO_BETO }, AHORA + 1000), false);
+  assert.equal(client.listas, 1, "de quien no maneja ninguno no se pregunta de nuevo");
+  // What that answer brought is at hand for the next ones, for as long as a copy lasts: Caro is an admin of a group
+  // without its creator.
+  assert.equal(await maneja({ lid: CARO }, AHORA + 2 * MINUTO), true);
+  assert.equal(client.listas, 1);
+  // With the copies past their lifetime, asked again.
+  const vencidas = AHORA + CACHE.CACHE_GRUPOS.VIDA_MS + 1;
+  assert.equal(await maneja({ lid: ANA, jid: NUMERO_ANA }, vencidas), true);
+  assert.equal(client.listas, 2);
+  // Beto's no stands for SIN_GRUPO_MS, and not a moment longer.
+  assert.equal(await maneja({ lid: BETO, jid: NUMERO_BETO }, AHORA + R.BACKUP_GRUPO.SIN_GRUPO_MS - 1), false);
+  assert.equal(client.listas, 2);
+  const despues = AHORA + R.BACKUP_GRUPO.SIN_GRUPO_MS;
+  assert.equal(await maneja({ lid: BETO, jid: NUMERO_BETO }, despues), false);
+  assert.equal(client.listas, 3);
+  // Made an admin of the group without its creator: the copy that change asks for says so, whatever was remembered.
+  CACHE.guardar(client, B, { id: B, subject: "Los de siempre", participants: [{ id: CARO, admin: "admin" }, { id: BETO, admin: "admin" }] }, { ahora: despues + 1000, forzada: true });
+  assert.equal(await maneja({ lid: BETO, jid: NUMERO_BETO }, despues + 2000), true);
+  assert.equal(client.listas, 3);
+  // Nobody at all isn't asked about.
+  for (const nadie of [{}, { lid: null, jid: null }, null, undefined]) assert.equal(await maneja(nadie, despues + 3000), false);
+  assert.equal(client.listas, 3);
+  // By the number alone, in a group that lists its people by number.
+  R.olvidarSinGrupo();
+  CACHE.vaciar();
+  const porNumero = clienteQueCuenta({ [A]: { subject: "Por número", participants: [{ id: NUMERO_ANA, admin: "superadmin" }] } });
+  assert.equal(await R.manejaAlgunGrupo(porNumero, { lid: null, jid: NUMERO_ANA }, AHORA), true);
+  assert.equal(await R.manejaAlgunGrupo(porNumero, { lid: NUMERO_BETO, jid: NUMERO_BETO }, AHORA), false);
+});
+
+test("manejaAlgunGrupo: la lista de WhatsApp le sirve a quien venga enseguida, y varios a la vez la piden una sola vez", async () => {
+  R.olvidarSinGrupo();
+  const client = clienteQueCuenta(DOS_GRUPOS);
+  const nadie = (n) => ({ lid: `nadie${n}@lid` });
+  assert.equal(await R.manejaAlgunGrupo(client, nadie(1), AHORA), false);
+  // The copies it left don't answer for whoever runs none: the list itself does, for LISTA_MS.
+  assert.equal(await R.manejaAlgunGrupo(client, nadie(2), AHORA + R.BACKUP_GRUPO.LISTA_MS - 1), false);
+  assert.equal(client.listas, 1);
+  assert.equal(await R.manejaAlgunGrupo(client, nadie(3), AHORA + R.BACKUP_GRUPO.LISTA_MS), false);
+  assert.equal(client.listas, 2);
+
+  // Several at once: the one on its way answers them all, each by what it says of them.
+  R.olvidarSinGrupo();
+  CACHE.vaciar();
+  let soltar;
+  const espera = new Promise((resolve) => (soltar = resolve));
+  const lento = clienteQueCuenta(DOS_GRUPOS);
+  const pedir = lento.groupFetchAllParticipating;
+  lento.groupFetchAllParticipating = async () => {
+    await espera;
+    return pedir();
+  };
+  const aLaVez = [R.manejaAlgunGrupo(lento, { lid: ANA }, AHORA), R.manejaAlgunGrupo(lento, nadie(4), AHORA), R.manejaAlgunGrupo(lento, { lid: CARO }, AHORA)];
+  soltar();
+  assert.deepEqual(await Promise.all(aLaVez), [true, false, true]);
+  assert.equal(lento.listas, 1);
+});
+
+test("manejaAlgunGrupo: si WhatsApp no da los grupos es un no, sin preguntar de nuevo enseguida y sin dejar a nadie anotado como que no maneja ninguno", async (t) => {
+  R.olvidarSinGrupo();
+  const errorReal = console.error;
+  console.error = () => {};
+  t.after(() => (console.error = errorReal));
+  const client = clienteQueCuenta(DOS_GRUPOS);
+  const pedir = client.groupFetchAllParticipating;
+  let anda = false;
+  client.groupFetchAllParticipating = async () => {
+    const todos = await pedir();
+    if (!anda) throw new Error("rate-overlimit");
+    return todos;
+  };
+  const ana = { lid: ANA, jid: NUMERO_ANA };
+  assert.equal(await R.manejaAlgunGrupo(client, ana, AHORA), false);
+  assert.equal(client.listas, 1);
+  anda = true;
+  assert.equal(await R.manejaAlgunGrupo(client, ana, AHORA + R.BACKUP_GRUPO.LISTA_MS - 1), false);
+  assert.equal(client.listas, 1, "no se le pregunta de nuevo enseguida");
+  assert.equal(await R.manejaAlgunGrupo(client, ana, AHORA + R.BACKUP_GRUPO.LISTA_MS), true, "y apenas se puede preguntar, pasa: no quedó anotada");
+  assert.equal(client.listas, 2);
+  // A list that comes back with nothing is an answer: the bot is in no group.
+  R.olvidarSinGrupo();
+  CACHE.vaciar();
+  const sinGrupos = clienteQueCuenta({});
+  sinGrupos.groupFetchAllParticipating = async () => (sinGrupos.listas++, undefined);
+  assert.equal(await R.manejaAlgunGrupo(sinGrupos, ana, AHORA), false);
+  assert.equal(await R.manejaAlgunGrupo(sinGrupos, ana, AHORA + R.BACKUP_GRUPO.LISTA_MS), false);
+  assert.equal(sinGrupos.listas, 1, "esa sí queda anotada");
+});
+
+test("manejaAlgunGrupo: de quienes no manejan ninguno se acuerda de los últimos, no de todos", async (t) => {
+  R.olvidarSinGrupo();
+  const tope = R.BACKUP_GRUPO.RECORDADOS;
+  R.BACKUP_GRUPO.RECORDADOS = 2;
+  t.after(() => (R.BACKUP_GRUPO.RECORDADOS = tope));
+  const client = clienteQueCuenta(DOS_GRUPOS);
+  const nadie = (n) => ({ lid: `nadie${n}@lid` });
+  const { SIN_GRUPO_MS } = R.BACKUP_GRUPO;
+  await R.manejaAlgunGrupo(client, nadie(1), AHORA);
+  await R.manejaAlgunGrupo(client, nadie(2), AHORA + 5 * MINUTO);
+  assert.equal(client.listas, 2);
+  // The first one's no ran out: found to run none again, it's the latest one remembered.
+  await R.manejaAlgunGrupo(client, nadie(1), AHORA + SIN_GRUPO_MS);
+  assert.equal(client.listas, 3);
+  // A third one: the one remembered longest ago goes, which by now is the second.
+  await R.manejaAlgunGrupo(client, nadie(3), AHORA + SIN_GRUPO_MS);
+  assert.equal(client.listas, 3, "con la lista de recién");
+  const luego = AHORA + SIN_GRUPO_MS + MINUTO;
+  assert.equal(await R.manejaAlgunGrupo(client, nadie(1), luego), false);
+  assert.equal(await R.manejaAlgunGrupo(client, nadie(3), luego), false);
+  assert.equal(client.listas, 3, "de los dos últimos se acuerda");
+  assert.equal(await R.manejaAlgunGrupo(client, nadie(2), luego), false);
+  assert.equal(client.listas, 4, "del que salió de la cuenta se pregunta de nuevo");
+});
+
 test("enviarBackup: va como documento, con el nombre del grupo en el archivo y en el texto sin arrobar a nadie, y el archivo no queda, se haya mandado o no", async () => {
   saldo(A, ANA, 100);
   const client = cliente();
@@ -427,6 +635,31 @@ test("enviarBackup: va como documento, con el nombre del grupo en el archivo y e
     throw new Error("sin conexión");
   };
   await assert.rejects(R.enviarBackup(client, NUMERO_ANA, A, { nombre: "Ventas del barrio", pidio: ANA }), /sin conexión/);
+  assert.deepEqual(enLaCarpeta(), []);
+});
+
+test("enviarBackup: una copia que nadie pidió recién dice lo suyo, con el nombre del grupo sin arrobar a nadie y lo que pesa", async () => {
+  saldo(A, ANA, 100);
+  const client = cliente();
+  const vistos = [];
+  const copia = await R.enviarBackup(client, NUMERO_ANA, A, {
+    nombre: "Ventas @59899000002 del barrio",
+    ahora: AHORA,
+    decir: (grupo, peso) => {
+      vistos.push([grupo, peso]);
+      return `La copia de ${grupo}, ${peso}`;
+    },
+  });
+  const { tamano } = await import("../lib/backup.js");
+  assert.deepEqual(vistos, [["Ventas 59899000002 del barrio", tamano(copia.bytes)]]);
+  assert.equal(client.archivos[0].caption, `La copia de Ventas 59899000002 del barrio, ${tamano(copia.bytes)}`);
+  assert.equal(client.archivos[0].info.pidio, "", "nadie la pidió");
+  // Without a name, the group's id.
+  await R.enviarBackup(client, NUMERO_ANA, A, { ahora: AHORA, decir: (grupo) => `La copia de ${grupo}` });
+  assert.equal(client.archivos[1].caption, `La copia de ${A}`);
+  // And the one right before loading another keeps saying its own.
+  await R.enviarBackup(client, NUMERO_ANA, A, { nombre: "Ventas del barrio", ahora: AHORA, deAntes: true });
+  assert.ok(client.archivos[2].caption.startsWith("🗄️ Backup de *Ventas del barrio* como está ahora, antes de cargarle el otro ("), client.archivos[2].caption);
   assert.deepEqual(enLaCarpeta(), []);
 });
 
@@ -678,16 +911,24 @@ test(".backupgrupo: pedido de nuevo mientras el archivo todavía sube, no lo arm
   let primero = plugin.run(enElGrupo(DE_ANA), { client });
   // Until the first one is going up, or over if it never got there: never on the gate alone.
   await Promise.race([empezo, primero]);
-  let otros = [plugin.run(enElGrupo(DE_ANA), { client }), plugin.run(enElGrupo(DE_BETO, B), { client }), plugin.run(porPrivado(DE_ANA), { client })];
+  let otros = [
+    plugin.run(enElGrupo(DE_ANA), { client }),
+    plugin.run(enElGrupo(DE_BETO, B), { client }),
+    plugin.run(porPrivado(DE_ANA), { client }),
+    plugin.run(enElGrupo(DE_ANA), { client, args: ["semanal", "on"] }),
+  ];
   soltar();
   await Promise.all([primero, ...otros]);
-  // Hers in the group once; the other group's and hers by private are other requests, and go.
+  // Hers in the group once; the other group's and hers by private are other requests, and go. And the weekly one is no
+  // file going up: asked for meanwhile, it's set up.
   assert.deepEqual([...client.subidas].sort(), [NUMERO_ANA, NUMERO_ANA, NUMERO_BETO]);
-  assert.deepEqual(sinTamano().sort(), [
+  const semanal = ([, texto]) => texto.startsWith("🗄️ Listo: una vez por semana te mando por privado el backup de este grupo");
+  assert.deepEqual(sinTamano().filter((dicho) => !semanal(dicho)).sort(), [
     [A, "🗄️ Listo: te mandé por privado el backup de este grupo (…)."],
     [A, "🗄️ Ya lo estoy mandando: esperá a que llegue."],
     [B, "🗄️ Listo: te mandé por privado el backup de este grupo (…)."],
   ]);
+  assert.deepEqual(textos().filter(semanal).map(([chat]) => chat), [A]);
   // And once it went, asked again, it goes again.
   await plugin.run(enElGrupo(DE_ANA), { client });
   assert.equal(client.subidas.length, 4);
@@ -703,4 +944,64 @@ test(".backupgrupo: pedido de nuevo mientras el archivo todavía sube, no lo arm
   assert.deepEqual(sinTamano(), [[NUMERO_ANA, "🗄️ Ya lo estoy mandando: esperá a que llegue."]]);
   await plugin.run(porPrivado(DE_ANA), { client });
   assert.equal(client.subidas.length, 3);
+});
+
+test(".backupgrupo: de cada persona, unos pocos por hora; pasado eso se le dice una vez y nada más, y lo que no llegó a armarse no cuenta", async () => {
+  const grupos = {
+    [A]: { subject: "Ventas del barrio", participants: [{ id: ANA, admin: "superadmin" }, { id: BETO, admin: "admin" }] },
+    [B]: { subject: "Los de siempre", participants: [{ id: BETO, admin: "superadmin" }] },
+  };
+  const client = cliente(grupos);
+  const { VECES, EN_MS } = P.BACKUP_GRUPO_PEDIDOS;
+  const MINUTO = 60 * 1000;
+  let ahora = AHORA;
+  P._dep.ahora = () => ahora;
+  // In the group or by private, each ask is one.
+  for (let i = 0; i < VECES; i++) {
+    ahora = AHORA + i * MINUTO;
+    await plugin.run(i % 2 ? porPrivado(DE_ANA) : enElGrupo(DE_ANA), { client });
+  }
+  assert.equal(client.archivos.length, VECES);
+  // What's turned away isn't one: Beto asks for a group that isn't his to ask for, over and over, and then for his.
+  for (let i = 0; i <= VECES; i++) await plugin.run(enElGrupo(DE_BETO), { client });
+  await plugin.run(enElGrupo(DE_BETO, B), { client });
+  assert.equal(client.archivos.length, VECES + 1);
+  assert.equal(client.archivos.at(-1).chat, NUMERO_BETO);
+  // Ana is over it: told once, wherever she asks, and nothing is made.
+  globalThis.enviados = [];
+  await plugin.run(enElGrupo(DE_ANA), { client });
+  assert.deepEqual(textos(), [[A, "🗄️ Ya me pediste esto varias veces en la última hora. Probá de nuevo más tarde."]]);
+  await plugin.run(porPrivado(DE_ANA), { client });
+  await plugin.run(enElGrupo(DE_ANA), { client });
+  // Setting up the weekly one is held back with them, and counts as one when it's done.
+  await plugin.run(enElGrupo(DE_ANA), { client, args: ["semanal", "on"] });
+  await plugin.run(porPrivado(DE_ANA), { client, args: ["semanal", "on"] });
+  assert.equal(textos().length, 1);
+  assert.equal(client.archivos.length, VECES + 1);
+  assert.equal(F.db.prepare(`SELECT COUNT(*) AS n FROM backups_semanales`).get().n, 0);
+  // How the weekly one is, and no more of it, ask WhatsApp nothing and make nothing: they aren't.
+  await plugin.run(enElGrupo(DE_ANA), { client, args: ["semanal"] });
+  assert.match(textos().at(-1)[1], /^🗄️ No te estoy mandando el backup semanal de este grupo\./);
+  await plugin.run(porPrivado(DE_ANA), { client, args: ["semanal", "off"] });
+  assert.equal(textos().at(-1)[1], "🗄️ No te estaba mandando el backup semanal de ningún grupo.");
+  // Beto, with one backup made: five times the weekly one, and he's over it too.
+  for (let i = 1; i < VECES; i++) await plugin.run(i % 2 ? porPrivado(DE_BETO) : enElGrupo(DE_BETO, B), { client, args: ["semanal", "on"] });
+  assert.equal(F.db.prepare(`SELECT COUNT(*) AS n FROM backups_semanales`).get().n, 1);
+  globalThis.enviados = [];
+  await plugin.run(enElGrupo(DE_BETO, B), { client });
+  assert.deepEqual(textos(), [[B, "🗄️ Ya me pediste esto varias veces en la última hora. Probá de nuevo más tarde."]]);
+  assert.equal(client.archivos.length, VECES + 1);
+  // An hour after her first one, there's room for one more; and over it again, she's told again.
+  ahora = AHORA + EN_MS - 1;
+  await plugin.run(enElGrupo(DE_ANA), { client });
+  assert.equal(client.archivos.length, VECES + 1);
+  ahora = AHORA + EN_MS;
+  globalThis.enviados = [];
+  await plugin.run(enElGrupo(DE_ANA), { client });
+  assert.equal(client.archivos.length, VECES + 2);
+  assert.deepEqual(sinTamano(), [[A, "🗄️ Listo: te mandé por privado el backup de este grupo (…)."]]);
+  await plugin.run(enElGrupo(DE_ANA), { client });
+  await plugin.run(enElGrupo(DE_ANA), { client });
+  assert.deepEqual(sinTamano().slice(1), [[A, "🗄️ Ya me pediste esto varias veces en la última hora. Probá de nuevo más tarde."]]);
+  assert.equal(client.archivos.length, VECES + 2);
 });

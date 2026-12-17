@@ -115,7 +115,9 @@ test("orden: los hooks reales tienen su marca, y handle-message corre cada uno p
   const fuente = fs.readFileSync(path.join(RAIZ, "handle-message.js"), "utf8");
   // With the bot switched off in the group (.claudia off, lib/apagado.js), none of them, nor the greeting.
   // Silent (.claudia mensajes off), only the memory's own hook (trasModeracion) of them, nor the greeting.
-  assert.match(fuente, /const hooks = m\._apagado \? \[\] : silenciosa \? hooksEnOrden\(cargados\.plugins\)\.filter\(\(p\) => p\.trasModeracion\) : hooksEnOrden\(cargados\.plugins\);[^]*?try \{\s*await plugin\.before\(/);
+  // And none of them either for what gets past the closed privates as a command alone (m._soloComando: the backup of
+  // their group, for whoever runs one; test/quien-maneja-un-grupo.test.mjs).
+  assert.match(fuente, /const hooks = m\._apagado \|\| m\._soloComando \? \[\] : silenciosa \? hooksEnOrden\(cargados\.plugins\)\.filter\(\(p\) => p\.trasModeracion\) : hooksEnOrden\(cargados\.plugins\);[^]*?try \{\s*await plugin\.before\(/);
   assert.match(fuente, /for \(const plugin of hooks\.filter\(\(p\) => p\.moderacion\)\) await correrHook\(plugin\);[^]*?if \(!m\.moderado && !m\._apagado && !silenciosa\) saludar\([^]*?for \(const plugin of hooks\.filter\(\(p\) => !p\.moderacion\)\) \{[^]*?if \(m\.moderado && !plugin\.trasModeracion\) continue;\s*await correrHook\(plugin\);/);
 });
 

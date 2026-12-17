@@ -32,6 +32,8 @@ import { fechaYHora, haceCuanto } from "../lib/tiempo.js";
 // read at a time, a few an hour each, shown for a group a few times, and a group loaded a few times a day.
 const plugin = {};
 plugin.cmd = ["restaurargrupo"];
+// By private, as .backupgrupo: it isn't the bot's owner's to close for whoever runs a group (handle-message.js).
+plugin.deQuienManejaUnGrupo = true;
 
 export const RESTAURAR_GRUPO = {
   CONFIRMAR_MS: 5 * 60 * 1000, // how long a file that was read waits to be confirmed

@@ -24,6 +24,7 @@ import { tocaSaludar, RESPUESTAS_SALUDO } from "./lib/saludos.js";
 import { puedeJugar, textoTope } from "./lib/tope-juegos.js";
 import { puedeEmpezarPregunta, textoPausaCharla } from "./lib/charla-grupo.js";
 import { pluginDeLaColmena, correEn } from "./lib/colmena-apps.js";
+import { manejaAlgunGrupo } from "./lib/backup-grupo.js";
 
 // The greeting back to a hello that breaks a silence, with its rules in lib/saludos.js. Turned off per group with
 // .saludos (or .modo compraventa).
@@ -50,6 +51,20 @@ function andaConElBotApagado(m) {
   if (!pedido || atrasoDeLlegada(m) > 60 || m._upsertType === "append") return false;
   const suyos = Object.values(cargados.plugins).filter((plugin) => plugin.cmd && plugin.cmd.includes(pedido.comando));
   return suyos.length > 0 && suyos.every((plugin) => plugin.conElBotApagado);
+}
+
+// By private, the commands that are a group's own people's (plugin.deQuienManejaUnGrupo: .backupgrupo and
+// .restaurargrupo, what the bot keeps of their group) aren't the bot's owner's to close for whoever runs one: not with
+// the privates closed (.antiprivado), not for someone banned from the bot (.banuser), not in a private chat banned
+// (.banchat). Whether this message is one of those, from someone who may take the backup of some group the bot is in
+// (manejaAlgunGrupo, lib/backup-grupo.js): for anyone else, and for any other command, each switch stands as it is.
+async function esDeQuienManejaUnGrupo(client, m) {
+  if (m.isGroup) return false;
+  const pedido = parsearComando(m.text);
+  if (!pedido) return false;
+  const suyos = Object.values(cargados.plugins).filter((plugin) => plugin.cmd && plugin.cmd.includes(pedido.comando));
+  if (!suyos.length || !suyos.every((plugin) => plugin.deQuienManejaUnGrupo)) return false;
+  return manejaAlgunGrupo(client, { lid: m.sender, jid: m.senderJid || null });
 }
 
 // Handles an incoming message from msgQueue in main.js
@@ -157,8 +172,16 @@ export async function handleMessage(nMsg) {
     // Bail out on baileys messages to avoid clashing with the bot's own.
     if (m.isBaileys) return;
 
-    // antiPrivate
-    if (botSettings.antiPrivate && !m.isGroup && !isOwner && m.senderJid !== "18002428478@s.whatsapp.net") return;
+    // Whether the message gets past what the bot's owner closed because it's from whoever runs a group, about their
+    // group (esDeQuienManejaUnGrupo): asked only where a switch would stop it, and once.
+    let porSuGrupo;
+    const pasaPorSuGrupo = async () => (porSuGrupo ??= await esDeQuienManejaUnGrupo(this, m));
+
+    // antiPrivate. What gets past it goes on as a command alone: no hook sees it, as none saw anything of theirs.
+    if (botSettings.antiPrivate && !m.isGroup && !isOwner && m.senderJid !== "18002428478@s.whatsapp.net") {
+      if (!(await pasaPorSuGrupo())) return;
+      m._soloComando = true;
+    }
 
     // Pull out the text and its arguments.
     let text, args;
@@ -168,7 +191,7 @@ export async function handleMessage(nMsg) {
     // Run the 'before' plugins: the moderation first and Claudia's chat last (hooksEnOrden, load-functions.js). A hook
     // that throws takes only itself down: with the moderation first, a deletion that failed there would otherwise leave
     // the message without its count, its place in Claudia's memory and its command.
-    const hooks = m._apagado ? [] : silenciosa ? hooksEnOrden(cargados.plugins).filter((p) => p.trasModeracion) : hooksEnOrden(cargados.plugins);
+    const hooks = m._apagado || m._soloComando ? [] : silenciosa ? hooksEnOrden(cargados.plugins).filter((p) => p.trasModeracion) : hooksEnOrden(cargados.plugins);
     const correrHook = async (plugin) => {
       try {
         await plugin.before(m, { client: this, text, args, participants, isRAdmin, isWaAdmin, isAdmin, isMod, rolBot, isBotAdmin, isOwner, user, chat, botSettings });
@@ -203,7 +226,7 @@ export async function handleMessage(nMsg) {
     if (m.moderado) return;
 
     // check banchat
-    if (chat.isBanned && !isOwner) return;
+    if (chat.isBanned && !isOwner && !(await pasaPorSuGrupo())) return;
 
     // The command, read the same way as everywhere else (lib/comandos.js): a prefix with the name right against it.
     // What isn't one stops here, before admin mode and the banned notice: ". hola" and "...pero bueno" are someone
@@ -236,7 +259,7 @@ export async function handleMessage(nMsg) {
     if (chat.adminMode && !isOwner && !isMod && m.isGroup && !fueraDelModoAdmin(command)) return;
 
     // user banned from the bot
-    if (user.banned) {
+    if (user.banned && !(await pasaPorSuGrupo())) {
       if (Date.now() - user.lastmining < 3600000) return;
       this.sendMessage(m.chat, { text: "🚫ESTÁS BANEADO(A)🚫", mentions: [m.sender] }, { quoted: m });
       updateUser(m.sender, { lastmining: Date.now() });

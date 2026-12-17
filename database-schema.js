@@ -1702,6 +1702,24 @@ export function ponerAlDia(db) {
     )
   `);
 
+  // Who gets a group's backup every week without asking for it again (.backupgrupo semanal, lib/copias-grupo.js):
+  // whoever asked, by the ids their message brought (usuario; jid, their number, if it came with one), since when,
+  // when the next one is due, and how many tries in a row didn't go out. Not where it goes: that's the chat of whoever
+  // the group lists them as on the day, a number kept here may be someone else's by then.
+  // The bot's own list, not something of the group's people: it isn't in the group's backup, and loading one doesn't
+  // touch it.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS backups_semanales (
+      chat TEXT NOT NULL,
+      usuario TEXT NOT NULL,
+      jid TEXT NOT NULL DEFAULT '',
+      desde INTEGER NOT NULL,
+      proximo INTEGER NOT NULL,
+      fallos INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (chat, usuario)
+    )
+  `);
+
   // Migration: the nickname Claudia uses for each person (bought in the shop)
   if (!columnasUsers.some((c) => c.name === "apodo")) {
     db.exec(`ALTER TABLE users ADD COLUMN apodo TEXT DEFAULT ""`);

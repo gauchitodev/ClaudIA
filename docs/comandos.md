@@ -309,7 +309,7 @@ _Para moderadores y admins. Se abre con `.menu admins`, `.menu admin`, `.menu mo
 | `.adminbot @mención` 🛡️ | Admin del bot solo en este grupo: configura, economía, juegos y modera. Con "quitar" se saca. |
 | `.moderador @mención` 🧹 | Moderador del bot en este grupo: advertir, silenciar, expulsar, fijar, borrar mensajes, inactivos, antecedentes de otros, tagall y ht. Con "quitar" se saca. |
 | `.roles` 📋 | Quiénes tienen rol del bot en este grupo. |
-| `.backupgrupo` 🗄️ | Solo quien creó el grupo (si ya no está, cualquiera de sus admins): te manda por privado un archivo con todo lo que el bot guarda de este grupo, y nada de ningún otro. Por privado, uno por cada grupo tuyo. |
+| `.backupgrupo` 🗄️ | Solo quien creó el grupo (si ya no está, cualquiera de sus admins): te manda por privado un archivo con todo lo que el bot guarda de este grupo, y nada de ningún otro. Por privado, uno por cada grupo tuyo. Con .backupgrupo semanal on te lo manda solo todas las semanas, y con off deja de hacerlo. |
 | `.restaurargrupo` ♻️ | De quien puede pedir el backup, y por privado: respondiendo con esto al archivo de .backupgrupo, te dice qué trae y, con .restaurargrupo confirmar, deja todo lo del grupo como estaba ese día. Con .restaurargrupo en lo carga en otro grupo tuyo, al que pasa lo que se muda de un grupo a otro. Antes te manda un backup de cómo está ahora el grupo en el que lo carga. |
 | `.horariogrupo 8:00-22:00` 🌙 | Cierra el grupo fuera de ese horario y lo abre solo. "off" lo saca. |
 | `.reglas set <texto>` 📋 | Carga las reglas del grupo; se mandan al que entra. .plantilla set &lt;texto&gt; hace lo mismo con el formato. |
@@ -398,7 +398,7 @@ _Solo para el owner del bot. Se abre con `.menu owner`, `.menu dueno`._
 
 | Comando | Qué hace |
 |---|---|
-| `.banuser` 🚫 | Banea al participante, no podrá usar el bot. |
+| `.banuser` 🚫 | Banea al participante, no podrá usar el bot (si maneja un grupo, por privado le siguen andando .backupgrupo y .restaurargrupo). |
 | `.rd @mención` 🔄 | Resetea datos de participante. |
 | `.setppbot` 📷 | Establece foto de perfil al bot. |
 | `.setbotname` ✏️ | Establece nombre al bot [no funciona con WhatsApp Business] |
@@ -418,7 +418,7 @@ _Solo para el owner del bot. Se abre con `.menu owner`, `.menu dueno`._
 | `.ajustar @mención 50` 🪙 | Corrección de UruCoins a mano (negativo para sacar). |
 | `.setpareja @a @b` 💞 | Los pone de pareja de una; con "\| 3 días", desde hace cuánto. |
 | `.setmarry @a @b` 💍 | Casa a una pareja de una; con "\| 3 días", desde hace cuánto. |
-| `.leave` 👋🏻 | El bot se saldrá del grupo. |
+| `.leave` 👋🏻 | El bot se saldrá del grupo; antes le deja el backup del grupo, por privado, a quien lo creó (si no está, a sus admins). |
 | `.menciones on\|off` 👤 | Que en el grupo anden los arrobazos a todos (.tagall, .tagall2, .ht, .ht2, los de Claudia y los de las encuestas); apagados, solo los hace el owner. |
 | `.setcanal <link del canal>` 📣 | Elige el canal del bot, el que muestra .mostrarcanal (si no, es el de config.toml); sin link, dice cuál es. |
 | `.rmcanal` 📣 | Saca el canal elegido con .setcanal y vuelve al de config.toml, si hay. También .delcanal. |
@@ -428,7 +428,7 @@ _Solo para el owner del bot. Se abre con `.menu owner`, `.menu dueno`._
 | `.addowner <número>` 🥷 | Suma un owner del bot (queda en config.toml); .removeowner lo saca. |
 | `.bladd <comando>` 🔒 | Lista negra de comandos del grupo: .blon la activa y .bloff la apaga, .bladd mines bloquea uno (o una sección entera, .bladd +juegos; .blsecciones las lista), .bldel lo saca y .bllist la muestra. Desde privado, con el número del grupo en .blgrupos. |
 | `.listabanuser` 📋 | Quiénes están baneados del bot. |
-| `.antiprivado on\|off` 🚪 | El bot no atiende por privado a nadie más que al owner (ojo: las cartas del póker, .cartas, van por privado). |
+| `.antiprivado on\|off` 🚪 | El bot no atiende por privado a nadie más que al owner, salvo .backupgrupo y .restaurargrupo a quien maneja un grupo (ojo: las cartas del póker, .cartas, van por privado). |
 | `.autoread on\|off` 👀 | Marca como leído lo que le llega. |
 | `.bc on\|off` 🔇 | Banea el chat: el bot deja de atender ahí (a vos no). |
 | `.aa` 🔼 | Te da admin de WhatsApp en el grupo. |

@@ -395,6 +395,143 @@ test("cache de grupos: la última copia queda después de reconectar, solo para 
   }
 });
 
+test("cache de grupos: copiasVigentes da las copias dentro de su vida útil, y ninguna vencida ni de antes de reconectar", async () => {
+  const client = cliente();
+  const [UNO, DOS] = ["vigente1@g.us", "vigente2@g.us"];
+  assert.deepEqual(C.copiasVigentes(T0), []);
+  await C.metadataDe(client, UNO, { ahora: T0 });
+  await C.metadataDe(client, DOS, { ahora: T0 + 60_000 });
+  const ids = (ahora) => C.copiasVigentes(ahora).map((grupo) => grupo.id).sort();
+  assert.deepEqual(ids(T0 + 60_000), [UNO, DOS]);
+  assert.deepEqual(C.copiasVigentes(T0 + 60_000)[0].participants, [{ id: "a@lid", admin: "admin" }, { id: "b@lid" }], "cada una como la dio WhatsApp");
+  assert.deepEqual(ids(T0 + C.CACHE_GRUPOS.VIDA_MS - 1), [UNO, DOS]);
+  assert.deepEqual(ids(T0 + C.CACHE_GRUPOS.VIDA_MS), [DOS], "pasada su vida útil, no");
+  assert.deepEqual(ids(T0 + 60_000 + C.CACHE_GRUPOS.VIDA_MS), []);
+  C.vaciar();
+  assert.deepEqual(ids(T0 + 60_000), [], "al reconectar, ninguna");
+  assert.deepEqual(consultas, [UNO, DOS], "y no le pregunta a WhatsApp");
+});
+
+// Who is left with a group's backup when the bot is taken out of it (lib/copias-grupo.js) is decided by this copy,
+// with nobody left to ask.
+test("cache de grupos: la copia de esta conexión es el grupo como quedó tras su último cambio: no la de antes de reconectar, ni la de antes de un cambio que no se pudo ver", async () => {
+  const client = cliente();
+  const CHAT = "conexion@g.us";
+  const { VIDA_MS, REFRESCO_MIN_MS } = C.CACHE_GRUPOS;
+  assert.equal(await C.copiaDeEstaConexion(CHAT), null, "sin copia, nada");
+  await C.metadataDe(client, CHAT, { ahora: T0 });
+  assert.equal((await C.copiaDeEstaConexion(CHAT))?.subject, "conexion");
+  C.invalidar(client, CHAT);
+  assert.equal((await C.copiaDeEstaConexion(CHAT))?.subject, "conexion", "un cambio de configuración no cambia quién está");
+  // Reconnected: the last copy stays, but the bot may have missed any number of changes.
+  C.vaciar();
+  assert.equal(C.ultimaCopia(CHAT)?.subject, "conexion");
+  assert.equal(await C.copiaDeEstaConexion(CHAT), null, "la de antes de reconectar no");
+  await C.metadataDe(client, CHAT, { ahora: T0 + 1000 });
+  assert.equal((await C.copiaDeEstaConexion(CHAT))?.subject, "conexion", "la que llega después, sí");
+
+  const errorReal = console.error;
+  console.error = () => {};
+  const deSiempre = responder;
+  try {
+    responder = () => {
+      throw new Error("rate-overlimit");
+    };
+    // A routine query that fails says nothing of the group having changed.
+    const rutina = T0 + 1000 + VIDA_MS;
+    await C.metadataDe(client, CHAT, { ahora: rutina });
+    assert.equal((await C.copiaDeEstaConexion(CHAT))?.subject, "conexion", "una consulta de rutina que falla no la saca");
+    // Nor one that isn't even asked, WhatsApp having just failed to answer for the group.
+    await C.metadataDe(client, CHAT, { ahora: rutina + 1 });
+    assert.equal(consultas.length, 3, "no se le pregunta de nuevo enseguida");
+    assert.equal((await C.copiaDeEstaConexion(CHAT))?.subject, "conexion");
+    // A refresh asked for because it changed, that brings nothing: the copy is from before that change.
+    const cambio = rutina + REFRESCO_MIN_MS;
+    const antes = consultas.length;
+    await C.metadataDe(client, CHAT, { fresca: true, ahora: cambio });
+    assert.equal(consultas.length, antes + 1);
+    assert.equal(await C.copiaDeEstaConexion(CHAT), null);
+    assert.equal(C.ultimaCopia(CHAT)?.subject, "conexion", "para saber quién es quién sigue estando");
+    // A whole load asked for before the change, that lands after it, doesn't make up for it; one asked for since does.
+    C.guardarVarios(client, { [CHAT]: { id: CHAT, subject: "de antes", participants: [] } }, cambio - 1);
+    assert.equal(await C.copiaDeEstaConexion(CHAT), null);
+    C.guardarVarios(client, { [CHAT]: { id: CHAT, subject: "de después", participants: [] } }, cambio);
+    assert.equal((await C.copiaDeEstaConexion(CHAT))?.subject, "de después");
+    // The same for a refresh that isn't even asked, WhatsApp having just failed to answer for the group.
+    const otraRutina = cambio + VIDA_MS;
+    await C.metadataDe(client, CHAT, { ahora: otraRutina });
+    assert.equal((await C.copiaDeEstaConexion(CHAT))?.subject, "de después");
+    const sinPreguntar = consultas.length;
+    await C.metadataDe(client, CHAT, { fresca: true, ahora: otraRutina + 1 });
+    assert.equal(consultas.length, sinPreguntar, "no se le pregunta de nuevo enseguida");
+    assert.equal(await C.copiaDeEstaConexion(CHAT), null);
+    // And reconnecting forgets that too: what counts from then on is the copy that comes, whatever its date.
+    C.vaciar();
+    assert.equal(await C.copiaDeEstaConexion(CHAT), null);
+    C.guardar(client, CHAT, { id: CHAT, subject: "al reconectar", participants: [] }, { ahora: T0 });
+    assert.equal((await C.copiaDeEstaConexion(CHAT))?.subject, "al reconectar");
+  } finally {
+    console.error = errorReal;
+    responder = deSiempre;
+  }
+});
+
+// What a call gives, or "sigue esperando" if it's still waiting for an answer the test holds back: awaited as it is, a
+// call that waits where it shouldn't would never come back, and the file would never end.
+const pronto = async (promesa) => {
+  const corte = new AbortController();
+  try {
+    return await Promise.race([promesa, esperar(1000, "sigue esperando", { signal: corte.signal })]);
+  } finally {
+    corte.abort();
+  }
+};
+
+test("cache de grupos: con un refresco por un cambio en camino, la copia de esta conexión es la que ese refresco traiga, o ninguna si no trae", async () => {
+  const client = cliente();
+  const CHAT = "conexion@g.us";
+  const deSiempre = responder;
+  const errorReal = console.error;
+  console.error = () => {};
+  // WhatsApp takes its time: each ask waits here until the test lets it through, with what it's to answer.
+  const esperando = [];
+  responder = () => new Promise((resolve, reject) => esperando.push({ resolve, reject }));
+  const lista = (subject) => ({ id: CHAT, subject, participants: [{ id: "a@lid", admin: "admin" }] });
+  try {
+    C.guardar(client, CHAT, lista("de antes"), { ahora: T0 });
+    // A routine ask on its way says nothing of the group having changed: the copy at hand is the one.
+    const rutina = C.metadataDe(client, CHAT, { ahora: T0 + C.CACHE_GRUPOS.VIDA_MS });
+    assert.equal((await pronto(C.copiaDeEstaConexion(CHAT)))?.subject, "de antes");
+    esperando.shift().resolve(lista("de rutina"));
+    await rutina;
+    assert.equal((await C.copiaDeEstaConexion(CHAT))?.subject, "de rutina");
+
+    // The group changed, and the new list is on its way: the one at hand is from before that.
+    const cambio = T0 + C.CACHE_GRUPOS.VIDA_MS + 1000;
+    const refresco = C.metadataDe(client, CHAT, { fresca: true, ahora: cambio });
+    let llego = null;
+    const copia = C.copiaDeEstaConexion(CHAT).then((metadata) => (llego = metadata));
+    await esperar(20);
+    assert.equal(llego, null, "espera a la que viene");
+    esperando.shift().resolve(lista("de después"));
+    assert.equal((await copia)?.subject, "de después");
+    await refresco;
+
+    // And one that brings nothing leaves none to go by.
+    const otro = cambio + C.CACHE_GRUPOS.REFRESCO_MIN_MS;
+    const fallido = C.metadataDe(client, CHAT, { fresca: true, ahora: otro });
+    const sinCopia = C.copiaDeEstaConexion(CHAT);
+    esperando.shift().reject(new Error("forbidden"));
+    assert.equal(await sinCopia, null);
+    await fallido;
+    assert.equal(consultas.length, 3, "y ella no le pregunta nada a WhatsApp");
+  } finally {
+    for (const { resolve } of esperando) resolve(null);
+    console.error = errorReal;
+    responder = deSiempre;
+  }
+});
+
 // ---------- consistency: scanning the source ----------
 // The cache has one owner and one way into Baileys. None of this shows when it breaks: the bot keeps working, it just
 // goes back to asking WhatsApp on every message it sends. Modelled on test/motivos.test.mjs.

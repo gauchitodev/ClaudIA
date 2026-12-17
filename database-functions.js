@@ -1004,8 +1004,10 @@ export const PLAZOS_QUE_SE_CORREN = [
   ["banco_remates", "cierra"],
 ];
 // The columns that say until when and don't move: a market closes at its match's or event's hour; the rest isn't a
-// deadline of the group's (Claudia's glances and silences, a couple's anger, a diary's stretch, when an event began).
+// deadline of the group's (Claudia's glances and silences, a couple's anger, a diary's stretch, when an event began,
+// the week a group's backup goes out by private, whatever the bot is doing in the group).
 export const PLAZOS_QUE_NO_SE_CORREN = [
+  ["backups_semanales", "proximo"],
   ["mercados", "cierra_en"],
   ["iniciativa_estado", "proximoVistazo"],
   ["iniciativa_estado", "silencioHasta"],
