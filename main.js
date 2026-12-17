@@ -30,7 +30,7 @@ import txt from "./lib/strings.js";
 import { conexion } from "./lib/conexion.js";
 import { resolverCanalDeConfig } from "./lib/canal.js";
 import { fueraDeDifusion } from "./lib/difusion.js";
-import { ponerParcheAlArrancar } from "./lib/parche-baileys.js";
+import { ponerParcheAlArrancar, decirBaileysAlArrancar } from "./lib/parche-baileys.js";
 import { revisarAlArrancar } from "./lib/paquetes.js";
 import { esperaTrasCierre, REEMPLAZADA, seRinde, contarRechazo, frenaPorRechazo, hayRed, horaCorta, callarRuidoSignal, RECONEXION } from "./lib/reconexion.js";
 import { anotarConexion, anotarCorte, iniciarSalud, sinRomper } from "./lib/salud.js";
@@ -50,6 +50,11 @@ if (!candado.ok) {
   process.exit(1);
 }
 if (candado.sinCandado) console.error(`⚠️ No pude tomar el candado de una sola instancia (${candado.sinCandado.code || candado.sinCandado.message}): arranco igual.`);
+
+// Which Baileys this process runs with, in the log at every start: a restart or an update leaves written there what
+// the bot came back with (lib/parche-baileys.js). Once the folder is this process's, so one that only waits for
+// another to go doesn't say it on every try.
+decirBaileysAlArrancar();
 
 // Whether the installed packages are the ones the code asks for, said in the log before WhatsApp: with others it may
 // not even connect (lib/paquetes.js). The owner hears it once it does (avisarAlArrancar).

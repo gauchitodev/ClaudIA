@@ -7,7 +7,7 @@ import { spawnSync, execFile } from "child_process";
 import { promisify } from "util";
 import { fileURLToPath } from "url";
 import { nodosQue } from "./helpers.mjs";
-import { PARCHE, estadoDelParche, ponerParche, ponerParcheAlArrancar, versionDeBaileys, lineaDeBaileys } from "../lib/parche-baileys.js";
+import { PARCHE, estadoDelParche, ponerParche, ponerParcheAlArrancar, decirBaileysAlArrancar, versionDeBaileys, lineaDeBaileys } from "../lib/parche-baileys.js";
 
 // The installed file the fix goes on, and what it was as Baileys publishes it: the one line back as it came.
 const INSTALADO = fileURLToPath(new URL(`../${PARCHE.ARCHIVO}`, import.meta.resolve("@whiskeysockets/baileys")));
@@ -196,6 +196,50 @@ test("main.js pone el arreglo antes que nada: antes de la memoria, la base, la s
     const lineas = await linea(despues);
     assert.ok(lineas.length > 0, `main.js ya no tiene ${despues}`);
     assert.ok(puesto[0] < Math.min(...lineas), `${despues} corre antes que el arreglo`);
+  }
+});
+
+// A restart or an update leaves written in the log which Baileys the bot came back with.
+test("al arrancar, el log dice qué Baileys tiene el bot y si lleva el arreglo", (t) => {
+  const dicho = [];
+  t.mock.method(console, "log", (...a) => dicho.push(a.join(" ")));
+  decirBaileysAlArrancar("7.0.2", "puesto");
+  decirBaileysAlArrancar("7.0.2", "falta");
+  decirBaileysAlArrancar("7.3.0", "otro");
+  decirBaileysAlArrancar(null, "puesto");
+  assert.deepEqual(dicho, [
+    "🧩 Baileys 7.0.2 · con el arreglo de las sesiones",
+    "🧩 Baileys 7.0.2 · sin el arreglo de las sesiones",
+    "🧩 Baileys 7.3.0 · sin el arreglo de las sesiones",
+    "🧩 Baileys ? · con el arreglo de las sesiones",
+  ]);
+
+  // With nothing given it's the installed one, which has the fix on: the line .estado gives.
+  dicho.length = 0;
+  decirBaileysAlArrancar();
+  assert.deepEqual(dicho, [lineaDeBaileys()]);
+  assert.equal(dicho[0], `🧩 Baileys ${versionDeBaileys()} · con el arreglo de las sesiones`);
+});
+
+// A main.js that found another one in its folder ends there, and start-process.js tries again: it isn't running with
+// any Baileys, so it says nothing. And the line is one per process, not one per reconnect.
+test("main.js dice qué Baileys tiene una vez por arranque: con la carpeta ya tomada y antes de abrir la sesión", async () => {
+  const main = fs.readFileSync(new URL("../main.js", import.meta.url), "utf8");
+  const dicho = await nodosQue('Program > ExpressionStatement > CallExpression[callee.name="decirBaileysAlArrancar"]', main);
+  assert.equal(dicho.length, 1, "main.js lo llama una vez, suelto, al cargar");
+  assert.equal((await nodosQue('CallExpression[callee.name="decirBaileysAlArrancar"]', main)).length, 1, "y en ningún otro lado");
+  assert.equal(dicho[0].arguments.length, 0, "sin decirle qué versión ni qué estado: los lee del paquete instalado");
+  const linea = dicho[0].loc.start.line;
+
+  const sinCarpeta = await nodosQue('Program > IfStatement[test.operator="!"][test.argument.object.name="candado"][test.argument.property.name="ok"]', main);
+  assert.equal(sinCarpeta.length, 1, "main.js ya no corta donde hay otra Claudia en la carpeta");
+  assert.ok((await nodosQue('CallExpression[callee.object.name="process"][callee.property.name="exit"]', main)).some((n) => n.loc.start.line > sinCarpeta[0].loc.start.line && n.loc.end.line < sinCarpeta[0].loc.end.line), "ese corte ya no termina el proceso");
+  assert.ok(sinCarpeta[0].loc.end.line < linea, "lo dice antes de saber si la carpeta es suya");
+
+  for (const despues of ['CallExpression[callee.name="abrirSesion"]', 'CallExpression[callee.name="makeWASocket"]', 'CallExpression[callee.name="startBot"]']) {
+    const lineas = (await nodosQue(despues, main)).map((n) => n.loc.start.line);
+    assert.ok(lineas.length > 0, `main.js ya no tiene ${despues}`);
+    assert.ok(linea < Math.min(...lineas), `${despues} corre antes de que lo diga`);
   }
 });
 
