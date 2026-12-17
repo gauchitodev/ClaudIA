@@ -324,6 +324,37 @@ test(".id: lo usan los admins de WhatsApp y del bot y el owner; un moderador y e
   assert.equal(await pide(BETO), txt.onlyAdmin, "ni alguien sin rol");
 });
 
+// .enlace and .link (plugins/grupo-link.js) give the group's invite link to anyone in the group: .redes already showed
+// it to whoever asked, so asking for an admin here kept it from nobody. The bot still has to be an admin there, as it
+// has to for .redes to show it. Groups of their own: GRUPO's participant list is already cached.
+test(".enlace: el link de invitación es para cualquiera del grupo, y el bot tiene que ser admin para darlo", async () => {
+  const [CON_EL_BOT_ADMIN, SIN_EL_BOT_ADMIN] = ["120363000000000081@g.us", "120363000000000083@g.us"];
+  cargados.plugins = { "grupo-link.js": carpeta["grupo-link.js"] };
+  const client = cliente();
+  client.groupMetadata = async (id) => ({ id, subject: "Otro", participants: [{ id: ANA, admin: "admin" }, { id: BETO, admin: null }, { id: BOT, admin: id === CON_EL_BOT_ADMIN ? "admin" : null }] });
+  const pedidos = [];
+  client.groupInviteCode = async (chat) => (pedidos.push(chat), "CodigoDelGrupo");
+  const pide = async (sender, texto, chat = CON_EL_BOT_ADMIN) => {
+    globalThis.enviados = [];
+    const key = { remoteJid: chat, fromMe: false, id: `ABCDEF${String(++numero).padStart(6, "0")}`, participant: sender };
+    await handleMessage.call(client, { key, message: { conversation: texto }, messageTimestamp: Math.floor(Date.now() / 1000), pushName: sender === ANA ? "Ana" : "Beto", _upsertType: "notify", _llegada: Date.now() });
+    return globalThis.enviados.map((e) => `${e.chat}: ${e.msg?.text}`).join("\n");
+  };
+  const elLink = `${CON_EL_BOT_ADMIN}: https://chat.whatsapp.com/CodigoDelGrupo`;
+  assert.equal(await pide(BETO, ".enlace"), elLink, "alguien sin rol");
+  assert.equal(await pide(BETO, ".link"), elLink, "con sus dos nombres");
+  assert.equal(await pide(ANA, ".enlace"), elLink, "y un admin, como siempre");
+  assert.deepEqual(pedidos, [CON_EL_BOT_ADMIN, CON_EL_BOT_ADMIN, CON_EL_BOT_ADMIN]);
+  // Where the bot isn't an admin it says so, to an admin of the group too, and doesn't ask WhatsApp for the link.
+  for (const quien of [BETO, ANA]) assert.equal(await pide(quien, ".enlace", SIN_EL_BOT_ADMIN), `${SIN_EL_BOT_ADMIN}: ${txt.botAdmin}`);
+  assert.equal(pedidos.length, 3);
+  // By private it's nobody's: there's no group to give the link of.
+  globalThis.enviados = [];
+  await handleMessage.call(client, { key: { remoteJid: BETO, fromMe: false, id: `ABCDEF${String(++numero).padStart(6, "0")}` }, message: { conversation: ".enlace" }, messageTimestamp: Math.floor(Date.now() / 1000), pushName: "Beto", _upsertType: "notify", _llegada: Date.now() });
+  assert.equal(pedidos.length, 3);
+  assert.deepEqual(globalThis.enviados.map((e) => e.msg?.text), [txt.onlyGroup]);
+});
+
 // All of .colmena is the owner's alone (plugins/colmena.js onlyOwner), even typed with a suborder that no longer
 // exists (.colmena verbose off): the group's WhatsApp admin, one of the bot's, or anyone else gets the owner-only
 // notice, and the plugin doesn't even run.

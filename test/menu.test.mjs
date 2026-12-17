@@ -412,3 +412,20 @@ test("sinPermisoEn: lo que nombra un texto y no puede usar quien pregunta, segú
   assert.deepEqual(M.sinPermisoEn(deModeracion, { isMod: true, isAdmin: true }), ["addowner"]);
   assert.deepEqual(M.sinPermisoEn(`${texto} ${deModeracion}`, { isMod: true, isAdmin: true, isOwner: true }), []);
 });
+
+// .link and .enlace (plugins/grupo-link.js) were the admins' alone, and .redes gave that same link to whoever asked:
+// now they're anyone's. The line goes next to .redes, in a topic everybody sees; a search finds it for someone with no
+// role, where Claudia is an admin (the plugin still asks for that); and she can recommend it to them. Making a new
+// link (.rl) stays the admins'.
+test("menú: .link es para cualquiera, al lado de .redes, y .rl sigue siendo de los admins", () => {
+  const extras = menu({ pedido: "extras" }).split("\n");
+  assert.equal(extras[extras.findIndex((l) => l.startsWith("▸ .redes ")) + 1], "▸ .link 🔗 – `El link de invitación del grupo (también .enlace).`");
+  const admins = menu({ pedido: "admins", ...MOD, isAdmin: true });
+  assert.doesNotMatch(admins, /▸ \.link /);
+  assert.match(admins, /\n▸ \.rl ♻️ – `Restaurar enlace del grupo\.`\n/);
+  const GRUPO = { isGroup: true, datosChat: ABIERTO };
+  const encontrados = (contexto) => M.comandosParecidos("enlace", contexto).map((l) => M.comandoDeLinea(l));
+  assert.deepEqual(encontrados(GRUPO), ["link"]);
+  assert.deepEqual(encontrados({ ...GRUPO, isBotAdmin: false }), [], "donde Claudia no es admin no lo puede dar");
+  assert.deepEqual(M.sinPermisoEn("Probá .link, .enlace o .rl.", {}), ["rl"]);
+});

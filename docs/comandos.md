@@ -262,6 +262,7 @@ _Para todos. Se abre con `.menu extras`, `.menu varios`, `.menu herramientas`._
 | `.reglas` 📋 | Reglas del grupo; .plantilla, el formato para publicar. |
 | `.reportar` 🛑 | Respondé al mensaje que querés reportar a los admins. |
 | `.redes` 🔗 | Las redes y links del grupo (Instagram, Discord, el canal…); .redes instagram muestra una sola. .links y .discord siguen andando. |
+| `.link` 🔗 | El link de invitación del grupo (también .enlace). |
 | `.encuesta pregunta - opción - opción` 📊 | Arma una encuesta: la pregunta y de 2 a 12 opciones, separadas con guiones. |
 | `.calc <cuenta>` 🧮 | Calculadora: + - x ÷, ^ para potencias, porcentajes (1500 + 10%, 20% de 1500) y paréntesis; los decimales van con punto. |
 | `.serie [género]` 🎬 | Recomienda una serie (o una película, con .pelicula) del género que digas, o una cualquiera con random. |
@@ -335,7 +336,6 @@ _Para moderadores y admins. Se abre con `.menu admins`, `.menu admin`, `.menu mo
 | `.say <texto>` 🗣️ | El bot lo repite como propio. |
 | `.fr @mención <texto>` 💬 | Manda un mensaje citando uno inventado de esa persona; parece real, por eso es de moderadores. |
 | `.sacarsticker` 🃏 | Solo admins: respondiendo a un sticker, Claudia no lo manda más en el grupo. |
-| `.link` 🔗 | Solo admins: el link de invitación del grupo. |
 | `.ad` 🔽 | Te sacás a vos mismo el admin de WhatsApp. |
 
 <a id="config"></a>
