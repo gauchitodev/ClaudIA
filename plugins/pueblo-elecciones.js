@@ -15,6 +15,7 @@ import { leerEntero } from "../lib/comandos.js";
 // Claudia never writes first in private: .votar there only answers.
 const plugin = {};
 plugin.cmd = ["elecciones", "candidato", "votar", "prometer", "denunciarcoima", "juiciopolitico"];
+plugin.comandos = plugin.cmd.map((nombre) => [nombre]);
 plugin.economia = true;
 plugin.conHorario = true;
 

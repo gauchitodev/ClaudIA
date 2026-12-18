@@ -9,6 +9,7 @@ import txt from "../lib/strings.js";
 // The switch isn't one more of config-on-off.js: with no word, those flip, and .changas alone is a question.
 const plugin = {};
 plugin.cmd = ["changa", "changas", "anotarme"];
+plugin.comandos = [["changa", "changas"], ["anotarme"]];
 plugin.economia = true;
 plugin.onlyGroup = true;
 

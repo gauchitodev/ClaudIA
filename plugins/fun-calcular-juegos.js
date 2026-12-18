@@ -4,6 +4,8 @@ import { configuracion } from "../lib/configuracion.js";
 
 const plugin = {};
 plugin.cmd = ["love", "gay2", "lesbiana", "zorra", "zorro", "pajero", "pajera", "puto", "puta", "infiel", "cornudo", "cornuda"];
+// Each a command of its own, both genders of one being one (lib/comandos.js).
+plugin.comandos = [["love"], ["gay2"], ["lesbiana"], ["zorra", "zorro"], ["pajero", "pajera"], ["puto", "puta"], ["infiel"], ["cornudo", "cornuda"]];
 plugin.juego = true;
 plugin.ronda = true; // a quick round: counts for the per-person cap (lib/tope-juegos.js)
 plugin.botAdmin = true;

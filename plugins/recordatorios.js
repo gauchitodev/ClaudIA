@@ -2,6 +2,7 @@ import { crearRecordatorio, textoRecordatorios, olvidarRecordatorio } from "../l
 
 const plugin = {};
 plugin.cmd = ["recordame", "recordar", "recordatorio", "recordatorios", "olvidar"];
+plugin.comandos = [["recordame", "recordar", "recordatorio"], ["recordatorios"], ["olvidar"]];
 
 plugin.run = async (m, { client, args, command }) => {
   if (command === "recordatorios") return client.sendText(m.chat, textoRecordatorios(m.sender), m);

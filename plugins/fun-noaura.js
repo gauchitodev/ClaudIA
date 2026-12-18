@@ -7,6 +7,7 @@ import { idsDeParticipante } from "../lib/identidad.js";
 // it's no game and has no section. The aura already won stays in the ranking.
 const plugin = {};
 plugin.cmd = ["noaura", "siaura"];
+plugin.comandos = plugin.cmd.map((nombre) => [nombre]);
 plugin.onlyGroup = true;
 plugin.fueraDelModoAdmin = true; // handle-message.js lets it through .modoadmin
 

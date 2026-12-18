@@ -9,6 +9,7 @@ const QUITAN_SILENCIO = ["desilenciar", "unmute"];
 
 const plugin = {};
 plugin.cmd = ["silenciar", "mute", "silencio", "hacesilencio", ...QUITAN_SILENCIO];
+plugin.comandos = [["silenciar", "mute", "silencio", "hacesilencio"], QUITAN_SILENCIO];
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
 plugin.onlyMod = true;

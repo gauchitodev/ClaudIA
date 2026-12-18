@@ -9,6 +9,8 @@ const execAsync = promisify(exec);
 
 const plugin = {};
 plugin.cmd = ["bass", "blown", "deep", "earrape", "fast", "fat", "nightcore", "reverse", "robot", "slow", "smooth", "tupai"];
+// Each effect is a command of its own (lib/comandos.js): blocking .earrape leaves .bass.
+plugin.comandos = plugin.cmd.map((nombre) => [nombre]);
 plugin.convertidores = true;
 plugin.botAdmin = true;
 

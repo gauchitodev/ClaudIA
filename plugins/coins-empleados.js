@@ -10,6 +10,7 @@ import { leerEntero } from "../lib/comandos.js";
 // .aceptar and .rechazar are the couples'. Each post is a trade (lib/laburos.js).
 const plugin = {};
 plugin.cmd = ["contratar", "despedir", "firmar", "contraoferta", "rechazaroferta", "ofertas", "sueldo", "sueldos"];
+plugin.comandos = [["contratar"], ["despedir"], ["firmar"], ["contraoferta"], ["rechazaroferta"], ["ofertas"], ["sueldo", "sueldos"]];
 plugin.economia = true;
 plugin.onlyGroup = true;
 

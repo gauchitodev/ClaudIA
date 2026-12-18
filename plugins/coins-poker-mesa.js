@@ -7,7 +7,10 @@ import { marcarMensajeDeJuego } from "../lib/mensajes-de-juego.js";
 // close it. Apart from .poker, and without the casino flag, as .rendirse and .del4enlinea are from their games: a hand
 // that started before the casino closed is played out, and chips can always leave the table. No money comes in here.
 const plugin = {};
-plugin.cmd = [...CMD.paso, ...CMD.pago, ...CMD.subo, ...CMD.allin, ...CMD.novoy, ...CMD.levantarme, ...CMD.mesa, ...CMD.cancelar];
+// Its commands, each with the names lib/poker.js gives it (.levantarme and .pleave are one): lib/comandos.js.
+const SUYOS = ["paso", "pago", "subo", "allin", "novoy", "levantarme", "mesa", "cancelar"];
+plugin.cmd = SUYOS.flatMap((tipo) => CMD[tipo]);
+plugin.comandos = SUYOS.map((tipo) => CMD[tipo]);
 plugin.juego = true;
 plugin.onlyGroup = true;
 

@@ -5,6 +5,7 @@ import { textoClaro } from "../lib/claros.js";
 
 const plugin = {};
 plugin.cmd = ["metar", "taf", "sigmet", "claro", "claros", "cruzado", "reciproco", "opuesto", "factorcarga", "factordecarga", "sol", "zulu", "reloj", "utc", "dtg", "menuaero", "aero"];
+plugin.comandos = [["metar"], ["taf"], ["sigmet"], ["claro", "claros"], ["cruzado"], ["reciproco", "opuesto"], ["factorcarga", "factordecarga"], ["sol"], ["zulu", "reloj", "utc"], ["dtg"], ["menuaero", "aero"]];
 
 // .metar [ICAO or name ...] · .taf [ICAO or name ...] · .sigmet · .claro [actualizar] [city] · .cruzado <runway> <wind>
 // · .reciproco <heading or runway> · .factorcarga <angle> [Vs] · .sol [city] · .zulu · .dtg · .menuaero

@@ -4,8 +4,9 @@ import { leerGenero, generoDe, ponerGenero } from "../lib/genero.js";
 // .genero mujer / .genero hombre: how Claudia addresses you in the chat, what .perfil says and how your rank reads
 // (lib/genero.js). .genero shows it and .genero borrar takes it out: then she goes by the name, as always. An admin
 // sets someone else's with .genero @persona mujer, as .setcumple does with the birthday. Only those two, as asked.
+// .setgenero is the same command, by the name the others that set something have (.setcumple, .setname).
 const plugin = {};
-plugin.cmd = ["genero"];
+plugin.cmd = ["genero", "setgenero"];
 plugin.onlyGroup = true;
 
 const TRATO = { mujer: "en femenino", hombre: "en masculino" };

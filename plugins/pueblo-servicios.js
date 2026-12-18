@@ -6,6 +6,7 @@ import { leerEntero } from "../lib/comandos.js";
 // .reseña 4: the stars for the last job done for you. All of it in the group.
 const plugin = {};
 plugin.cmd = ["servicio", "servicios", "cobro", "trato", "regateo", "resena"];
+plugin.comandos = [["servicio", "servicios"], ["cobro"], ["trato"], ["regateo"], ["resena"]];
 plugin.economia = true;
 plugin.onlyGroup = true;
 

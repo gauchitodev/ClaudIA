@@ -4,6 +4,7 @@ import txt from "../lib/strings.js";
 
 const plugin = {};
 plugin.cmd = ["serie", "pelicula"];
+plugin.comandos = plugin.cmd.map((nombre) => [nombre]);
 plugin.diversion = true;
 plugin.botAdmin = true;
 

@@ -1,5 +1,6 @@
 import { animacion, luzVisible, BANDAS, SATELITE } from "../lib/satelite.js";
 import { addExif } from "../lib/sticker.js";
+import { agruparPor } from "../lib/comandos.js";
 
 // .satinf / .satvis: GOES-19's animation of the region's last hours, infrared or visible light, as a video.
 // .ssatinf / .ssatvis: the same as a sticker, cut to a square around Uruguay.
@@ -13,6 +14,8 @@ const FUENTE = "_Fuente: NOAA/NESDIS/STAR._";
 
 const plugin = {};
 plugin.cmd = Object.keys(COMANDOS);
+// The sticker is the same picture: a command per band (lib/comandos.js).
+plugin.comandos = agruparPor(plugin.cmd, (nombre) => COMANDOS[nombre].banda);
 plugin.botAdmin = true;
 
 plugin.run = async (m, { client, command, usedPrefix }) => {

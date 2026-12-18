@@ -5,6 +5,7 @@ import { leerEntero } from "../lib/comandos.js";
 // .mines <cantidad> [minas] · .destapar B3 · .retirar
 const plugin = {};
 plugin.cmd = ["mines", "minas", "destapar", "abrir", "retirar"];
+plugin.comandos = [["mines", "minas"], ["destapar", "abrir"], ["retirar"]];
 plugin.economia = true;
 plugin.juego = true;
 plugin.casino = true;

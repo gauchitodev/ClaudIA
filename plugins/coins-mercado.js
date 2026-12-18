@@ -5,6 +5,7 @@ import { leerEntero } from "../lib/comandos.js";
 
 const plugin = {};
 plugin.cmd = ["apostar", "apuestas", "jugar", "mercados", "mercado", "partidos"];
+plugin.comandos = [["apostar", "jugar"], ["apuestas", "mercados", "mercado"], ["partidos"]];
 plugin.economia = true;
 plugin.juego = true;
 plugin.casino = true; // .casino off stops these

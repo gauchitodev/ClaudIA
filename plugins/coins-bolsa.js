@@ -9,6 +9,7 @@ import { modoDeNombre, nombrandoPor } from "../lib/menciones.js";
 // takes it and is paid.
 const plugin = {};
 plugin.cmd = ["gente", "disponible", "nodisponible", "ofrecerchanga", "agarrar"];
+plugin.comandos = plugin.cmd.map((nombre) => [nombre]);
 plugin.economia = true;
 plugin.onlyGroup = true;
 

@@ -7,6 +7,8 @@ import txt from "../lib/strings.js";
 // all are. It used to be one block of text per command, eleven of them.
 const plugin = {};
 plugin.cmd = ["sortear", "sortear1", "sortear2", "sortear3", "sortear4", "sortear5", "sortear6", "sortear7", "sortear8", "sortear9", "sortear10"];
+// .sortear3 is .sortear with three winners: one command (lib/comandos.js).
+plugin.comandos = [plugin.cmd];
 plugin.juego = true;
 plugin.onlyGroup = true;
 plugin.botAdmin = true;

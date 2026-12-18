@@ -4,6 +4,7 @@ import txt from "../lib/strings.js";
 
 const plugin = {};
 plugin.cmd = ["banuser", "unbanuser"];
+plugin.comandos = plugin.cmd.map((nombre) => [nombre]);
 
 // Banning is the owner's; lifting a ban, a group's admins' too (isAdmin: the owner, WhatsApp's admins and the bot's).
 // A ban is from the whole bot, so an admin who lifts it lifts it in every group.

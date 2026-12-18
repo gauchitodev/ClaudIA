@@ -5,6 +5,8 @@ import { leerEntero, limpiarPalabra } from "../lib/comandos.js";
 
 const plugin = {};
 plugin.cmd = ["duelo", "pelea", "acepto", "rechazo", "golpe", "patada", "cubrirse", "curar"];
+// .pelea is a duel of the fighting kind (.duelo @persona 50 pelea): the same command (lib/comandos.js).
+plugin.comandos = [["duelo", "pelea"], ["acepto"], ["rechazo"], ["golpe"], ["patada"], ["cubrirse"], ["curar"]];
 plugin.economia = true;
 plugin.juego = true;
 plugin.casino = true; // .casino off and the .horariojuegos schedule stop these

@@ -3,6 +3,7 @@ import Database from "better-sqlite3";
 import { ponerAlDia } from "./database-schema.js";
 import { configuracion } from "./lib/configuracion.js";
 import { idsDelBot, lidDelBot, nombreDelBot } from "./lib/conexion.js";
+import { nombresDelComando } from "./lib/comandos.js";
 
 // The connection every function here uses, loadDatabase's. It used to be a global main.js set (globalThis.db), and this
 // module only worked once someone had set it; what else needs the connection imports it from here.
@@ -658,17 +659,21 @@ export function removeManyFromChatBlacklist(remoteJid, commands) {
   deleteMany(commands);
 }
 
-// every blocked command of a chat
+// every blocked command of a chat, in alphabetical order (.bllist), as the table's key already gave them
 export function getChatBlacklist(remoteJid) {
   return db
-    .prepare(`SELECT command FROM chat_blacklist WHERE remoteJid = ?`)
+    .prepare(`SELECT command FROM chat_blacklist WHERE remoteJid = ? ORDER BY command`)
     .all(remoteJid)
     .map((row) => row.command);
 }
 
-// is a command blocked in this chat? (blacklist mode)
+// Whether a command is blocked in this chat (blacklist mode, .bladd): kept under any of its names (lib/comandos.js),
+// so a block on .genero holds .setgenero too, and .kick one kept as .rifle. It compared the name as written: whoever
+// had a command blocked ran it by one of its aliases, and Claudia and the sales, which ask by one name, let the
+// others through (plugins/_auto-ia.js, plugins/_compraventa.js).
 export function isCommandBlacklisted(remoteJid, command) {
-  return !!db.prepare(`SELECT 1 FROM chat_blacklist WHERE remoteJid = ? AND command = ?`).get(remoteJid, command);
+  const nombres = JSON.stringify(nombresDelComando(command));
+  return !!db.prepare(`SELECT 1 FROM chat_blacklist WHERE remoteJid = ? AND command IN (SELECT value FROM json_each(?))`).get(remoteJid, nombres);
 }
 
 // record a hashtag entry (a random story, say). Returns the number it got within that week

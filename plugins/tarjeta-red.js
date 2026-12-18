@@ -1,4 +1,5 @@
 import { leerRedPersona, tarjetaPedida, CATALOGO_PERSONA } from "../lib/redes-persona.js";
+import { agruparPor } from "../lib/comandos.js";
 
 // .x @usuario, .threads @usuario, .github usuario…: your profile on that network for the group, as a card with the
 // link, the way .ig does with Instagram and .tt with TikTok (lib/redes-persona.js, tarjetaPedida). With someone
@@ -6,6 +7,8 @@ import { leerRedPersona, tarjetaPedida, CATALOGO_PERSONA } from "../lib/redes-pe
 // group's.
 const plugin = {};
 plugin.cmd = ["x", "twitter", "threads", "bluesky", "bsky", "mastodon", "facebook", "fb", "youtube", "yt", "twitch", "spotify", "github", "steam", "linkedin", "telegram", "tg"];
+// A command per network, with its other names (.twitter is .x): lib/comandos.js.
+plugin.comandos = agruparPor(plugin.cmd, leerRedPersona);
 
 plugin.run = async (m, { client, text, command, participants }) => {
   const red = leerRedPersona(command);

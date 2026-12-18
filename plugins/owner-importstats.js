@@ -27,6 +27,8 @@ export const _dep = { ahora: () => Date.now() };
 
 const plugin = {};
 plugin.cmd = ["importstats", "importstatspueblo", "importantecedentes", "importconfig", "importmemoria", "importpreferencias", "importartodo"];
+// .importartodo does what the other six do: one command (lib/comandos.js).
+plugin.comandos = [plugin.cmd];
 plugin.onlyOwner = true;
 plugin.onlyGroup = true;
 

@@ -2,6 +2,7 @@ import txt from "../lib/strings.js";
 
 const plugin = {};
 plugin.cmd = ["setpp", "removepp"];
+plugin.comandos = plugin.cmd.map((nombre) => [nombre]);
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
 plugin.onlyAdmin = true;

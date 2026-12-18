@@ -2,6 +2,7 @@ import { numeroActual, numeroSinConfirmar, lidSegunWhatsApp } from "../lib/ident
 
 const plugin = {};
 plugin.cmd = ["bloquear", "desbloquear"];
+plugin.comandos = plugin.cmd.map((nombre) => [nombre]);
 plugin.onlyOwner = true;
 
 plugin.run = async (m, { client, text, usedPrefix, command, participants }) => {

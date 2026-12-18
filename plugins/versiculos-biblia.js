@@ -6,6 +6,8 @@ import { responderBiblia } from "../lib/biblia.js";
 // exist when Deno Deploy Classic shut down in July 2026.
 const plugin = {};
 plugin.cmd = ["versiculo", "biblia", "salmo", "salmos"];
+// .salmo 23 is .biblia salmos 23: one command (lib/comandos.js).
+plugin.comandos = [plugin.cmd];
 plugin.diversion = true;
 plugin.botAdmin = true;
 

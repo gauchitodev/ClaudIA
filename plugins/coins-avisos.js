@@ -5,6 +5,7 @@ import { leerEntero } from "../lib/comandos.js";
 // number · .vetar <número> (admins): takes one out before it's printed, and it's paid back.
 const plugin = {};
 plugin.cmd = ["avisos", "vetar"];
+plugin.comandos = plugin.cmd.map((nombre) => [nombre]);
 plugin.economia = true;
 plugin.onlyGroup = true;
 

@@ -10,6 +10,7 @@ import txt from "../lib/strings.js";
 // The switch isn't one more of config-on-off.js: with no word, those flip, and .encargos alone is a question.
 const plugin = {};
 plugin.cmd = ["encargo", "encargos", "ruta", "camino", "ayudo", "saboteo"];
+plugin.comandos = [["encargo", "encargos"], ["ruta", "camino"], ["ayudo"], ["saboteo"]];
 plugin.economia = true;
 plugin.onlyGroup = true;
 

@@ -5,6 +5,8 @@ import { jornadaDelPatron, cobrarComoEmpleado, renunciarAlPuesto, EMPRESAS } fro
 
 const plugin = {};
 plugin.cmd = ["laburos", "laburo", "trabajo", "trabajos", "cobrar", "renunciar", "elegir"];
+// .laburos <oficio> takes it as .laburo does, and either alone lists them: one command (lib/comandos.js).
+plugin.comandos = [["laburos", "laburo", "trabajo", "trabajos"], ["cobrar"], ["renunciar"], ["elegir"]];
 plugin.economia = true;
 plugin.onlyGroup = true;
 

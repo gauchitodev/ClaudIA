@@ -4,6 +4,7 @@ import { modoDeNombre, nombrandoPor } from "../lib/menciones.js";
 
 const plugin = {};
 plugin.cmd = ["cumple", "cumples", "cumpleanos"];
+plugin.comandos = [["cumple"], ["cumples", "cumpleanos"]];
 plugin.onlyGroup = true;
 
 // .cumple 08/10/1997 records yours, with the year · .cumple shows it · .cumple borrar · .cumples (or .cumpleaños)

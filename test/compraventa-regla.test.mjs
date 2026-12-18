@@ -308,6 +308,22 @@ test("con .vendo bloqueado, el aviso suelto lleva 🔒 y lo que solo puede ser u
   assert.ok(!F.getUser("111@lid").inGroup[chat]?.ventaExplicada, "ni queda como explicado");
 });
 
+test("con .vender bloqueado, que es .vendo, el aviso suelto lleva 🔒 igual", async () => {
+  const { cargados } = await import("../lib/plugins-cargados.js");
+  const antes = cargados.plugins;
+  cargados.plugins = { compraventa: Cmd };
+  const chat = grupo("regla-bloqueado-alias@g.us");
+  F.updateChat(chat, { blacklistMode: 1 });
+  F.addToChatBlacklist(chat, "vender");
+  try {
+    const r = await alEscribir(chat, "111@lid", "Vendo campera de cuero $ 2.500");
+    assert.deepEqual([r.dice, r.marcas], [[], ["🔒"]]);
+    assert.deepEqual(activas(chat), []);
+  } finally {
+    cargados.plugins = antes;
+  }
+});
+
 // A client that keeps what each text quoted, which the suite's doesn't.
 function clienteQueCita() {
   const hechos = [];

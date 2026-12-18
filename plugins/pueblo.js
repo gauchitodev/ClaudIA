@@ -10,6 +10,7 @@ import txt from "../lib/strings.js";
 // The switch isn't one more of config-on-off.js: with no word, those flip, and .pueblo alone is the board.
 const plugin = {};
 plugin.cmd = ["pueblo", "impuesto", "intendente"];
+plugin.comandos = plugin.cmd.map((nombre) => [nombre]);
 plugin.economia = true;
 plugin.onlyGroup = true;
 

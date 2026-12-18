@@ -4,6 +4,7 @@ import { textoRango, textoRangos } from "../lib/rangos.js";
 
 const plugin = {};
 plugin.cmd = ["rango", "rangos"];
+plugin.comandos = plugin.cmd.map((nombre) => [nombre]);
 plugin.onlyGroup = true;
 
 // .rango → your rank and what's left to the next · .rango @person → someone else's · .rangos → the ladder

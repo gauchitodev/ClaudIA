@@ -8,6 +8,7 @@ import { noRecibeLlamados } from "../lib/menciones-generales.js";
 // notice to everyone with .tagall -f.
 const plugin = {};
 plugin.cmd = ["notagall", "sitagall"];
+plugin.comandos = plugin.cmd.map((nombre) => [nombre]);
 plugin.onlyGroup = true;
 plugin.fueraDelModoAdmin = true; // handle-message.js lets it through .modoadmin
 

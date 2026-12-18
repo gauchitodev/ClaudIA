@@ -7,6 +7,7 @@ import { leerEntero } from "../lib/comandos.js";
 
 const plugin = {};
 plugin.cmd = ["ap", "aprobar", "pendientes"];
+plugin.comandos = [["ap", "aprobar"], ["pendientes"]];
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
 plugin.onlyAdmin = true;

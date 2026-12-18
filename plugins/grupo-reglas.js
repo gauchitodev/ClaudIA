@@ -3,6 +3,7 @@ import txt from "../lib/strings.js";
 
 const plugin = {};
 plugin.cmd = ["reglas", "plantilla"];
+plugin.comandos = plugin.cmd.map((nombre) => [nombre]);
 plugin.onlyGroup = true;
 
 // .reglas / .plantilla show them (anyone) · .reglas set <text>, .reglas borrar (admins) · same for .plantilla

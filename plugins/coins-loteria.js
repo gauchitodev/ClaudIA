@@ -3,6 +3,8 @@ import { leerEntero } from "../lib/comandos.js";
 
 const plugin = {};
 plugin.cmd = ["loteria", "boleto", "boletos"];
+// .loteria 3 buys as .boleto 3 does: one command (lib/comandos.js).
+plugin.comandos = [plugin.cmd];
 plugin.economia = true;
 plugin.juego = true;
 plugin.casino = true; // .casino off and the .horariojuegos schedule stop these

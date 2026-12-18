@@ -5,6 +5,7 @@ import { getMercado } from "../database-functions.js";
 
 const plugin = {};
 plugin.cmd = ["evento", "resolver"];
+plugin.comandos = plugin.cmd.map((nombre) => [nombre]);
 plugin.economia = true;
 plugin.juego = true;
 plugin.casino = true; // .casino off stops these

@@ -6,6 +6,8 @@ import { conNombres, sinMenciones } from "../lib/menciones.js";
 
 const plugin = {};
 plugin.cmd = ["morse", "tmorse", "traducirmorse"];
+// .morse reads code as .tmorse does: one command (lib/comandos.js).
+plugin.comandos = [plugin.cmd];
 plugin.convertidores = true;
 plugin.botAdmin = true;
 

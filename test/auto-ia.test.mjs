@@ -436,6 +436,18 @@ test("pedido a Claudia: un .tagall bloqueado con .bladd tampoco sale pidiéndose
   }
 });
 
+test("pedido a Claudia: también si el bloqueo quedó con otro nombre del comando (.bladd todos)", async () => {
+  const F = await import("../database-functions.js");
+  F.addToChatBlacklist(C, "todos");
+  try {
+    clasificacion = { comando: "tagall", respuesta: "Ahí van todos." };
+    const { textos } = await pedir("claudia arrobá a todos", { ...MODERADOR, chat: { mentions: 1, blacklistMode: 1 } });
+    assert.deepEqual(textos, ["Che, eso está bloqueado en este grupo."]);
+  } finally {
+    F.removeFromChatBlacklist(C, "todos");
+  }
+});
+
 // A 429 from Gemini only pauses the model for a minute (lib/gemini.js): "until tomorrow" was what she said after any
 // burst, with the models back a minute later.
 test("pedido a Claudia sin IA: en un tirón, que pruebe en un rato; «por hoy» solo con la cuota del día", async () => {

@@ -1,5 +1,7 @@
 const plugin = {};
 plugin.cmd = ["pin", "fijar", "destacar", "unpin", "desfijar"];
+// .pin quitar unpins as .unpin does: pinning and unpinning are one command (lib/comandos.js).
+plugin.comandos = [plugin.cmd];
 plugin.onlyGroup = true;
 plugin.onlyMod = true;
 plugin.botAdmin = true;

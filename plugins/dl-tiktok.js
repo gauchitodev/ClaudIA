@@ -8,6 +8,8 @@ import txt from "../lib/strings.js";
 // it with .misredes, and alone, yours (lib/redes-persona.js, tarjetaPedida).
 const plugin = {};
 plugin.cmd = ["tt", "tiktok", "dltiktok"];
+// One command: the name it was called by only goes into the answers (lib/comandos.js).
+plugin.comandos = [plugin.cmd];
 plugin.botAdmin = true;
 
 const PERFIL = /^https?:\/\/(www\.|m\.)?tiktok\.com\/@[\w.-]+\/?(?:[?#]\S*)?$/i;

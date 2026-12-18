@@ -8,6 +8,7 @@ const VECES = 10; // calls in a series, one a second
 
 const plugin = {};
 plugin.cmd = ["llamar", "mencionar", "cancelar"];
+plugin.comandos = [["llamar", "mencionar"], ["cancelar"]];
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
 // Admins only, not moderators: ten messages in a row at someone is a burst the bot shouldn't hand out lightly.

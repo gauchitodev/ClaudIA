@@ -11,6 +11,7 @@ import { leerEntero } from "../lib/comandos.js";
 // came for your emoji, again. In a group they all refuse and point to private, so nothing of who plays is ever shown there.
 const plugin = {};
 plugin.cmd = ["espia", "sobre"];
+plugin.comandos = plugin.cmd.map((nombre) => [nombre]);
 
 // The groups this person can play in: the ones with the game on that they're a member of, and any they're still
 // signed up in (to sign out, even with the game off there). In a fixed order, so a number means the same group from

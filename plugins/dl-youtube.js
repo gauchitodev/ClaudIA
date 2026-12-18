@@ -62,6 +62,8 @@ const horaDe = (ms) => {
 
 const plugin = {};
 plugin.cmd = ["play", "audio", "video", "playya", "videoya"];
+// .playya and .videoya are .play and .video paying to skip the queue: the same commands (lib/comandos.js).
+plugin.comandos = [["play", "audio", "playya"], ["video", "videoya"]];
 plugin.botAdmin = true;
 
 plugin.run = async (m, { client, args, text, isOwner, command, user }) => {

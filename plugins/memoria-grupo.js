@@ -6,6 +6,8 @@ import txt from "../lib/strings.js";
 
 const plugin = {};
 plugin.cmd = ["nota", "notas", "recorda"];
+// .nota borrar 2 is .notas borrar 2: the notes are one command (lib/comandos.js).
+plugin.comandos = [plugin.cmd];
 plugin.onlyGroup = true;
 
 // What .nota takes that is .notas' written in the singular: nothing, one of its words alone ("limpiar", "yo",

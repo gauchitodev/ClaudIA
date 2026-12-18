@@ -3,6 +3,7 @@ import { darRol, quitarRol, textoRoles } from "../lib/roles.js";
 
 const plugin = {};
 plugin.cmd = ["adminbot", "adminbots", "moderador", "moderadores", "mod", "mods", "roles"];
+plugin.comandos = [["adminbot"], ["moderador", "mod"], ["adminbots", "moderadores", "mods", "roles"]];
 plugin.onlyGroup = true;
 
 // .adminbot @person / .moderador @person grant the role (in this group only) · with "quitar" before the mention they

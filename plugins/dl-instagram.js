@@ -9,6 +9,8 @@ import txt from "../lib/strings.js";
 // card, as .ig gives it (lib/redes-persona.js, tarjetaPedida).
 const plugin = {};
 plugin.cmd = ["instagram", "igdl"];
+// One command: the name it was called by only goes into the answers (lib/comandos.js).
+plugin.comandos = [plugin.cmd];
 plugin.botAdmin = true;
 
 plugin.run = async (m, { client, text, command, participants }) => {

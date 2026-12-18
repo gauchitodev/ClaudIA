@@ -5,6 +5,7 @@ import { leerEntero } from "../lib/comandos.js";
 const plugin = {};
 // .rendirse and .rendirme are plugins/fun-rendirse.js's, shared with the 4 en línea: it sends them to lib/blackjack.js.
 plugin.cmd = ["blackjack", "bj", "pedir", "plantarse", "plantarme", "doblar", "dividir", "seguro"];
+plugin.comandos = [["blackjack", "bj"], ["pedir"], ["plantarse", "plantarme"], ["doblar"], ["dividir"], ["seguro"]];
 plugin.economia = true;
 plugin.juego = true;
 plugin.casino = true; // .casino off and the .horariojuegos schedule stop these

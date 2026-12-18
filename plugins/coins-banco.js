@@ -9,6 +9,7 @@ import { leerEntero } from "../lib/comandos.js";
 // and .ofertar 300 · .tasa baja|sube (the intendente).
 const plugin = {};
 plugin.cmd = ["banco", "plazofijo", "romperplazo", "prestamo", "pagar", "prestar", "firmarprestamo", "rechazarprestamo", "clearing", "remate", "ofertar", "tasa"];
+plugin.comandos = plugin.cmd.map((nombre) => [nombre]);
 plugin.economia = true;
 plugin.onlyGroup = true;
 

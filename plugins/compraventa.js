@@ -5,6 +5,7 @@ import { modoDeNombre, nombrandoPor } from "../lib/menciones.js";
 
 const plugin = {};
 plugin.cmd = ["vendo", "vender", "compro", "catalogo", "buscar", "vendido", "baja", "bajar", "reservado", "sigue", "precio", "editar", "corregir", "mias", "avisame"];
+plugin.comandos = [["vendo", "vender"], ["compro"], ["catalogo"], ["buscar"], ["vendido"], ["baja", "bajar"], ["reservado"], ["sigue"], ["precio"], ["editar", "corregir"], ["mias"], ["avisame"]];
 plugin.onlyGroup = true;
 // Off with the group's marketplace (.compraventa off, .modo amigos: handle-message.js).
 plugin.compraventa = true;

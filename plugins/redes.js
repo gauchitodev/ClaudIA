@@ -5,6 +5,8 @@ import { leerRed, fijarRed, borrarRed, textoRedes, listaDeRedes } from "../lib/r
 // that used to read config.toml, stay as ways to say .redes and .redes discord.
 const plugin = {};
 plugin.cmd = ["redes", "links", "sociales", "discord"];
+// .discord is .redes discord: one command (lib/comandos.js).
+plugin.comandos = [plugin.cmd];
 plugin.onlyGroup = true;
 
 plugin.run = async (m, { client, text, command, isAdmin, isOwner, isBotAdmin }) => {

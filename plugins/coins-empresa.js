@@ -12,6 +12,7 @@ import { textoBuscanParaPatron } from "../lib/bolsa.js";
 // .contratar ready to copy.
 const plugin = {};
 plugin.cmd = ["empresa", "empresas", "fundar", "caja", "bienes", "service", "puestos"];
+plugin.comandos = plugin.cmd.map((nombre) => [nombre]);
 plugin.economia = true;
 plugin.onlyGroup = true;
 

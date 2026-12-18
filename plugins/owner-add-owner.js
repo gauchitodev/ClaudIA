@@ -24,6 +24,7 @@ function guardarConfig(texto) {
 
 const plugin = {};
 plugin.cmd = ["addowner", "removeowner", "aowner", "rowner"];
+plugin.comandos = [["addowner", "aowner"], ["removeowner", "rowner"]];
 plugin.onlyOwner = true;
 
 plugin.run = async (m, { client, text, usedPrefix, command, participants }) => {

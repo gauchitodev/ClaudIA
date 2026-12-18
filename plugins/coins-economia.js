@@ -6,6 +6,7 @@ import txt from "../lib/strings.js";
 
 const plugin = {};
 plugin.cmd = ["economia", "ajustar"];
+plugin.comandos = plugin.cmd.map((nombre) => [nombre]);
 plugin.onlyGroup = true;
 plugin.onlyAdmin = true;
 

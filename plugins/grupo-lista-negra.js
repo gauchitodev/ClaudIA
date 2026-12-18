@@ -11,6 +11,7 @@ import { estadoDe } from "../lib/estado-de-plugins.js";
 // owner also manages an all-groups list ("*") from a private chat, which applies everywhere.
 const plugin = {};
 plugin.cmd = ["ln", "ln2", "vln", "listanegra"];
+plugin.comandos = [["ln"], ["ln2"], ["vln", "listanegra"]];
 plugin.onlyAdmin = true;
 
 // The last list .vln showed in each group, number → entry, so ".ln2 <number>" takes off the one that was on screen even
