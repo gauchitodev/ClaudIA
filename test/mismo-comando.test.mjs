@@ -149,11 +149,11 @@ test("las secciones de .bladd nombran comandos que existen", async () => {
 test("lo que es el mismo comando y lo que no", () => {
   const mismo = (a, b) => C.nombresDelComando(a).includes(b);
   // aliases, plurals, both genders, an option written into the name
-  const iguales = [["genero", "setgenero"], ["kick", "rifle"], ["sortear", "sortear3"], ["play", "playya"], ["play", "audio"], ["video", "videoya"], ["salmo", "biblia"], ["redes", "discord"], ["antilink2", "allantilink"], ["x", "twitter"], ["puto", "puta"], ["blackjack", "bj"], ["levantarme", "pleave"], ["satinf", "ssatinf"], ["duelo", "pelea"]];
+  const iguales = [["genero", "setgenero"], ["kick", "rifle"], ["sortear", "sortear3"], ["play", "playya"], ["play", "audio"], ["video", "videoya"], ["salmo", "biblia"], ["redes", "discord"], ["antilink2", "allantilink"], ["x", "twitter"], ["puto", "puta"], ["blackjack", "bj"], ["levantarme", "pleave"], ["satinf", "ssatinf"], ["duelo", "pelea"], ["bldel", "blrm"], ["bldel", "blremove"]];
   // one that does the other's job with some words after it
   const hacenLoDelOtro = [["pin", "unpin"], ["nota", "notas"], ["morse", "tmorse"], ["loteria", "boleto"], ["laburo", "laburos"], ["importartodo", "importstats"]];
   // another move of the game, undoing it, another switch, effect, network or top
-  const distintos = [["blackjack", "pedir"], ["silenciar", "desilenciar"], ["notagall", "sitagall"], ["welcome", "antitiktok"], ["bass", "earrape"], ["x", "github"], ["play", "video"], ["topgays", "toplindos"], ["vendo", "compro"], ["recordame", "olvidar"], ["satinf", "satvis"], ["rango", "rangos"]];
+  const distintos = [["blackjack", "pedir"], ["silenciar", "desilenciar"], ["notagall", "sitagall"], ["welcome", "antitiktok"], ["bass", "earrape"], ["x", "github"], ["play", "video"], ["topgays", "toplindos"], ["vendo", "compro"], ["recordame", "olvidar"], ["satinf", "satvis"], ["rango", "rangos"], ["bladd", "bldel"]];
   for (const [a, b] of [...iguales, ...hacenLoDelOtro]) assert.ok(mismo(a, b) && mismo(b, a), `${a} y ${b}`);
   for (const [a, b] of distintos) assert.ok(!mismo(a, b) && !mismo(b, a), `${a} y ${b}`);
 });
@@ -194,11 +194,11 @@ test(".bladd, .bldel y .bllist: por comando, con todos sus nombres", async () =>
     await correr("bllist", ""),
     "*Grupo:* Los del barrio\n*Modo blacklist:* 🟢 Activado\n\n*Comandos bloqueados (3):*\n1. genero (también setgenero)\n2. rifle (también k, kick, andate, morite, chau)\n3. sortear2 (también sortear, sortear1, sortear3, sortear4, sortear5, sortear6, sortear7, sortear8, sortear9, sortear10)",
   );
-  // unblocked by any name, and by a section that names another
+  // unblocked by any name (.blrm and .blremove are .bldel), and by a section that names another
   assert.equal(await correr("bldel", "setgenero"), "✅ Desbloqueado en *Los del barrio*.");
-  await correr("bldel", "+extras");
+  await correr("blrm", "+extras");
   assert.deepEqual(F.getChatBlacklist(GRUPO), ["rifle"]);
-  await correr("bldel", "k");
+  await correr("blremove", "k");
   assert.deepEqual(F.getChatBlacklist(GRUPO), []);
   // a section: a row per command, by the first of its names it lists; the names it leaves out are blocked with it
   await correr("bladd", "+descargas");

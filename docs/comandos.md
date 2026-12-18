@@ -426,7 +426,7 @@ _Solo para el owner del bot. Se abre con `.menu owner`, `.menu dueno`._
 | `.join <link>` ➕ | Mete al bot en un grupo por su link de invitación. |
 | `.bloquear @mención` 🚫 | Bloquea a esa persona en WhatsApp (o por su número); .desbloquear lo deshace. |
 | `.addowner <número>` 🥷 | Suma un owner del bot (queda en config.toml); .removeowner lo saca. |
-| `.bladd <comando>` 🔒 | Lista negra de comandos del grupo: .blon la activa y .bloff la apaga, .bladd mines bloquea uno, con todos sus nombres (o una sección entera, .bladd +juegos; .blsecciones las lista), .bldel lo saca y .bllist la muestra. Desde privado, con el número del grupo en .blgrupos. |
+| `.bladd <comando>` 🔒 | Lista negra de comandos del grupo: .blon la activa y .bloff la apaga, .bladd mines bloquea uno, con todos sus nombres (o una sección entera, .bladd +juegos; .blsecciones las lista), .bldel (o .blrm, .blremove) lo saca y .bllist la muestra. Desde privado, con el número del grupo en .blgrupos. |
 | `.listabanuser` 📋 | Quiénes están baneados del bot. |
 | `.antiprivado on\|off` 🚪 | El bot no atiende por privado a nadie más que al owner, salvo .backupgrupo y .restaurargrupo a quien maneja un grupo (ojo: las cartas del póker, .cartas, van por privado). |
 | `.autoread on\|off` 👀 | Marca como leído lo que le llega. |

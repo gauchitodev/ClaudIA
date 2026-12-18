@@ -4,8 +4,9 @@ import { normalizarComando, nombresDelComando } from "../lib/comandos.js";
 import { estadoDe } from "../lib/estado-de-plugins.js";
 
 const plugin = {};
-plugin.cmd = ["blgrupos", "blsecciones", "blon", "bloff", "bladd", "bldel", "bllist"];
-plugin.comandos = plugin.cmd.map((nombre) => [nombre]);
+plugin.cmd = ["blgrupos", "blsecciones", "blon", "bloff", "bladd", "bldel", "blrm", "blremove", "bllist"];
+// .blrm and .blremove are .bldel; each of the others is a command of its own (lib/comandos.js).
+plugin.comandos = [["blgrupos"], ["blsecciones"], ["blon"], ["bloff"], ["bladd"], ["bldel", "blrm", "blremove"], ["bllist"]];
 plugin.onlyOwner = true;
 
 // Temporary in-memory map: it keeps the last numbered group listing each owner saw, through a reload of this file
@@ -130,7 +131,9 @@ plugin.run = async (m, { client, text, chat, usedPrefix, command }) => {
       return client.sendText(m.chat, msg, m);
     }
 
-    case "bldel": {
+    case "bldel":
+    case "blrm":
+    case "blremove": {
       const entrada = restText?.trim().toLowerCase();
       if (!entrada) return client.sendText(m.chat, `Indicá qué desbloquear. Para un comando: ${usedPrefix}bldel${m.isGroup ? "" : " 1"} sticker\nPara una sección: ${usedPrefix}bldel${m.isGroup ? "" : " 1"} +juegos\nVarios a la vez: ${usedPrefix}bldel${m.isGroup ? "" : " 1"} +juegos +canvas sticker`, m);
 
