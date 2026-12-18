@@ -247,6 +247,7 @@ _Para todos. Se abre con `.menu extras`, `.menu varios`, `.menu herramientas`._
 | `.perfil @mención` 👤 | Tu ficha en el grupo: rango y rol, antigüedad, coins, laburo, racha, ranking, duelos, pareja y familia, cumple, redes, reputación, publicaciones, ítems y apodo; con @mención, la de otra persona. |
 | `.misredes instagram @usuario` 🔗 | Tus redes en tu perfil de este grupo (Instagram, X, TikTok, Threads, Bluesky, Mastodon, Discord…), por usuario o por link; .misredes las muestra, .misredes @mención las de otro y .misredes borrar instagram la saca. |
 | `.rango` 🎖️ | Tu rango por antigüedad y actividad; .rangos muestra la escalera y .toprangos, los de rango más alto del grupo con sus días y mensajes (con nombres o numeros al final, por nombre de WhatsApp o por número). |
+| `.conteo` 🏆 | Los 10 que más hablan en el grupo y, abajo, los que más hablaron de los que ya no están: por apodo y sin arrobar; con nombres o numeros al final, por nombre de WhatsApp o por número. Si lo pide un admin o moderador sin nada más, arroba a los que están (con alias, no). |
 | `.nota <algo>` 🧠 | Anotale a Claudia un dato o chiste del grupo (también .recordá que &lt;algo&gt;); .notas las lista y .notas borrar &lt;número&gt; saca una. |
 | `.notas yo` 🧠 | Lo que Claudia anotó de vos charlando en este grupo, con hace cuánto; .notas olvidame lo borra todo y, con su número (olvidame 2), una sola cosa. |
 | `.traducir <texto>` 🌐 | Lo traduce al castellano (o respondé a un mensaje). |
@@ -318,7 +319,6 @@ _Para moderadores y admins. Se abre con `.menu admins`, `.menu admin`, `.menu mo
 | `.calificaciones @mención` ⭐ | Lista numerada; con "borrar N" o "editar N 4 comentario" corregís una maliciosa. |
 | `.setcumple @mención 08/10/1997` 🎂 | Solo admins: anota o corrige el cumple de alguien, con el año. |
 | `.delcumple @mención` 🗑️ | Solo admins: borra el cumple de alguien. Con su número (+598 99 123 456), el de quien ya no está. |
-| `.conteo` 🏆 | Ver los 10 que mas hablan en este grupo. |
 | `.actividad` 📊 | Cuánto se habla en el grupo y a qué hora, de los últimos 7 días. |
 | `.enviados` 🤖 | Solo admins: cuánto mandé yo en este grupo en los últimos 7 días, por día, hora y tipo. |
 | `.usos` 📈 | Qué comandos se usan más en el grupo, en los últimos 30 días. |

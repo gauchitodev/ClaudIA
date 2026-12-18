@@ -62,6 +62,13 @@ test("nombreDe por nombre o por número: la palabra del comando, los paréntesis
   assert.deepEqual(M.modoDeNombre("alias"), { modo: "apodo", texto: "" });
   assert.deepEqual(M.modoDeNombre("@40 Apodo"), { modo: "apodo", texto: "@40" });
   assert.deepEqual(M.modoDeNombre("", { porDefecto: "nombres" }), { modo: "nombres", texto: "" });
+  // with a dash or two in front, as options go elsewhere, or the dash the iPhone makes of "--"; three are no word
+  assert.deepEqual(M.modoDeNombre("--numero"), { modo: "numeros", texto: "" });
+  assert.deepEqual(M.modoDeNombre("@40 —alias"), { modo: "apodo", texto: "@40" });
+  assert.deepEqual(M.modoDeNombre("-Nombres", { porDefecto: null }), { modo: "nombres", texto: "" });
+  assert.deepEqual(M.modoDeNombre("–números"), { modo: "numeros", texto: "" });
+  assert.deepEqual(M.modoDeNombre("---numero", { porDefecto: null }), { modo: null, texto: "---numero" });
+  assert.deepEqual(M.modoDeNombre("--", { porDefecto: null }), { modo: null, texto: "--" });
   assert.deepEqual(M.modoDeNombre("alias", { porDefecto: "nombres" }), { modo: "apodo", texto: "" });
   assert.deepEqual(M.modoDeNombre("numero", { porDefecto: "nombres" }), { modo: "numeros", texto: "" });
   // as always: the nickname, or the name

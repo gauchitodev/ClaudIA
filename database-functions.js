@@ -599,6 +599,18 @@ export function getAllUsers() {
   return rows.map(conDatosLeidos);
 }
 
+// The rows with messages counted in a group, [{ lid, jid, mensajes }], once each as the listings show them (LISTADOS),
+// in the order they were written: what .conteo ranks (lib/conteo.js). Read by SQLite out of inGroup, as enGrupoDe, and
+// only from the rows that name the group: through getAllUsers, every person the bot knows had all of inGroup parsed in
+// JS, every group they're in. A count that isn't a number counts as none, as .conteo always took it.
+export function mensajesEnGrupo(chat) {
+  const sql = `SELECT lid, jid, CASE WHEN json_valid(inGroup) THEN json_extract(inGroup, ?) END AS mensajes FROM users WHERE inGroup LIKE ? AND (${LISTADOS}) ORDER BY rowid`;
+  return db
+    .prepare(sql)
+    .all(`$."${chat}".messageCount`, `%"${chat}"%`)
+    .filter((f) => typeof f.mensajes === "number" && f.mensajes > 0);
+}
+
 // Delete someone's row (.rd), and with it the old one keyed by their number, from before LIDs, when no other LID row
 // has that number: left behind, it was the number's row again, and whatever came with only the number read its
 // warnings, its silence and its ban of back then, and the listings showed it. With another LID on the number, the old

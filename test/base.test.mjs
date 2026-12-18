@@ -890,7 +890,7 @@ test("los listados de todas las filas dejan afuera la fila vieja de un número q
   const enviados = [];
   const client = { user: { lid: "bot@lid", jid: "bot@s.whatsapp.net" }, chats: {}, sendText: async (chat, text) => enviados.push(text) };
   await (await import("../plugins/grupo-message-count.js")).default.run({ chat: G, isGroup: true }, { client });
-  assert.match(enviados.at(-1), /\n\n1\. @300000000000444 - \*7\* mensajes\n2\. @59899000445 - \*3\* mensajes\n$/);
+  assert.match(enviados.at(-1), /\n\n1\. Carla — \*7\* mensajes\n2\. Dani — \*3\* mensajes$/);
   await (await import("../plugins/lista-banuser.js")).default.run({ chat: G }, { client, isOwner: true });
   assert.match(enviados.at(-1), /Total : 0 Usuarios/);
 });
