@@ -2,7 +2,9 @@
 // scripts/fuentes-tapa.mjs. Run once; the result is committed, and the bot only reads it (jimp prints with BMFont
 // files, and draws nothing from a TTF). Made from Liberation Serif, under the SIL Open Font License (its text is in
 // resources/tapa/LICENSE-Liberation.txt).
-// It takes sharp, which comes with Baileys, and the TTFs at the path given (by default, where Arch keeps them):
+// It takes sharp, which the bot doesn't use and Baileys no longer brings since 7.2 (not in package.json, or it would go
+// to every tablet), and the TTFs at the path given (by default, where Arch keeps them):
+//   npm install --no-save sharp
 //   node scripts/fuentes-tapa.mjs /usr/share/fonts/liberation
 // Each glyph is drawn between two full blocks (█) of another colour: the blocks span the whole line, so what's left
 // between them is the glyph's cell, as wide as it advances and as tall as the line, already on its baseline.

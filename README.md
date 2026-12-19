@@ -124,6 +124,8 @@ Sin esa variable la instalación corta con un error de `android_ndk_path`. En Li
 
 better-sqlite3 va en la 13, que en Termux compila con esta misma receta. Como usa N-API, lo compilado sigue andando aunque un `pkg upgrade` cambie la versión de Node. Si algún día se cambia de versión, probar primero en Termux: cada tablet la vuelve a compilar al actualizar.
 
+Baileys 7.2 dice aceptar better-sqlite3 solo hasta la 12, y lo usa nada más para una forma de guardar la sesión que el bot no usa. Con la 13 sus propias pruebas pasan igual, y está pedido que la acepte ([#3217](https://github.com/WhiskeySockets/Baileys/issues/3217)). Mientras tanto, `package.json` le indica a npm que Baileys use la del bot (`overrides`): sin eso npm se niega a instalar.
+
 ### 3. Configuración
 
 ```sh
@@ -198,9 +200,9 @@ O desde WhatsApp: un owner le escribe `.actualizar` y el bot hace lo mismo que c
 
 ### El arreglo de Baileys
 
-El Baileys que usa el bot (la serie 7.0) le abre una sesión nueva al teléfono de cada persona cada vez que vuelve a pedirle a WhatsApp sus dispositivos, que al enviar es cada cinco minutos. Las sesiones se apilan y se dañan: a esa gente los mensajes del bot le pueden quedar en «Esperando el mensaje», y el bot puede dejar de leer lo que mandan (`Bad MAC` en el log). Baileys lo arregló en la 7.2.1 ([#2901](https://github.com/WhiskeySockets/Baileys/issues/2901)), una versión a la que el bot todavía no pasó.
+Baileys le abre una sesión nueva al teléfono de una persona cada vez que vuelve a pedirle a WhatsApp sus dispositivos, que al enviar es cada cinco minutos. Las sesiones se apilan y se dañan: a esa gente los mensajes del bot le pueden quedar en «Esperando el mensaje», y el bot puede dejar de leer lo que mandan (`Bad MAC` en el log). Hasta la 7.0 lo hacía con todos ([#2901](https://github.com/WhiskeySockets/Baileys/issues/2901)). Desde la 7.2.1 ya no lo hace cuando pregunta por el número de alguien, como en un chat privado. Pero en los grupos que van por LID pregunta por la LID de cada uno, y la 7.2.4, la que usa el bot, la toma cada vez como nueva y lo sigue haciendo: así sale con lo que WhatsApp contesta según #2901, aunque contra WhatsApp mismo no se probó.
 
-Mientras tanto el bot lo arregla en el paquete instalado, cambiando una línea (`lib/parche-baileys.js`). No hay que hacer nada: lo pone `npm ci` al instalar, y si no (una actualización que no reinstaló nada, o una pedida por la colmena o con `.actualizar`, que instalan sin él), lo pone el bot al arrancar y se reinicia solo, una vez, para cargarlo. `.estado` dice qué Baileys hay y si lleva el arreglo, y el log lo dice cada vez que el bot arranca. A mano es `node scripts/parchar-baileys.mjs`, y reiniciar.
+Por eso el bot lo arregla en el paquete instalado, cambiando una línea (`lib/parche-baileys.js`). No hay que hacer nada: lo pone `npm ci` al instalar, y si no (una actualización que no reinstaló nada, o una pedida por la colmena o con `.actualizar`, que instalan sin él), lo pone el bot al arrancar y se reinicia solo, una vez, para cargarlo. `.estado` dice qué Baileys hay y si lleva el arreglo, y el log lo dice cada vez que el bot arranca. A mano es `node scripts/parchar-baileys.mjs`, y reiniciar.
 
 El arreglo frena el problema, pero no repara las sesiones que ya quedaron rotas. Si después de actualizar el bot sigue sin leer a alguna gente, hay que volver a vincular: cerrar la sesión desde el teléfono (Dispositivos vinculados) y arrancar de nuevo. Los datos del bot no se pierden.
 

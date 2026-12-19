@@ -1,6 +1,6 @@
 {
   "name": "claudia",
-  "version": "3.28.4",
+  "version": "3.29.0",
   "main": "start-process.js",
   "type": "module",
   "scripts": {
@@ -15,7 +15,7 @@
   "dependencies": {
     "@iarna/toml": "^2.2.5",
     "@vitalets/google-translate-api": "^9.2.1",
-    "@whiskeysockets/baileys": "~7.0.2",
+    "@whiskeysockets/baileys": "7.2.4",
     "better-sqlite3": "^13.0.3",
     "cheerio": "^1.2.0",
     "file-type": "^22.0.2",
@@ -29,6 +29,11 @@
     "@eslint/js": "^10.0.1",
     "eslint": "^10.10.0",
     "globals": "^17.12.0"
+  },
+  "overrides": {
+    "@whiskeysockets/baileys": {
+      "better-sqlite3": "$better-sqlite3"
+    }
   },
   "allowScripts": {
     "better-sqlite3": true

@@ -26,8 +26,8 @@ function paquete(t, texto) {
   return { carpeta, ruta, leer: () => fs.readFileSync(ruta, "utf8"), vecinos: () => fs.readdirSync(path.dirname(ruta)) };
 }
 
-// What the whole thing is for. With the line as Baileys publishes it, every one of these would be one more: 1, 2, 3
-// sessions by number, and in the group a forced request for each phone on every message.
+// What the whole thing is for. With the line as Baileys 7.2.4 publishes it, the first request by number forces one,
+// and in the group every message forces a request for each phone: 9 of them, and 4, 3 and 3 sessions on the phones.
 test("el Baileys instalado no le abre otra sesión al teléfono de alguien cada vez que vuelve a pedir sus dispositivos", async (t) => {
   // The script ends on its own, in a minute and a half at the most. Where the runner cuts a test that ran out of time
   // (Node 24 and 26), it's cut with it; on Node 22 the file is, and the script is left to end by itself.
@@ -54,13 +54,13 @@ test("el Baileys instalado tiene puesto el arreglo de las sesiones", () => {
   assert.match(versionDeBaileys(), /^\d+\.\d+\.\d+/);
 });
 
-// The line as Baileys 7.0.0-rc14 publishes it, and as building its source with the fix leaves it (the two builds were
-// compared, and differ in this line alone): the file ends up the very one a fixed Baileys would bring.
-test("la línea que cambia es la que Baileys publica, y queda como la compila la fuente arreglada", () => {
+// The line as Baileys 7.2.4 publishes it, where it forces for the LIDs it takes as new, and as the fix leaves it: the
+// same line without the true, with its indentation and nothing else.
+test("la línea que cambia es la que Baileys publica, y queda entera sin el true", () => {
   assert.equal(PARCHE.ARCHIVO, "lib/Socket/messages-send.js");
-  assert.equal(PARCHE.ANTES, "await assertSessions(lids, true);");
-  assert.equal(PARCHE.DESPUES, "await assertSessions(lids);");
-  assert.ok(fs.readFileSync(INSTALADO, "utf8").includes("\n                        await assertSessions(lids);\n"), "la línea entera, con su sangría y nada más");
+  assert.equal(PARCHE.ANTES, "await assertSessions(newLids, true);");
+  assert.equal(PARCHE.DESPUES, "await assertSessions(newLids);");
+  assert.ok(fs.readFileSync(INSTALADO, "utf8").includes("\n                        await assertSessions(newLids);\n"), "la línea entera, con su sangría y nada más");
 });
 
 test("la versión es la del package.json del paquete, y sin él o sin versión no hay ninguna", (t) => {

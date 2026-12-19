@@ -705,6 +705,9 @@ test("la LID del bot sigue limpia después de que Baileys la cambia al conectar"
     const creds = initAuthCreds();
     creds.me = { id: "59800000001:5@s.whatsapp.net", lid: "200000000000001:5@lid", name: "Claudia" };
     const sock = WS.makeWASocket({ logger: pino({ level: "silent" }), version: [2, 3000, 1], auth: { creds, keys: { get: async () => ({}), set: async () => {} } }, markOnlineOnConnect: false, fireInitQueries: false });
+    // The credentials are Baileys's, and go to the session as they are: the bot reads them clean, and writes nothing.
+    assert.deepEqual(sock.authState.creds.me, { id: "59800000001:5@s.whatsapp.net", lid: "200000000000001:5@lid", name: "Claudia" });
+    assert.deepEqual([sock.user.lid, sock.user.jid, sock.user.id, sock.user.name], ["200000000000001@lid", "59800000001@s.whatsapp.net", "59800000001:5@s.whatsapp.net", "Claudia"]);
     // What Baileys does once the connection opens (Socket/socket.js, on "success").
     sock.ev.emit("creds.update", { me: { ...sock.authState.creds.me, lid: "200000000000001:5@lid" } });
     await new Promise((r) => setTimeout(r, 20));

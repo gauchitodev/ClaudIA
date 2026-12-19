@@ -5,7 +5,7 @@ import os from "os";
 import path from "path";
 import Database from "better-sqlite3";
 import pino from "pino";
-import { DEFAULT_CONNECTION_CONFIG, useMultiFileAuthState, makeCacheableSignalKeyStore, addTransactionCapability, initAuthCreds, generateSignalPubKey, getNextPreKeys, Curve, proto } from "@whiskeysockets/baileys";
+import { DEFAULT_CONNECTION_CONFIG, useMultiFileAuthState, makeCacheableSignalKeyStore, addTransactionCapability, initAuthCreds, generateSignalPubKey, getNextPreKeys, Curve, proto, BufferJSON } from "@whiskeysockets/baileys";
 import { nodosQue, prepararBase } from "./helpers.mjs";
 import { abrirSesion, cerrarSesion, borrarSesion, SESION } from "../lib/sesion.js";
 
@@ -160,7 +160,7 @@ test("guarda y devuelve cada tipo de clave como los archivos de Baileys, los de 
   const leido = await leerTodo(abrir(dir).state.keys, ids);
   assert.deepEqual(leido, await leerTodo((await deArchivos(dirDeArchivos)).keys, ids));
   assert.deepEqual(leido.session[SESION_DE_ANA], Buffer.alloc(300, 7));
-  assert.equal(leido.session["no-está"], null);
+  assert.equal("no-está" in leido.session, false, "lo que no está no viene, como en los archivos desde la 7.2");
   assert.deepEqual(leido["pre-key"][1], { private: Buffer.from(datos["pre-key"][1].private), public: Buffer.from(datos["pre-key"][1].public) });
   assert.deepEqual(leido["sender-key"][`${GRUPO_VIEJO}::${BETO_LID}_1::5`], Buffer.from("[]"));
   assert.deepEqual(leido["app-state-sync-key"]["AAAAAK/x+w=="].keyData, Buffer.alloc(32, 9));
@@ -187,8 +187,8 @@ test("guarda y devuelve cada tipo de clave como los archivos de Baileys, los de 
   const despues = await leerTodo(mia2.state.keys, idsDe(datos, cambios));
   assert.deepEqual(despues, await leerTodo((await deArchivos(dirDeArchivos)).keys, idsDe(datos, cambios)));
   assert.deepEqual(despues.session[SESION_DE_ANA], Buffer.from("la sesión avanzó"));
-  assert.equal(despues.session[`${ANA_PN}.0`], null);
-  assert.equal(despues["pre-key"][1], null);
+  assert.equal(`${ANA_PN}.0` in despues.session, false);
+  assert.equal(1 in despues["pre-key"], false);
   assert.deepEqual(despues.session["59899000003:7.0"], Buffer.from("con guion"));
   assert.deepEqual(Object.keys(filas(dir)).sort(), Object.keys(archivos(dirDeArchivos)).map((a) => a.slice(0, -5)).sort(), "una fila por cada archivo que habría, con su nombre");
 });
@@ -231,7 +231,51 @@ test("lo que Baileys guarda junto queda todo o nada", async () => {
   await assert.rejects(state.keys.set(aMedias), TypeError, "Baileys se entera de que no se guardó");
   assert.deepEqual(await state.keys.get("session", [SESION_DE_ANA]), { [SESION_DE_ANA]: Buffer.from("antes") });
   assert.deepEqual(await state.keys.get("pre-key", ["9"]), { 9: { private: Buffer.from(par.private), public: Buffer.from(par.public) } });
-  assert.deepEqual(await state.keys.get("tctoken", [`${ANA_LID}@lid`]), { [`${ANA_LID}@lid`]: null });
+  assert.deepEqual(await state.keys.get("tctoken", [`${ANA_LID}@lid`]), {});
+});
+
+// Since 7.2 Baileys hands over every message's secret (lib/sesion.js's NO_SE_GUARDA), and goes through all the ids of
+// a type where it has to (listIds): the sessions from before 7.0, to move them to their LID.
+test("los secretos de los mensajes no se guardan, y listIds da los ids de cada tipo como los archivos de Baileys", async () => {
+  const [dir, dirDeArchivos] = [carpeta(), carpeta()];
+  const [mia, vieja] = [abrir(dir), await useMultiFileAuthState(dirDeArchivos)];
+  const datos = muestra();
+  await mia.state.keys.set(datos);
+  await vieja.state.keys.set(datos);
+  const idsPor = async (keys, tipo) => {
+    const ids = [];
+    for await (const id of keys.listIds(tipo)) ids.push(id);
+    return ids.sort();
+  };
+  for (const tipo of Object.keys(datos)) {
+    const ids = await idsPor(mia.state.keys, tipo);
+    assert.deepEqual(ids, Object.keys(datos[tipo]).sort(), `${tipo}: los ids como se dieron, con "::" y "/", y sin los de sender-key-memory en sender-key`);
+    assert.deepEqual(ids, await idsPor(vieja.state.keys, tipo), `${tipo}: como los archivos`);
+  }
+  assert.deepEqual(await idsPor(mia.state.keys, "message-secret"), []);
+  // As the socket puts the keys to work (main.js and socket.js): the cache and the transactions let it through.
+  const keys = addTransactionCapability(makeCacheableSignalKeyStore(mia.state.keys, LOGGER), LOGGER, { maxCommitRetries: 1, delayBetweenTriesMs: 0 });
+  assert.deepEqual(await idsPor(keys, "session"), Object.keys(datos.session).sort());
+
+  // Baileys saves keys while it goes through the ids: the ones it was given stay as they were.
+  const dados = [];
+  for await (const id of mia.state.keys.listIds("session")) {
+    dados.push(id);
+    await mia.state.keys.set({ session: { [`${id}9`]: Buffer.from("guardada a mitad de la lista") } });
+  }
+  assert.deepEqual(dados.sort(), Object.keys(datos.session).sort());
+
+  // A message's secret: saving it goes nowhere, and doesn't fail (Baileys would try again forever), alone or with keys
+  // that do get saved; asked for, it isn't there.
+  const id = "120363000000000001@g.us_200000000000001@lid_3EB0C0FFEE";
+  const secreto = { "message-secret": { [id]: { secret: Buffer.alloc(32, 1), timestampS: 1763000000 } } };
+  const antes = filas(dir);
+  await mia.state.keys.set(secreto);
+  assert.deepEqual(filas(dir), antes);
+  await mia.state.keys.set({ ...secreto, session: { [SESION_DE_ANA]: Buffer.from("con un secreto al lado") } });
+  assert.deepEqual(filas(dir), { ...antes, [`session-${SESION_DE_ANA}`]: JSON.stringify(Buffer.from("con un secreto al lado"), BufferJSON.replacer) });
+  assert.deepEqual(await mia.state.keys.get("message-secret", [id]), {});
+  assert.deepEqual(await keys.get("message-secret", [id]), {});
 });
 
 // The log is what makes a save one sync, and FULL what makes it a sync at all: this SQLite's default with the log is
@@ -382,7 +426,7 @@ test("una copia de esta misma sesión no le saca el lugar a la base, aunque una 
   assert.equal(state.creds.me.name, "Claudia");
   assert.deepEqual(filas(dir), enLaBase, "la base, como estaba");
   assert.deepEqual(await leerTodo(state.keys, ids), leido);
-  assert.deepEqual(await state.keys.get("session", ["59899000005.0", "59899000006.0"]), { "59899000005.0": Buffer.from("solo la base lo tiene"), "59899000006.0": null });
+  assert.deepEqual(await state.keys.get("session", ["59899000005.0", "59899000006.0"]), { "59899000005.0": Buffer.from("solo la base lo tiene") });
   assert.deepEqual(archivos(dir), {}, "los sueltos se fueron, todos");
   assert.deepEqual(archivos(viejos), antes, "y lo apartado sigue siendo lo de la migración");
 });
@@ -542,25 +586,26 @@ test("un arranque cortado mientras apartaba los archivos: creds.json ya salió, 
 });
 
 test("un archivo cortado no era una clave y no pasa; con creds.json cortado no pasa ninguno, y la base se queda con lo suyo", async () => {
-  // A key's file cut short: useMultiFileAuthState read it as no key.
+  // A key's file cut short: the versions from before (useMultiFileAuthState up to Baileys 7.0) read it as no key. The
+  // one installed now won't read the folder at all with one, so what they read is the folder before, without those two.
   const dir = carpeta();
   const { ids } = await enArchivos(dir);
+  const leidoDeArchivos = await leerTodo((await deArchivos(dir)).keys, ids);
+  delete leidoDeArchivos.session[SESION_DE_ANA];
+  delete leidoDeArchivos["pre-key"][2];
   const cortado = path.join(dir, `session-${SESION_DE_ANA}.json`);
   fs.writeFileSync(cortado, fs.readFileSync(cortado, "utf8").slice(0, 40));
   fs.writeFileSync(path.join(dir, "pre-key-2.json"), "");
-  const leidoDeArchivos = await leerTodo((await deArchivos(dir)).keys, ids);
-  assert.equal(leidoDeArchivos.session[SESION_DE_ANA], null, "para Baileys ya no estaba");
   const { state, dicho } = abrir(dir);
   assert.match(dicho[0], /2 archivo\(s\) no se pudieron leer y no pasaron\./);
   assert.deepEqual(await leerTodo(state.keys, ids), leidoDeArchivos, "lo demás pasa, y eso se lee como se leía: no está");
   assert.equal(state.creds.registered, true);
   assert.deepEqual(archivos(dir), {}, "los cortados se apartan con el resto");
 
-  // creds.json cut short: for useMultiFileAuthState there was no session, and it made a new one.
+  // creds.json cut short: for the versions from before there was no session, and they made a new one.
   const sinCredenciales = carpeta();
   await enArchivos(sinCredenciales);
   fs.writeFileSync(path.join(sinCredenciales, "creds.json"), '{"noiseKey":{"private":{"type":"Buf');
-  assert.equal((await deArchivos(sinCredenciales)).creds.registered, false, "para Baileys ya no había sesión: armaba una nueva");
   const nueva = abrir(sinCredenciales);
   assert.deepEqual(nueva.dicho, [`🟠 ${sinCredenciales}/creds.json no se pudo leer, así que esos archivos no eran una sesión que sirva: no pasaron a la base y quedaron en ${sinCredenciales}/archivos-viejos/`]);
   assert.equal(nueva.state.creds.registered, false, "hay que vincular, como habría pasado con los archivos");
@@ -618,6 +663,9 @@ test("cuando WhatsApp cierra la sesión se va la carpeta entera, y lo que el soc
   await cerrada.state.keys.set({ session: { [SESION_DE_ANA]: Buffer.from("tarde") } });
   await cerrada.saveCreds();
   assert.deepEqual(await cerrada.state.keys.get("session", [SESION_DE_ANA]), {}, "ni encuentra nada");
+  const ids = [];
+  for await (const id of cerrada.state.keys.listIds("session")) ids.push(id);
+  assert.deepEqual(ids, [], "ni tiene ids que dar");
   assert.equal(fs.existsSync(dir), false, "ni vuelve a aparecer");
 
   const nueva = abrir(dir);

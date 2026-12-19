@@ -23,7 +23,7 @@ import { procesarTanda } from "./lib/tandas.js";
 import { confirmarOwnersCadaTanto } from "./lib/identidad.js";
 import { alCambiarParticipantes } from "./lib/participantes.js";
 import { recuperarMemoria } from "./lib/relevo-memoria.js";
-import { mensajeParaReenviar } from "./lib/reenvios.js";
+import { mensajeParaReenviar, REENVIOS } from "./lib/reenvios.js";
 import { abrirSesion, borrarSesion } from "./lib/sesion.js";
 import qrcode from "qrcode-terminal";
 import txt from "./lib/strings.js";
@@ -107,6 +107,10 @@ async function startBot() {
     // What Baileys asks for when it has to send a message again and no longer has it: the bot keeps none, and counts
     // how many times it's asked (lib/reenvios.js).
     getMessage: mensajeParaReenviar,
+    // What Baileys keeps of what the bot sends, to send it again: the last 512, for five minutes, as up to 7.0. Since
+    // 7.2 it's 256 with no time limit, and one asked for by someone's phone goes again to the whole group: a phone
+    // that couldn't read a while of messages would have the group get them all again.
+    recentMessageCache: { maxMessages: REENVIOS.EN_BAILEYS_MENSAJES, ttlMs: REENVIOS.EN_BAILEYS_MS },
     // Without this, Baileys asks WhatsApp for the group's participant list on EVERY message the bot sends there,
     // which is how accounts get rate-limited. See lib/cache-grupos.js. It runs on the send path, so it never
     // throws: if the cache can't answer, Baileys asks on its own, exactly like it did before.
