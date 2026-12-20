@@ -266,6 +266,9 @@ test("memoria corta: una foto que responde a alguien, un sticker y un audio lleg
   await entra(BETO, { imageMessage: { caption: "acá va", contextInfo: { stanzaId: pregunta, participant: ANA, quotedMessage: { conversation: "¿alguien tiene una foto del asado?" } } } });
   await entra(BETO, { imageMessage: { mimetype: "image/jpeg" } });
   await entra(ANA, { stickerMessage: { fileSha256: Buffer.alloc(32, 9), fileLength: 1000 } });
+  // A sticker with sound comes wrapped (Baileys 7.2.1 on), and whom it answers is inside: a sticker all the same.
+  const conSonido = { fileSha256: Buffer.alloc(32, 8), fileLength: 1000, audioMessage: { seconds: 5, fileSha256: Buffer.alloc(32, 7) } };
+  await entra(BETO, { audioStickerMessage: { message: { stickerMessage: { ...conSonido, contextInfo: { stanzaId: pregunta, participant: ANA, quotedMessage: { conversation: "¿alguien tiene una foto del asado?" } } } } } });
   await entra(ANA, { audioMessage: { seconds: 72, ptt: true } });
   await entra(BETO, { documentWithCaptionMessage: { message: { documentMessage: { fileName: "lista.pdf", caption: "lo que falta comprar" } } } });
   await carpeta["_stickers-grupo.js"].enCurso; // the sticker's own hook, which downloads it, is done
@@ -276,11 +279,13 @@ test("memoria corta: una foto que responde a alguien, un sticker y un audio lleg
       ["Beto", "📷 (foto) acá va", pregunta, "Ana"],
       ["Beto", "📷 (foto)", undefined, undefined],
       ["Ana", "💟 (sticker)", undefined, undefined],
+      ["Beto", "💟 (sticker)", pregunta, "Ana"],
       ["Ana", "🎤 (audio de 1:12)", undefined, undefined],
       ["Beto", "📎 (archivo: lista.pdf) lo que falta comprar", undefined, undefined],
     ],
   );
   assert.equal(contextoChat.get(grupo)[3].sha, "09".repeat(32));
+  assert.equal(contextoChat.get(grupo)[4].sha, "08".repeat(32), "el del sticker, no el de su sonido");
 
   prompts.length = 0;
   await entra(ANA, { conversation: "claudia, ¿viste todo lo que mandaron?" });
@@ -290,6 +295,7 @@ test("memoria corta: una foto que responde a alguien, un sticker y un audio lleg
     "- Beto (recién, respondiendo a Ana): 📷 (foto) acá va",
     "- Beto (recién): 📷 (foto)",
     "- Ana (recién): 💟 (sticker)",
+    "- Beto (recién, respondiendo a Ana: «¿alguien tiene una foto del asado?»): 💟 (sticker)",
     "- Ana (recién): 🎤 (audio de 1:12)",
     "- Beto (recién): 📎 (archivo: lista.pdf) lo que falta comprar",
   ]);

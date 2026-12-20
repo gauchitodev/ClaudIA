@@ -1,4 +1,4 @@
-import { smsg } from "./lib/wa-socket.js";
+import { smsg, desenvolverStickerConSonido } from "./lib/wa-socket.js";
 import { elegirAlAzar } from "./lib/azar.js";
 import { initDataDB, getUser, getChat, getBotSettings, updateUser, syncUserInfo, isCommandBlacklisted } from "./database-functions.js";
 import { juegosAbiertos, enHorarioDeJuegos, mensajeJuegosCerrados, correspondeAvisar } from "./lib/horario-juegos.js";
@@ -70,6 +70,7 @@ async function esDeQuienManejaUnGrupo(client, m) {
 // Handles an incoming message from msgQueue in main.js
 export async function handleMessage(nMsg) {
   if (!nMsg) return;
+  desenvolverStickerConSonido(nMsg.message); // a sticker with sound, a sticker like any other from here on
   // What the message is a piece of (a photo of an album, the HD copy of a photo) is in its messageContextInfo, which
   // pushMessage takes off the message right below, before any hook gets to see it (lib/wa-socket.js): read first, for
   // the anti-flood, which counts an album as one message (lib/antiflood.js).

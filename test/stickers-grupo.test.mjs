@@ -474,14 +474,23 @@ test("la pausa entre dos stickers de respuesta sobrevive a una recarga del plugi
   assert.equal(globalThis.enviados.length, 1, "recargado, no contesta el siguiente enseguida");
 });
 
+// The real serializer (lib/wa-socket.js) puts m's properties on Baileys' own prototype: once per run, since a second
+// time throws.
+let serializado = false;
+async function elSerializador() {
+  const W = await import("../lib/wa-socket.js");
+  if (!serializado) W.serialize();
+  serializado = true;
+  return W;
+}
+
 // A sticker as Baileys hands it over, through the real serializer (lib/wa-socket.js). The first message someone sends
 // in a group after their key changes comes with the key ahead of what it carries ({ senderKeyDistributionMessage,
 // stickerMessage, messageContextInfo }), and its media went unseen: m.download() gave a bare null instead of a promise,
 // and the hook broke on it with "Cannot read properties of null (reading 'catch')" (seen in production).
 test("un sticker que llega con la clave del que lo manda se guarda igual, sin romper el gancho", async () => {
   const { proto } = await import("@whiskeysockets/baileys");
-  const { serialize, smsg } = await import("../lib/wa-socket.js");
-  serialize();
+  const { smsg } = await elSerializador();
   const decodificado = (o) => proto.Message.decode(proto.Message.encode(o).finish());
   const chat = nuevoGrupo();
   const buffer = webp("con-clave");
@@ -511,4 +520,35 @@ test("un sticker que llega con la clave del que lo manda se guarda igual, sin ro
     assert.ok(descarga instanceof Promise);
     assert.equal(await descarga, null);
   }
+});
+
+// A sticker with sound comes wrapped (Baileys 7.2.1 on): { messageContextInfo, audioStickerMessage: { message: {
+// stickerMessage } } }, its sound being the sticker's audioMessage. Its type was the wrapper's, so this hook let every
+// one go by, and m.quoted was null: none was kept, described or answered. handle-message.js takes it out first.
+test("un sticker con sonido es un sticker más: se guarda el webp, sin el sonido, y se sabe a quién le contesta", async () => {
+  const { proto } = await import("@whiskeysockets/baileys");
+  const { smsg, desenvolverStickerConSonido } = await elSerializador();
+  const { contestaConSticker } = await import("../plugins/_stickers-grupo.js");
+  const chat = nuevoGrupo();
+  const buffer = webp("con-sonido");
+  const bajados = [];
+  // The sound is no webp: downloaded instead of the sticker, guardarSticker would turn it down.
+  const client = { ...clienteFalso(), downloadM: async (media) => (bajados.push(media?.url), media?.url?.endsWith("/sticker") ? buffer : Buffer.from("OggS")) };
+  const audioMessage = { url: "https://127.0.0.1:9/sonido", mediaKey: Buffer.from("s"), mimetype: "audio/ogg; codecs=opus", seconds: 5 };
+  const contextInfo = { stanzaId: "BOT-SONIDO", participant: "bot@lid", quotedMessage: { conversation: "¿y eso?" } };
+  const stickerMessage = { url: "https://127.0.0.1:9/sticker", mediaKey: Buffer.from("k"), mimetype: "image/webp", fileLength: buffer.length, contextInfo, audioMessage };
+  const message = proto.Message.decode(proto.Message.encode({ messageContextInfo: { deviceListMetadataVersion: 2 }, audioStickerMessage: { message: { stickerMessage } } }).finish());
+  desenvolverStickerConSonido(message);
+  const m = smsg(client, { key: { remoteJid: chat, fromMe: false, id: "SONIDO1", participant: "ana@lid" }, message });
+  assert.equal(m.mtype, "stickerMessage");
+  assert.equal(m.msg.audioMessage?.seconds, 5, "con su sonido adentro");
+  assert.equal(m.quoted?.id, "BOT-SONIDO", "y la cita a la vista");
+  assert.equal(contestaConSticker(m, { chat: {}, user: {}, isMod: false, isOwner: false }), true, "a ella le puede contestar");
+
+  // With .respuestastickers off, so that it's only kept.
+  await Hook.before(m, { client, chat: { stickersAuto: 0 }, user: {}, isMod: false, isOwner: false });
+  await Hook.enCurso;
+  assert.deepEqual(bajados, ["https://127.0.0.1:9/sticker"], "se baja el sticker, no el sonido");
+  assert.equal(S.cuantosStickers(chat), 1);
+  assert.ok(fs.existsSync(archivo(buffer)));
 });
