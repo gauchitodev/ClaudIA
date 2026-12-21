@@ -500,11 +500,20 @@ test("contraoferta: el empleado pide, el patrón firma, mejora o corta; y rechaz
   assert.ok(E.ofrecer(G, "caro@lid", "dani@lid", "ordeñador", 30).ok);
   assert.match(E.firmar(G, "dani@lid").error, /Tenés 2 ofertas, qué momento\. Decime cuál firmás, con \.firmar @patrón:\n• \*Transportes Feijó\* \(@ana\): gerente por 40\n• \*Tambo Caro\* \(@caro\): tambero por 30/);
   assert.match(E.contraofertar(G, "dani@lid", 45).error, /Tenés 2 ofertas/);
+  // Turning down asked nothing: .rechazaroferta, in reply to one of them, dropped both.
+  const cual = E.rechazarOferta(G, "dani@lid");
+  assert.equal(cual.error, "Tenés 2 ofertas: decime cuál rechazás, con .rechazaroferta @patrón:\n• *Transportes Feijó* (@ana): gerente por 40\n• *Tambo Caro* (@caro): tambero por 30");
+  assert.deepEqual([cual.ok, cual.mentions], [false, ["ana@lid", "caro@lid"]]);
+  assert.match(E.textoOfertas(G, "dani@lid"), /\nNombrando al patrón, \.firmar @patrón acepta, \.contraoferta 50 @patrón regatea y \.rechazaroferta @patrón la baja\.$/, "y siguen las dos");
+  const una = E.rechazarOferta(G, "dani@lid", "caro@lid");
+  assert.deepEqual([una.mensaje, una.mentions], ["🙅 @dani no firma: la oferta de *Tambo Caro* quedó en nada. @caro, a seguir buscando.", ["dani@lid", "caro@lid"]]);
+  assert.match(E.textoOfertas(G, "dani@lid"), /📨 \*Te ofrecieron\*\n• \*Transportes Feijó\* .*\n\.firmar acepta, \.contraoferta 50 regatea y \.rechazaroferta la baja\.$/, "la otra queda");
+  assert.ok(E.ofrecer(G, "caro@lid", "dani@lid", "ordeñador", 30).ok);
   assert.ok(E.contraofertar(G, "dani@lid", 45, "caro@lid").ok);
   assert.match(E.firmar(G, "dani@lid", "ana@lid").mensaje, /@dani es \*gerente\*/);
   assert.match(E.textoOfertas(G, "caro@lid"), /No tenés ofertas/, "contratado por otra, la contraoferta se cae");
 
-  // Turning down: the offered one, all of theirs; an owner, the one they made.
+  // Turning down: the offered one, theirs; an owner, the one they made.
   assert.match(E.rechazarOferta(G, "eli@lid").error, /No hay ninguna oferta de laburo que rechazar/);
   assert.ok(E.ofrecer(G, "caro@lid", "eli@lid", "ordeñador", 30).ok);
   assert.match(E.rechazarOferta(G, "eli@lid").mensaje, /^🙅 @eli no firma: la oferta de \*Tambo Caro\* quedó en nada\. @caro, a seguir buscando\.$/);

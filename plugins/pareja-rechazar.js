@@ -1,7 +1,7 @@
 import { getUser } from "../database-functions.js";
 import { esElBot, comoLoEsperan } from "../lib/identidad.js";
-import { rechazarPareja, solicitudDe, aQuienResponde } from "../lib/parejas.js";
-import { porContestar } from "../lib/por-contestar.js";
+import { rechazarPareja, solicitudDe } from "../lib/parejas.js";
+import { porContestar, aQuienResponde } from "../lib/por-contestar.js";
 import txt from "../lib/strings.js";
 
 // .rechazar @x, or .rechazar replying to the request: turns down x's couple request.

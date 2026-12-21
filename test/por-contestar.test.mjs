@@ -93,6 +93,7 @@ const contratar = () => dice(ANA, `.contratar ${arroba(BETO)} futbolista 30`, { 
 const pedirle = (de, a) => dice(de, `.pareja ${arroba(a)}`, { nombra: [a] });
 const soloParejas = (comando, ...lineas) => `*.${comando}* es solo para los pedidos de pareja. Lo tuyo se contesta así:\n${lineas.join("\n")}`;
 const SIN_NADA = (comando) => `*.${comando}* es solo para los pedidos de pareja, y acá no tenés ninguno.`;
+const VARIAS = (...lineas) => `Tenés varias cosas para contestar. Escribí el comando de la que quieras:\n${lineas.join("\n")}`;
 const OFERTA = "▸ La oferta de laburo: .firmar o .rechazaroferta";
 const pedidoDe = (quien) => `▸ El pedido de pareja de ${arroba(quien)}: .aceptar ${arroba(quien)} o .rechazar ${arroba(quien)}`;
 
@@ -165,20 +166,30 @@ test("a quien nombra el mensaje va antes que el pedido citado", async () => {
 test("con un pedido de pareja pendiente, .aceptar a otra cosa no forma pareja: dice qué hay para contestar", async () => {
   await pedirle(CARO, BETO);
   const oferta = await contratar();
-  const todo = `Tenés para contestar:\n${pedidoDe(CARO)}\n${OFERTA}`;
+  const todo = VARIAS(pedidoDe(CARO), OFERTA);
   assert.equal(await dice(BETO, ".aceptar", { cita: oferta }), todo);
   assert.deepEqual(globalThis.enviados.find((e) => e.msg?.text).msg.mentions, [CARO]);
   assert.equal(await dice(BETO, ".rechazar", { cita: oferta }), todo);
   assert.equal(await dice(BETO, ".aceptar"), todo);
   assert.deepEqual([Par.parejaDe(BETO), Par.solicitudDe(CARO)?.para], [null, BETO]);
 
-  // Two requests: which one, by name. With one, that answer says how to accept it, and replying to it does.
+  // Whoever is shown the list had just tried .aceptar on the job: trying it again, in reply to the list this time, says
+  // no more which of the two they mean. Nor does it under the answer about someone else.
+  const conElPatron = await dice(BETO, `.aceptar ${arroba(ANA)}`, { nombra: [ANA] });
+  assert.equal(conElPatron, txt.parejaNoAccept(ANA) + txt.parejaTambien([pedidoDe(CARO), OFERTA]));
+  for (const cita of [todo, conElPatron]) for (const comando of [".aceptar", ".rechazar"]) assert.equal(await dice(BETO, comando, { cita }), todo, `${comando} a ${cita}`);
+  assert.deepEqual([Par.parejaDe(BETO), Par.solicitudDe(CARO)?.para, E.ofertasPorFirmar(GRUPO, BETO).length], [null, BETO, 1]);
+
+  // The command as the list has it is an answer, and so is a reply to the list once the request is all there is in it.
   await pedirle(DANI, BETO);
+  await dice(BETO, ".rechazaroferta", { cita: oferta });
   const dos = await dice(BETO, ".aceptar");
-  assert.equal(dos, `Tenés para contestar:\n${pedidoDe(CARO)}\n${pedidoDe(DANI)}\n${OFERTA}`);
-  assert.equal(await dice(BETO, ".aceptar", { cita: dos }), dos);
+  assert.equal(dos, VARIAS(pedidoDe(CARO), pedidoDe(DANI)));
+  assert.equal(await dice(BETO, ".aceptar", { cita: dos }), dos, "de dos pedidos, tampoco dice cuál");
   assert.equal(await dice(BETO, `.rechazar ${arroba(DANI)}`, { nombra: [DANI], cita: dos }), txt.parejaRechazar(BETO, DANI));
-  assert.equal(await dice(BETO, ".aceptar", { cita: todo }), txt.parejaAccept(BETO, CARO));
+  const uno = await dice(BETO, ".aceptar");
+  assert.equal(uno, `Tenés para contestar:\n${pedidoDe(CARO)}`);
+  assert.equal(await dice(BETO, ".aceptar", { cita: uno }), txt.parejaAccept(BETO, CARO));
 });
 
 const lineas = async (quien, chat = GRUPO) => (await porContestar(client, mensaje({ chat, sender: quien }), [])).lineas;
