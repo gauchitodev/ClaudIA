@@ -180,8 +180,8 @@ _Para todos. Se abre con `.menu pareja`, `.menu parejas`, `.menu casamiento`, `.
 | Comando | Qué hace |
 |---|---|
 | `.pareja @mención` ❤‍🔥 | Pedile a alguien que sea tu pareja en el grupo. |
-| `.aceptar @mención` ✅ | Acepta la petición si te la enviaron. |
-| `.rechazar @mención` ❌ | Rechaza la petición si te la enviaron. |
+| `.aceptar @mención` ✅ | Acepta su petición de pareja. También respondiendo a esa petición con .aceptar. |
+| `.rechazar @mención` ❌ | Rechaza su petición de pareja. También respondiendo a esa petición con .rechazar. |
 | `.mipareja` 👩‍❤️‍💋‍👨 | Mira el estado de tu pareja actual. |
 | `.casarse` 💍 | Pedile casamiento a tu pareja, que responde con .si o .no. |
 | `.terminar` 😔 | Termina con tu pareja actual. |

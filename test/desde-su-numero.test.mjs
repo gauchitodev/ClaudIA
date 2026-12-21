@@ -10,6 +10,7 @@ import { conDosFilas, soloPorNumero, filaVieja, numeroReciclado, usyncFalso, men
 import { configuracion } from "../lib/configuracion.js";
 import { conexion } from "../lib/conexion.js";
 import { cargados } from "../lib/plugins-cargados.js";
+import txt from "../lib/strings.js";
 
 let F, I, Par, Fam, D, handleMessage;
 const P = {};
@@ -28,9 +29,9 @@ before(async () => {
 const cliente = () => conexion.client;
 
 // A command as handle-message runs it, in group G. Returns what the bot answered.
-async function correr(plugin, { sender, command, texto = "", mentionedJid = [], participants }) {
+async function correr(plugin, { sender, command, texto = "", mentionedJid = [], quoted, participants }) {
   globalThis.enviados = [];
-  const m = mensaje({ sender, senderJid: sender.endsWith("@s.whatsapp.net") ? sender : "", text: `.${command} ${texto}`.trim(), mentionedJid });
+  const m = mensaje({ sender, senderJid: sender.endsWith("@s.whatsapp.net") ? sender : "", text: `.${command} ${texto}`.trim(), mentionedJid, quoted });
   await P[plugin].run(m, { client: cliente(), text: texto, args: texto.split(" ").filter(Boolean), command, usedPrefix: ".", participants, chat: {} });
   return globalThis.enviados.map((e) => e.msg?.text).filter(Boolean).join(" | ");
 }
@@ -245,6 +246,36 @@ test("quien escribe desde su número acepta la batalla de aura que le pidieron p
   assert.equal(Aura.votaciones[G].votos.size, 0);
 });
 
+// The other way round: they ask, and the other one answers naming them, or replying to the request, which names them by
+// the number. The request was the number's, and naming the number gives the LID: nobody had asked, said the bot, and
+// the request couldn't be answered.
+test("al que pide pareja desde su número le contestan, nombrándolo o respondiendo al pedido", async (t) => {
+  const [a, b, c, solo] = [conDosFilas(980), conDosFilas(981), conDosFilas(982), soloPorNumero(983)];
+  const [R1, R2, R3, R4] = [1, 2, 3, 4].map((k) => unaLid(984, k));
+  for (const id of [R1, R2, R3, R4]) F.initDataDB({ chat: G, sender: id, senderJid: "", pushName: "Contesta" });
+  usyncFalso(t, Object.fromEntries([a, b, c, solo].map((p) => [p.X, p.L])));
+  const grupo = [...a.porNumeroSinLid, ...b.porNumero, ...c.porNumeroSinLid, ...solo.porNumeroSinLid, ...[R1, R2, R3, R4].map((id) => ({ id, admin: null }))];
+  const pide = (p, a) => correr("pareja", { sender: p.X, command: "pareja", texto: `@${digitos(a)}`, mentionedJid: [a], participants: grupo });
+  const nombrando = (command, quien, p) => correr(command, { sender: quien, command, texto: `@${digitos(p.X)}`, mentionedJid: [p.X], participants: grupo });
+  await pide(a, R1);
+  const si = await nombrando("aceptar", R1, a);
+  assert.equal(Par.parejaDe(R1)?.pareja, a.L, si);
+  await pide(b, R2);
+  const no = await nombrando("rechazar", R2, b);
+  assert.deepEqual([Par.solicitudDe(b.L), Par.solicitudDe(b.X), Par.parejaDe(R2)], [null, null, null], no);
+  const pedido = await pide(c, R3);
+  const citando = await correr("aceptar", { sender: R3, command: "aceptar", quoted: { sender: cliente().user.lid, text: pedido }, participants: grupo });
+  assert.equal(Par.parejaDe(R3)?.pareja, c.L, citando);
+  await pide(solo, R4);
+  const porSuNumero = await nombrando("aceptar", R4, solo);
+  assert.equal(Par.parejaDe(R4)?.pareja, solo.X, porSuNumero);
+
+  // Themselves, named by their LID or by the number, and with a couple the number already has.
+  for (const id of [b.L, b.X]) assert.equal(await pide(b, id), txt.parejaWhoSender);
+  Par.fijarPareja(b.X, R2);
+  assert.match(await pide(b, R1), /𝙄𝙉𝙁𝙄𝙀𝙇/, "la pareja del número cuenta");
+});
+
 // The child is the LID, as everything done to them when they're named.
 test("quien escribe desde su número acepta o rechaza la adopción que le pidieron por su LID", async (t) => {
   const [a, b] = [conDosFilas(940), conDosFilas(941)];
@@ -322,10 +353,11 @@ test("desde un número que el grupo o WhatsApp dan a otra LID no se contesta lo 
   Par.pedirPareja(R, L, G);
   const consultas = usyncFalso(t, { [X]: OTRA });
   const acepta = (deX) => correr("aceptar", { sender: X, command: "aceptar", texto: `@${digitos(R)}`, mentionedJid: [R], participants: [deX, { id: R, admin: null }] });
+  // Asked twice: whether the request is theirs, and, since it isn't, what does wait on them (lib/por-contestar.js).
   await acepta({ id: X, admin: null });
-  assert.deepEqual([Par.parejaDe(L), Par.solicitudDe(R)?.para, consultas.length], [null, L, 1], "WhatsApp");
+  assert.deepEqual([Par.parejaDe(L), Par.solicitudDe(R)?.para, consultas.length], [null, L, 2], "WhatsApp");
   await acepta({ id: X, lid: OTRA, admin: null });
-  assert.deepEqual([Par.parejaDe(L), Par.solicitudDe(R)?.para, consultas.length], [null, L, 1], "el grupo");
+  assert.deepEqual([Par.parejaDe(L), Par.solicitudDe(R)?.para, consultas.length], [null, L, 2], "el grupo");
   F.updateUser(L, { jid: X }); // the database has the number on L, and WhatsApp says nothing
   usyncFalso(t, {});
   await acepta({ id: X, admin: null });

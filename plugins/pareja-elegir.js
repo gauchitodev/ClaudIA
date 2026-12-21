@@ -1,7 +1,7 @@
 import { getUser } from "../database-functions.js";
 import { elegirAlAzar } from "../lib/azar.js";
 import { lidMencionadoActual, esElBot } from "../lib/identidad.js";
-import { pedirPareja } from "../lib/parejas.js";
+import { pedirPareja, parejaDe } from "../lib/parejas.js";
 import { generoDe, concordar } from "../lib/genero.js";
 import txt from "../lib/strings.js";
 
@@ -15,11 +15,14 @@ plugin.botAdmin = true;
 plugin.run = async (m, { client, text, usedPrefix, command, participants }) => {
   const who = await lidMencionadoActual(client, m, text, participants);
   if (!who || !getUser(who)) return client.sendText(m.chat, txt.parejaDefaultWho(usedPrefix, command), m);
-  if (who === m.sender) return client.sendText(m.chat, txt.parejaWhoSender, m);
   if (esElBot(who, client)) return client.sendText(m.chat, txt.parejaWhoBot, m);
+  // Whoever writes from their number alone asks as the bot names them, which may be by their LID (lib/identidad.js):
+  // the other one answers naming them, and asked by the number, nobody could. Unless the number has a couple already.
+  const yo = parejaDe(m.sender) ? m.sender : await lidMencionadoActual(client, { mentionedJid: [m.sender] }, "", participants);
+  if (who === m.sender || who === yo) return client.sendText(m.chat, txt.parejaWhoSender, m);
 
   const numero = who.split("@")[0];
-  const r = pedirPareja(m.sender, who, m.chat);
+  const r = pedirPareja(yo, who, m.chat);
   if (!r.ok) {
     if (r.motivo === "parientes") return client.sendText(m.chat, `🤢 ¡Es ${r.parentesco}! Pareja con un familiar no, respete.`, m);
     if (r.motivo === "teLoPidio") return client.sendText(m.chat, `La persona ya te pidió ser tu pareja! Responde su petición con:\n\n${usedPrefix}aceptar @${numero}\n${usedPrefix}rechazar @${numero}`, m, { mentions: [who] });

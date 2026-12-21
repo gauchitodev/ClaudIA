@@ -2244,6 +2244,11 @@ export function getSolicitudPareja(de) {
   return db.prepare(`SELECT * FROM solicitudes_pareja WHERE de = ?`).get(de) || null;
 }
 
+// the couple requests made in a chat, oldest first, as stored: the expired ones too, which lib/parejas.js leaves out
+export function solicitudesParejaEn(chat) {
+  return db.prepare(`SELECT * FROM solicitudes_pareja WHERE chat = ? ORDER BY fecha ASC`).all(chat);
+}
+
 export function borrarSolicitudPareja(de) {
   return db.prepare(`DELETE FROM solicitudes_pareja WHERE de = ?`).run(de).changes > 0;
 }

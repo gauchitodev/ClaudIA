@@ -874,8 +874,8 @@ test("el bot nombrado por su número tiene la respuesta de siempre para el bot",
   });
   const casos = [
     ["pareja-elegir", "pareja", () => txt.parejaWhoBot],
-    ["pareja-aceptar", "aceptar", () => txt.parejaWhoBotNull(".", "aceptar", jid)],
-    ["pareja-rechazar", "rechazar", () => txt.parejaWhoBotNull(".", "rechazar", jid)],
+    ["pareja-aceptar", "aceptar", () => txt.parejaQueContestar(".aceptar", [], false)],
+    ["pareja-rechazar", "rechazar", () => txt.parejaQueContestar(".rechazar", [], false)],
     ["familia-adoptar", "adoptar", () => "A mí no me adopta nadie: yo los adopté a todos ustedes 😌"],
     ["coins-duelo", "duelo", () => "❌ Conmigo no, que la banca soy yo."],
   ];
