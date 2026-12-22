@@ -1,4 +1,4 @@
-import { lidMencionadoActual, esElBot, mismaPersona } from "../lib/identidad.js";
+import { lidMencionadoActual, conCitadoSi, esElBot, mismaPersona } from "../lib/identidad.js";
 import { fijarRedPersona, borrarRedPersona, textoRedesPersona } from "../lib/redes-persona.js";
 
 // .misredes: your own social links in your profile of this group (lib/redes-persona.js). .misredes instagram @usuario
@@ -10,11 +10,14 @@ plugin.cmd = ["misredes"];
 plugin.onlyGroup = true;
 
 plugin.run = async (m, { client, text, participants, isAdmin, isOwner }) => {
-  const mencionado = await lidMencionadoActual(client, m, text, participants);
-  const otro = mencionado && !mismaPersona([m.sender, m.senderJid].filter(Boolean), [mencionado]) ? mencionado : null;
   // The words, the mention's digits aside: a username ("@xuru") has none, so it stays.
   const palabras = String(text || "").replace(/@\d{3,}/g, " ").trim().split(/\s+/).filter(Boolean);
   const borrar = Boolean(palabras[0]) && /^(borrar|quitar|sacar)$/i.test(palabras[0]);
+  // Answering someone's message with it is about them to see theirs, or for an admin to take one out; loading one is
+  // always one's own.
+  const mensaje = conCitadoSi(m, borrar ? isAdmin || isOwner : !palabras.length, client);
+  const mencionado = await lidMencionadoActual(client, mensaje, text, participants);
+  const otro = mencionado && !mismaPersona([m.sender, m.senderJid].filter(Boolean), [mencionado]) ? mencionado : null;
 
   if (otro) {
     if (esElBot([otro], client)) return client.sendText(m.chat, "❌ Esa soy yo: mis redes son las del grupo, .redes.", m);

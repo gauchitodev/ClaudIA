@@ -174,15 +174,44 @@ test("cumpleaños del 29/02: en los años sin 29 se festeja el 28", async () => 
   assert.match(de2028[0], /\b28 años\b/);
 });
 
-// .setcumple: an admin notes someone else's birthday with .cumple's checks, the answers speaking of that person, and
-// what's noted is theirs as if they had noted it. On a day of its own, in a group of its own.
-test("cumpleaños: .setcumple anota el de otro con los chequeos de .cumple, y queda como si lo hubiera anotado esa persona", () => {
+// Changing one already noted, the answer says the date there was: an admin who writes .setcumple 14/03/1995 and leaves
+// the person out changes their own. Someone's first, or the same date again, is noted as always.
+test("cumpleaños: al cambiar uno ya anotado, la respuesta dice también la fecha que había", () => {
+  const Z = "cumple-cambio@g.us";
+  const ahora = new Date(2026, 10, 2, 12); // 2 de noviembre de 2026
+  const propio = (texto) => C.registrarCumple(Z, "ana@lid", texto, ahora).mensaje;
+  assert.equal(propio("08/10/1997"), "🎂 Anotado: tu cumple es el 8 de octubre de 1997. Ese día te saludo en el grupo por tus 30.");
+  assert.equal(propio("14/03/1995"), "🎂 Cambiado: tenías anotado el 8 de octubre de 1997 y ahora tu cumple es el 14 de marzo de 1995. Ese día te saludo en el grupo por tus 32.");
+  assert.equal(propio("14/3/95"), "🎂 Anotado: tu cumple es el 14 de marzo de 1995. Ese día te saludo en el grupo por tus 32.");
+  // Someone else's, noted before the year was asked for.
+  F.setCumple(Z, "beto@lid", 10, 1);
+  assert.deepEqual(C.anotarCumpleDe(Z, "beto@lid", "10/01/1990", ahora), { ok: true, mensaje: "🎂 Cambiado: @beto tenía anotado el 10 de enero y ahora su cumple es el 10 de enero de 1990. Ese día le mando el saludo en el grupo por sus 37.", mentions: ["beto@lid"] });
+});
+
+// .cumple @persona with no date: named and not tagged, with the age .cumples shows already. An admin is told how to
+// note it, change it or delete it.
+test("cumpleaños: el de otra persona se ve por su nombre, y a un admin le dice cómo anotarlo", () => {
+  const Z = "cumple-ver@g.us";
+  const ahora = new Date(2026, 10, 2, 12); // 2 de noviembre de 2026
+  const ver = (quien, puedeAnotar = false) => C.verCumpleDe(Z, quien, { puedeAnotar, ahora });
+  for (const [lid, nombre] of [["7501@lid", "Ana"], ["7502@lid", "Beto"], ["7503@lid", "Caro"]]) F.initDataDB({ chat: Z, sender: lid, senderJid: "", pushName: nombre });
+  F.setCumple(Z, "7501@lid", 14, 3, 1990);
+  F.setCumple(Z, "7502@lid", 10, 1);
+  assert.deepEqual(ver("7501@lid"), { ok: true, mensaje: "🎂 El cumple de Ana es el 14 de marzo de 1990 (tiene 36)." });
+  assert.deepEqual(ver("7502@lid"), { ok: true, mensaje: "🎂 El cumple de Beto es el 10 de enero (le falta el año)." });
+  assert.deepEqual(ver("7503@lid"), { ok: true, mensaje: "🎂 Caro no anotó su cumple." });
+  assert.equal(ver("7501@lid", true).mensaje, "🎂 El cumple de Ana es el 14 de marzo de 1990 (tiene 36). Se lo cambiás con .cumple @persona 08/10/1997 y se lo borrás con .delcumple @persona");
+  assert.equal(ver("7503@lid", true).mensaje, "🎂 Caro no anotó su cumple. Se lo anotás con .cumple @persona 08/10/1997");
+});
+
+// .cumple @persona 08/10/1997: an admin notes someone else's birthday with the same checks, the answers speaking of that
+// person, and what's noted is theirs as if they had noted it. On a day of its own, in a group of its own.
+test("cumpleaños: un admin anota el de otro con los mismos chequeos, y queda como si lo hubiera anotado esa persona", () => {
   const Z = "cumple-admin@g.us";
   const ahora = new Date(2026, 10, 2, 12); // 2 de noviembre de 2026
   const anotar = (quien, texto) => C.anotarCumpleDe(Z, quien, texto, ahora);
-  assert.equal(anotar("ana@lid", "").error, "Poné la fecha, con el año: .setcumple @persona 08/10/1997 (día/mes/año). Para borrarlo: .delcumple @persona");
-  assert.equal(anotar("ana@lid", "14/03").error, "Poné también el año: .setcumple @persona 08/10/1997 (día/mes/año).");
-  assert.equal(anotar("ana@lid", "14/03/199").error, "No entendí la fecha. Poné día/mes/año, por ejemplo .setcumple @persona 08/10/1997");
+  assert.equal(anotar("ana@lid", "14/03").error, "Poné también el año: .cumple @persona 08/10/1997 (día/mes/año).");
+  assert.equal(anotar("ana@lid", "14/03/199").error, "No entendí la fecha. Poné día/mes/año, por ejemplo .cumple @persona 08/10/1997");
   assert.equal(anotar("ana@lid", "29/02/1990").error, "Esa fecha no existe.");
   assert.equal(anotar("ana@lid", "03/11/2026").error, "Esa fecha todavía no llegó: fijate el año.");
   assert.equal(anotar("ana@lid", "14/03/24").error, "Con ese año tendría 2 años: fijate el año.");
@@ -194,7 +223,7 @@ test("cumpleaños: .setcumple anota el de otro con los chequeos de .cumple, y qu
   assert.equal(C.registrarCumple(Z, "ana@lid", "", ahora).mensaje, "🎂 Tu cumple está anotado el 14 de marzo de 1990 (tenés 36). Para cambiarlo: .cumple 08/10/1997 · para borrarlo: .cumple borrar");
   // Over what someone noted themselves, two digits for the year as .cumple takes them, and then deleted.
   assert.ok(C.registrarCumple(Z, "beto@lid", "05/11/1995", ahora).ok);
-  assert.match(anotar("beto@lid", "5.11.96").mensaje, /^🎂 Anotado: el cumple de @beto es el 5 de noviembre de 1996\. .* por sus 30\.$/);
+  assert.match(anotar("beto@lid", "5.11.96").mensaje, /^🎂 Cambiado: @beto tenía anotado el 5 de noviembre de 1995 y ahora su cumple es el 5 de noviembre de 1996\. .* por sus 30\.$/);
   assert.deepEqual(F.getCumple(Z, "beto@lid"), { dia: 5, mes: 11, anio: 1996 });
   assert.deepEqual(anotar("beto@lid", "quitar"), { ok: true, mensaje: "🗑️ Listo, borré el cumple de @beto (5 de noviembre).", mentions: ["beto@lid"] });
   assert.equal(F.getCumple(Z, "beto@lid"), null);
@@ -202,43 +231,100 @@ test("cumpleaños: .setcumple anota el de otro con los chequeos de .cumple, y qu
   assert.deepEqual(C.textoCumples(Z, ahora).texto.split("\n"), ["🎂 *Cumpleaños del grupo*", "14/03 Ana — en 132 días (cumple 37)"]);
 });
 
-// .setcumple as the admins write it: the person mentioned, before or after the date, or the author of the message it
-// replies to; never the bot, nor someone the bot knows nothing of. Only the answers that note or delete tag them. With
-// a client of its own: other tests here swap the global one.
-test("cumpleaños: .setcumple @persona o respondiendo un mensaje suyo; ni a la bot ni a quien no conoce", async () => {
-  const Z = "cumple-setcumple@g.us";
-  const P = (await import("../plugins/cumple-set.js")).default;
-  assert.ok(P.onlyAdmin && P.onlyGroup, "solo los admins, y en un grupo");
+// The command by its two names: with no one named it's one's own, an admin's too, and with someone named, theirs, which
+// anyone sees and only an admin notes, changes or deletes; never the bot's, nor someone's the bot knows nothing of.
+// With a client of its own: other tests here swap the global one.
+const conSuPlugin = async (Z) => {
+  const P = (await import("../plugins/cumple.js")).default;
   const enviados = [];
   const client = { user: { lid: "bot@lid", jid: "bot@s.whatsapp.net" }, sendText: async (chat, text, quoted, opciones) => enviados.push(opciones?.mentions ? { text, mentions: opciones.mentions } : { text }) };
   for (const [lid, nombre] of [["7001@lid", "Admin"], ["7002@lid", "Ana"], ["7003@lid", "Beto"]]) F.initDataDB({ chat: Z, sender: lid, senderJid: "", pushName: nombre });
   const participants = ["7001@lid", "7002@lid", "7003@lid", "bot@lid"].map((id) => ({ id, admin: id === "7001@lid" ? "admin" : null }));
-  const correr = async (text, { mencion = [], citado = null } = {}) => {
+  // 7001 is the group's admin, and the other two hold no role.
+  const correr = async (sender, command, text, { mencion = [], citado = null } = {}) => {
     const antes = enviados.length;
-    const m = { chat: Z, sender: "7001@lid", senderJid: "", text, mentionedJid: mencion, quoted: citado && { sender: citado }, isGroup: true };
-    await P.run(m, { client, text, args: text.split(" "), command: "setcumple", usedPrefix: ".", participants, isAdmin: true, isWaAdmin: true });
+    const m = { chat: Z, sender, senderJid: "", text, mentionedJid: mencion, quoted: citado && { sender: citado }, isGroup: true };
+    await P.run(m, { client, text, args: text.split(" "), command, usedPrefix: ".", participants, isAdmin: sender === "7001@lid", isOwner: false });
     assert.equal(enviados.length, antes + 1, "contesta una vez");
     return enviados.at(-1);
   };
-  assert.match((await correr("14/03/1990")).text, /^❌ ¿De quién\? Mencioná a la persona .* o respondé un mensaje suyo: \.setcumple @persona 08\/10\/1997$/);
-  const anotado = await correr("@7002 14/03/1990", { mencion: ["7002@lid"] });
-  assert.match(anotado.text, /^🎂 Anotado: el cumple de @7002 es el 14 de marzo de 1990\. Ese día le mando el saludo en el grupo por sus \d+\.$/);
-  assert.deepEqual(anotado.mentions, ["7002@lid"]);
-  assert.deepEqual(F.getCumple(Z, "7002@lid"), { dia: 14, mes: 3, anio: 1990 });
-  // The date before the mention, and replying to one of their messages.
-  await correr("15/04/1991 @7002", { mencion: ["7002@lid"] });
-  assert.deepEqual(F.getCumple(Z, "7002@lid"), { dia: 15, mes: 4, anio: 1991 });
-  await correr("20/05/1992", { citado: "7003@lid" });
-  assert.deepEqual(F.getCumple(Z, "7003@lid"), { dia: 20, mes: 5, anio: 1992 });
-  // A date it won't take says why, tagging nobody, and leaves what there was.
-  assert.deepEqual(await correr("@7002 15/04", { mencion: ["7002@lid"] }), { text: "❌ Poné también el año: .setcumple @persona 08/10/1997 (día/mes/año)." });
-  assert.deepEqual(F.getCumple(Z, "7002@lid"), { dia: 15, mes: 4, anio: 1991 });
-  // Not the bot, replying to one of her messages, nor an "@" with digits typed by hand that match nobody.
-  assert.deepEqual(await correr("20/05/1992", { citado: "bot@lid" }), { text: "❌ Esa soy yo: mencioná a la persona, o respondé un mensaje suyo." });
-  assert.deepEqual(await correr("@7099 20/05/1992"), { text: "❌ No tengo datos de esa persona todavía: cuando escriba algo en el grupo, se lo podés anotar." });
-  assert.equal(F.getCumple(Z, "7099@lid"), null);
-  assert.deepEqual(await correr("@7003 borrar", { mencion: ["7003@lid"] }), { text: "🗑️ Listo, borré el cumple de @7003 (20 de mayo).", mentions: ["7003@lid"] });
-  assert.equal(F.getCumple(Z, "7003@lid"), null);
+  return { P, correr };
+};
+
+test("cumpleaños: .cumple y .setcumple son el mismo comando, el propio o, con @persona, el de otro", async () => {
+  const Z = "cumple-setcumple@g.us";
+  const { P, correr } = await conSuPlugin(Z);
+  assert.deepEqual([P.onlyGroup, P.onlyAdmin, P.onlyMod], [true, undefined, undefined]);
+  const { entradasDelMenu } = await import("../lib/menu.js");
+  assert.ok(entradasDelMenu(".").find((e) => e.cmd === "cumple")?.nombrados.includes("setcumple"), "el menú lo nombra");
+  for (const command of ["cumple", "setcumple"]) {
+    for (const lid of ["7001@lid", "7002@lid", "7003@lid"]) F.borrarCumple(Z, lid);
+    const ana = { mencion: ["7002@lid"] };
+    // One's own, an admin's too, and naming oneself.
+    assert.match((await correr("7001@lid", command, "14/03/1990")).text, /^🎂 Anotado: tu cumple es el 14 de marzo de 1990\. /, command);
+    assert.match((await correr("7003@lid", command, "15/04/1991")).text, /^🎂 Anotado: tu cumple es el 15 de abril de 1991\. /, command);
+    assert.match((await correr("7003@lid", command, "@7003 16/05/1992", { mencion: ["7003@lid"] })).text, /^🎂 Cambiado: tenías anotado el 15 de abril de 1991 y ahora tu cumple es el 16 de mayo de 1992\. /, command);
+    assert.match((await correr("7003@lid", command, "")).text, /^🎂 Tu cumple está anotado el 16 de mayo de 1992 /, command);
+    // Someone else's, by an admin: tagged, with the date before the mention too.
+    const anotado = await correr("7001@lid", command, "@7002 14/03/1990", ana);
+    assert.match(anotado.text, /^🎂 Anotado: el cumple de @7002 es el 14 de marzo de 1990\. Ese día le mando el saludo en el grupo por sus \d+\.$/, command);
+    assert.deepEqual(anotado.mentions, ["7002@lid"]);
+    await correr("7001@lid", command, "15/04/1991 @7002", ana);
+    assert.deepEqual(F.getCumple(Z, "7002@lid"), { dia: 15, mes: 4, anio: 1991 }, command);
+    // A date it won't take says why, tagging nobody, and leaves what there was.
+    assert.deepEqual(await correr("7001@lid", command, "@7002 15/04", ana), { text: "❌ Poné también el año: .cumple @persona 08/10/1997 (día/mes/año)." });
+    // Whoever isn't an admin sees it, and neither changes it nor deletes it.
+    const noPuede = { text: "❌ El cumple de otra persona lo anota o lo borra un admin. El tuyo lo anotás vos: .cumple 08/10/1997" };
+    for (const que of ["@7002 01/01/1980", "@7002 borrar"]) assert.deepEqual(await correr("7003@lid", command, que, ana), noPuede, `${command} ${que}`);
+    assert.deepEqual(F.getCumple(Z, "7002@lid"), { dia: 15, mes: 4, anio: 1991 }, command);
+    assert.match((await correr("7003@lid", command, "@7002", ana)).text, /^🎂 El cumple de Ana es el 15 de abril de 1991 \(tiene \d+\)\.$/, command);
+    assert.match((await correr("7001@lid", command, "@7002", ana)).text, /^🎂 El cumple de Ana es .* Se lo cambiás con \.cumple @persona 08\/10\/1997 y se lo borrás con \.delcumple @persona$/, command);
+    // Not the bot's, nor of an "@" with digits typed by hand that match nobody, nor of a name typed by hand.
+    assert.deepEqual(await correr("7001@lid", command, "@bot 20/05/1992", { mencion: ["bot@lid"] }), { text: "❌ Esa soy yo: mencioná a la persona." });
+    assert.deepEqual(await correr("7001@lid", command, "@7099 20/05/1992"), { text: "❌ No tengo datos de esa persona todavía: cuando escriba algo en el grupo, se lo podés anotar." });
+    assert.deepEqual(await correr("7003@lid", command, "@7099"), { text: "❌ No tengo datos de esa persona todavía." });
+    assert.equal(F.getCumple(Z, "7099@lid"), null);
+    assert.deepEqual(await correr("7001@lid", command, "@Juan 20/05/1992"), { text: "❌ ¿De quién? Elegí a la persona de la lista que aparece al escribir @: .cumple @persona 08/10/1997" });
+    assert.deepEqual(F.getCumple(Z, "7001@lid"), { dia: 14, mes: 3, anio: 1990 }, "el del admin, sin tocar");
+    // Deleted: someone else's by an admin, and one's own.
+    assert.deepEqual(await correr("7001@lid", command, "@7002 borrar", ana), { text: "🗑️ Listo, borré el cumple de @7002 (15 de abril).", mentions: ["7002@lid"] });
+    assert.deepEqual(await correr("7003@lid", command, "borrar"), { text: "🗑️ Listo, borré tu cumple." });
+    assert.deepEqual([F.getCumple(Z, "7002@lid"), F.getCumple(Z, "7003@lid")], [null, null], command);
+  }
+});
+
+// Answering a message, .cumple is one's own whoever wrote it: "anoten sus cumples" gets answered with it, an admin's
+// too. Only an admin's .setcumple is for whoever wrote the message, and never for the bot.
+test("cumpleaños: respondiendo un mensaje se anota el propio; con .setcumple, un admin anota el de quien lo escribió", async () => {
+  const Z = "cumple-respondiendo@g.us";
+  const { correr } = await conSuPlugin(Z);
+  const [ADMIN, ANA, BETO, BOT] = ["7001@lid", "7002@lid", "7003@lid", "bot@lid"];
+  const casos = [
+    // [who writes, command, who wrote the message it answers, whose birthday it is]
+    [ADMIN, "cumple", ANA, ADMIN],
+    [ADMIN, "cumple", BOT, ADMIN],
+    [ADMIN, "setcumple", ANA, ANA],
+    [ADMIN, "setcumple", BOT, ADMIN],
+    [ADMIN, "setcumple", ADMIN, ADMIN],
+    [BETO, "cumple", ANA, BETO],
+    [BETO, "cumple", BOT, BETO],
+    [BETO, "setcumple", ANA, BETO],
+    [BETO, "setcumple", BOT, BETO],
+  ];
+  for (const [quien, command, citado, deQuien] of casos) {
+    for (const lid of [ADMIN, ANA, BETO]) F.borrarCumple(Z, lid);
+    const caso = `${quien}: .${command} respondiendo a ${citado}`;
+    await correr(quien, command, "20/05/1992", { citado });
+    const anotados = [ADMIN, ANA, BETO, BOT].filter((lid) => F.getCumple(Z, lid));
+    assert.deepEqual(anotados, [deQuien], caso);
+    // With no date it shows that same one's, and "borrar" deletes it.
+    assert.match((await correr(quien, command, "", { citado })).text, deQuien === quien ? /^🎂 Tu cumple está anotado el 20 de mayo de 1992 / : /^🎂 El cumple de Ana es el 20 de mayo de 1992 /, caso);
+    await correr(quien, command, "borrar", { citado });
+    assert.equal(F.getCumple(Z, deQuien), null, caso);
+  }
+  // Someone mentioned wins over the message it answers.
+  await correr(ADMIN, "cumple", "@7003 20/05/1992", { mencion: [BETO], citado: ANA });
+  assert.deepEqual([F.getCumple(Z, BETO), F.getCumple(Z, ANA)], [{ dia: 20, mes: 5, anio: 1992 }, null]);
 });
 
 // .delcumple as the admins write it: the person mentioned, the author of the message it answers, or their number, with

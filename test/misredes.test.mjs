@@ -16,9 +16,9 @@ before(async () => {
   P = (await import("../plugins/misredes.js")).default;
   for (const [n, nombre] of [[901, "Ana"], [902, "Beto"], [903, "Caro"]]) F.initDataDB({ chat: G, sender: L(n), senderJid: "", pushName: nombre });
 });
-async function correr(sender, text, { quien = null, isAdmin = false, isOwner = false, chat = G } = {}) {
+async function correr(sender, text, { quien = null, citado = null, isAdmin = false, isOwner = false, chat = G } = {}) {
   globalThis.enviados = [];
-  await P.run({ chat, sender, senderJid: "", text, mentionedJid: quien ? [quien] : [], isGroup: true }, { client: conexion.client, text, participants, isAdmin, isOwner });
+  await P.run({ chat, sender, senderJid: "", text, mentionedJid: quien ? [quien] : [], quoted: citado && { sender: citado }, isGroup: true }, { client: conexion.client, text, participants, isAdmin, isOwner });
   return ultimoEnviado()?.msg ?? {};
 }
 
@@ -104,6 +104,26 @@ test(".misredes: las propias se cargan, se ven y se sacan; las de otro se ven po
   // naming oneself is one's own, and Claudia has none of her own
   assert.match((await correr(L(901), "@901", { quien: L(901) })).text, /^🔗 No tenés redes cargadas en este grupo\./);
   assert.equal((await correr(L(901), "@bot", { quien: conexion.client.user.lid })).text, "❌ Esa soy yo: mis redes son las del grupo, .redes.");
+});
+
+// Answering a message: loading one is always one's own, .misredes alone shows those of whoever wrote it, and taking one
+// out is an admin's to do to them. Answering Claudia it's one's own: she answered "Esa soy yo".
+test(".misredes respondiendo un mensaje: se cargan las propias; las de quien lo escribió se ven, y un admin se las saca", async () => {
+  const [ANA, BETO, CARO] = [L(901), L(902), L(903)];
+  const CLAUDIA = conexion.client.user.lid;
+  const deQuienes = () => [ANA, BETO, CARO].filter((lid) => RP.redesPersonaDe(lid, G).github);
+  const admin = { isAdmin: true };
+  for (const [sender, opciones] of [[ANA, { citado: CARO }], [ANA, { citado: CLAUDIA }], [BETO, { citado: CARO, ...admin }], [BETO, { citado: CLAUDIA, ...admin }]]) {
+    const caso = `${sender} respondiendo a ${opciones.citado}`;
+    assert.equal((await correr(sender, "github xuru", opciones)).text, "🐙 Listo: tu GitHub quedó en tu perfil de este grupo: https://github.com/xuru", caso);
+    assert.deepEqual(deQuienes(), [sender], caso);
+    assert.match((await correr(sender, "", opciones)).text, opciones.citado === CARO ? /^🔗 Caro no tiene redes cargadas en este grupo\.$/ : /^🔗 \*Tus redes en este grupo\*\n🐙 GitHub/, caso);
+    if (sender === BETO && opciones.citado === CARO) assert.equal((await correr(sender, "borrar github", opciones)).text, "❌ No hay GitHub cargado en este grupo.", "las de Caro, que no tiene");
+    assert.equal((await correr(sender, "borrar github", sender === BETO ? {} : opciones)).text, "🗑️ Listo, saqué tu GitHub de este grupo.", caso);
+    assert.deepEqual(deQuienes(), [], caso);
+  }
+  RP.fijarRedPersona(CARO, G, "github", "caro");
+  assert.equal((await correr(BETO, "borrar github", { citado: CARO, ...admin })).text, "🗑️ Listo, le saqué el GitHub a Caro en este grupo.");
 });
 
 test(".misredes es de los grupos, está entre los extras y el menú la nombra, junto con el perfil", async () => {

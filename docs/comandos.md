@@ -239,7 +239,7 @@ _Para todos. Se abre con `.menu extras`, `.menu varios`, `.menu herramientas`._
 | `.clima [ciudad]` 🌦️ | Clima de ahora y de mañana; sin ciudad, Montevideo. |
 | `.satinf` 🛰️ | Video del satélite GOES-19 con las últimas 8 horas de la región, en infrarrojo; .satvis en luz visible (de día). Como sticker, .ssatinf y .ssatvis. |
 | `.recordame <cuándo> <texto>` ⏰ | Ej: .recordame en 2h sacar la pizza · .recordatorios · .olvidar &lt;n&gt; |
-| `.cumple 08/10/1997` 🎂 | Anotá tu cumple, con el año; con .cumples (o .cumpleaños) ves los del grupo y cuántos cumple cada uno, por nombre de WhatsApp y sin arrobar; con alias o numero al final, por apodo o por número. |
+| `.cumple 08/10/1997` 🎂 | Anotá tu cumple, con el año (también .setcumple); .cumple @mención muestra el de otro, y un admin se lo anota con .cumple @mención 08/10/1997. Con .cumples (o .cumpleaños) ves los del grupo y cuántos cumple cada uno, por nombre de WhatsApp y sin arrobar; con alias o numero al final, por apodo o por número. |
 | `.agedist [n]` 📊 | Cómo se reparten las edades del grupo según los cumples anotados, en tramos de 5 años (o de n: .agedist 2) y por generación. También .distedad y .edades. |
 | `.genero mujer` 🚻 | Hombre o mujer, para que Claudia te trate así y tu perfil lo diga; .genero borrar lo saca. Un admin se lo pone a otro con .genero @mención mujer. También .setgenero. |
 | `.resumen [tiempo]` 📝 | Resumen con IA de lo que se habló: sin nada, los últimos 15 min; .resumen 2h o .resumen 30m, hasta 6 h. |
@@ -317,7 +317,7 @@ _Para moderadores y admins. Se abre con `.menu admins`, `.menu admin`, `.menu mo
 | `.reglas set <texto>` 📋 | Carga las reglas del grupo; se mandan al que entra. .plantilla set &lt;texto&gt; hace lo mismo con el formato. |
 | `.redes instagram <link>` 🔗 | Solo admins: carga una red del grupo (instagram, facebook, x, tiktok, youtube, twitch, spotify, discord, telegram, canal, grupo, web); .redes borrar instagram la saca. |
 | `.calificaciones @mención` ⭐ | Lista numerada; con "borrar N" o "editar N 4 comentario" corregís una maliciosa. |
-| `.setcumple @mención 08/10/1997` 🎂 | Solo admins: anota o corrige el cumple de alguien, con el año. |
+| `.cumple @mención 08/10/1997` 🎂 | Solo admins: anota o corrige el cumple de alguien, con el año. Respondiendo un mensaje suyo, .setcumple 08/10/1997. |
 | `.delcumple @mención` 🗑️ | Solo admins: borra el cumple de alguien. Con su número (+598 99 123 456), el de quien ya no está. |
 | `.actividad` 📊 | Cuánto se habla en el grupo y a qué hora, de los últimos 7 días. |
 | `.enviados` 🤖 | Solo admins: cuánto mandé yo en este grupo en los últimos 7 días, por día, hora y tipo. |

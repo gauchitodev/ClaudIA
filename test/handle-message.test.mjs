@@ -386,32 +386,82 @@ test(".colmena: solo el owner; ni un admin de WhatsApp, ni uno del bot, ni nadie
   assert.match(await pide(DUENO, "59899111222@s.whatsapp.net"), /^🐝 /, "el owner sí llega");
 });
 
-// .setcumple (plugins/cumple-set.js) is for every admin too, as .id: the group's WhatsApp admins, the bot's and the
-// owner. A moderator, or anyone else, gets the admins-only notice, and the birthday noted stays. A group of its own.
-test(".setcumple: lo usan los admins de WhatsApp y del bot y el owner; un moderador y el resto, no", async () => {
+// Someone else's birthday (.cumple @persona, or .setcumple) is for every admin too, as .id: the group's WhatsApp
+// admins, the bot's and the owner. A moderator, or anyone else, is told so, and the one noted stays; their own they
+// note by either name. A group of its own.
+test(".cumple @persona: lo anotan los admins de WhatsApp y del bot y el owner; un moderador y el resto, solo el suyo", async () => {
   const CUMPLES = "120363000000000061@g.us";
   const [CARLA, DANI, DUENO] = ["300000000000004@lid", "300000000000005@lid", "300000000000006@lid"];
   const nombres = { [ANA]: "Ana", [BETO]: "Beto", [CARLA]: "Carla", [DANI]: "Dani", [DUENO]: "Dueño" };
-  cargados.plugins = { "cumple-set.js": carpeta["cumple-set.js"] };
+  cargados.plugins = { "cumple.js": carpeta["cumple.js"] };
   const client = cliente();
   client.groupMetadata = async (id) => ({ id, subject: "Cumples", participants: [{ id: ANA, admin: "admin" }, ...[BETO, CARLA, DANI, DUENO].map((p) => ({ id: p, admin: null })), { id: BOT, admin: "admin" }] });
   F.setRolGrupo(CUMPLES, CARLA, "admin");
   F.setRolGrupo(CUMPLES, DANI, "mod");
   // Beto's, as each one notes it. The owner's message carries their number too (participantAlt), as in .id's.
-  const anota = async (sender, fecha, alt = null) => {
+  const anota = async (sender, fecha, { alt = null, comando = ".setcumple" } = {}) => {
     globalThis.enviados = [];
     const key = { remoteJid: CUMPLES, fromMe: false, id: `ABCDEF${String(++numero).padStart(6, "0")}`, participant: sender, ...(alt && { participantAlt: alt }) };
-    await handleMessage.call(client, { key, message: { conversation: `.setcumple @300000000000003 ${fecha}` }, messageTimestamp: Math.floor(Date.now() / 1000), pushName: nombres[sender], _upsertType: "notify", _llegada: Date.now() });
+    await handleMessage.call(client, { key, message: { conversation: `${comando} @300000000000003 ${fecha}` }, messageTimestamp: Math.floor(Date.now() / 1000), pushName: nombres[sender], _upsertType: "notify", _llegada: Date.now() });
     return globalThis.enviados.map((e) => e.msg?.text).join("\n");
   };
-  const anotado = (fecha) => new RegExp(`^🎂 Anotado: el cumple de @300000000000003 es el ${fecha}\\. `);
-  assert.match(await anota(ANA, "14/03/1990"), anotado("14 de marzo de 1990"), "un admin de WhatsApp");
-  assert.match(await anota(CARLA, "15/04/1991"), anotado("15 de abril de 1991"), "un admin del bot");
-  assert.match(await anota(DUENO, "16/05/1992", "59899111222@s.whatsapp.net"), anotado("16 de mayo de 1992"), "el owner");
+  const [deBeto, suyo] = ["🎂 Cambiado: @300000000000003 tenía anotado el ", "🎂 Cambiado: tenías anotado el "];
+  assert.match(await anota(ANA, "14/03/1990"), /^🎂 Anotado: el cumple de @300000000000003 es el 14 de marzo de 1990\. /, "un admin de WhatsApp");
+  assert.ok((await anota(CARLA, "15/04/1991")).startsWith(`${deBeto}14 de marzo de 1990 y ahora su cumple es el 15 de abril de 1991. `), "un admin del bot");
+  assert.ok((await anota(DUENO, "16/05/1992", { alt: "59899111222@s.whatsapp.net", comando: ".cumple" })).startsWith(`${deBeto}15 de abril de 1991 y ahora su cumple es el 16 de mayo de 1992. `), "el owner");
   assert.deepEqual(F.getCumple(CUMPLES, BETO), { dia: 16, mes: 5, anio: 1992 });
-  assert.equal(await anota(DANI, "17/06/1993"), txt.onlyAdmin, "un moderador, no");
-  assert.equal(await anota(BETO, "18/07/1994"), txt.onlyAdmin, "ni alguien sin rol, aunque sea el suyo");
+  for (const comando of [".setcumple", ".cumple"]) assert.match(await anota(DANI, "17/06/1993", { comando }), /^❌ El cumple de otra persona lo anota o lo borra un admin\. /, `un moderador, no: ${comando}`);
   assert.deepEqual(F.getCumple(CUMPLES, BETO), { dia: 16, mes: 5, anio: 1992 }, "queda el que había");
+  assert.ok((await anota(BETO, "18/07/1994")).startsWith(`${suyo}16 de mayo de 1992 y ahora tu cumple es el 18 de julio de 1994. `), "alguien sin rol, el suyo");
+  assert.deepEqual(F.getCumple(CUMPLES, BETO), { dia: 18, mes: 7, anio: 1994 });
+});
+
+// What's about oneself, sent answering a message, as WhatsApp brings it (extendedTextMessage, with the message it
+// answers). .genero and .misredes took Claudia for the person when it was hers they answered ("Esa soy yo"), and from
+// someone who isn't an admin, whoever wrote it, and turned it down. Only an admin's .setcumple, .genero and .misredes
+// borrar are for whoever wrote the message, .misredes alone shows theirs to anyone, and .cumple is always one's own.
+test("respondiendo un mensaje, .cumple, .genero y .misredes son lo propio; un admin, con .setcumple y .genero, lo de quien lo escribió", async () => {
+  const CHARLA = "120363000000000063@g.us";
+  const [EMA, FEDE, GABI] = ["300000000000111@lid", "300000000000112@lid", "300000000000113@lid"];
+  const nombres = { [EMA]: "Ema", [FEDE]: "Fede", [GABI]: "Gabi" };
+  cargados.plugins = Object.fromEntries(["cumple.js", "genero.js", "misredes.js"].map((archivo) => [archivo, carpeta[archivo]]));
+  const client = cliente();
+  client.groupMetadata = async (id) => ({ id, subject: "Charla", participants: [{ id: EMA, admin: "admin" }, { id: FEDE, admin: null }, { id: GABI, admin: null }, { id: BOT, admin: "admin" }] });
+  for (const quien of [EMA, FEDE, GABI]) F.initDataDB({ chat: CHARLA, sender: quien, senderJid: "", pushName: nombres[quien] });
+  const { redesPersonaDe } = await import("../lib/redes-persona.js");
+  const responde = async (sender, texto, citado) => {
+    globalThis.enviados = [];
+    const message = { extendedTextMessage: { text: texto, contextInfo: { stanzaId: "CITADO", participant: citado, quotedMessage: { conversation: "anoten lo suyo" } } } };
+    await handleMessage.call(client, { key: { remoteJid: CHARLA, fromMe: false, id: `ABCDEF${String(++numero).padStart(6, "0")}`, participant: sender }, message, messageTimestamp: Math.floor(Date.now() / 1000), pushName: nombres[sender], _upsertType: "notify", _llegada: Date.now() });
+    return globalThis.enviados.map((e) => e.msg?.text).join("\n");
+  };
+  const deQuien = (tiene) => [EMA, FEDE, GABI].filter(tiene).map((quien) => nombres[quien]);
+  // [who writes, what, whose message it answers, whose it ends up being]
+  const casos = [
+    [EMA, ".cumple 20/05/1992", BOT, "Ema"],
+    [EMA, ".cumple 20/05/1992", GABI, "Ema"],
+    [EMA, ".setcumple 20/05/1992", GABI, "Gabi"],
+    [FEDE, ".cumple 20/05/1992", GABI, "Fede"],
+    [FEDE, ".setcumple 20/05/1992", BOT, "Fede"],
+    [EMA, ".genero mujer", BOT, "Ema"],
+    [EMA, ".genero mujer", GABI, "Gabi"],
+    [FEDE, ".genero hombre", BOT, "Fede"],
+    [FEDE, ".setgenero hombre", GABI, "Fede"],
+    [EMA, ".misredes instagram @xuru", BOT, "Ema"],
+    [EMA, ".misredes instagram @xuru", GABI, "Ema"],
+    [FEDE, ".misredes instagram @xuru", GABI, "Fede"],
+  ];
+  for (const [quien, texto, citado, esperado] of casos) {
+    const caso = `${nombres[quien]}, ${texto}, respondiendo a ${nombres[citado] || "Claudia"}`;
+    const contesta = await responde(quien, texto, citado);
+    const anotados = [deQuien((lid) => F.getCumple(CHARLA, lid)), deQuien((lid) => F.getUser(lid).genero), deQuien((lid) => redesPersonaDe(lid, CHARLA).instagram)].flat();
+    assert.deepEqual(anotados, [esperado], `${caso}: ${contesta}`);
+    for (const lid of [EMA, FEDE, GABI]) {
+      F.borrarCumple(CHARLA, lid);
+      F.updateUser(lid, { genero: "" });
+      F.updateUserInGroup(lid, CHARLA, { redes: {} });
+    }
+  }
 });
 
 // .delcumple (plugins/cumple-del.js) is for the admins, as .setcumple: a moderator, or anyone else, gets the

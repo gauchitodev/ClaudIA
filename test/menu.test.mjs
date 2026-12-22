@@ -95,8 +95,8 @@ test("menú: .menu todo trae todo lo que esa persona puede ver, sin repetir", ()
   assert.deepEqual(repetidos(miembro), []);
   assert.deepEqual(
     repetidos(menu({ pedido: "todo", ...OWNER })),
-    ["antecedentes", "reglas", "redes", "enviados"],
-    "solo .antecedentes, .reglas y .redes, que están para todos y como .antecedentes @mención, .reglas set y .redes instagram <link> para admins, y .enviados, que está para admins y como .enviados todo para el owner",
+    ["antecedentes", "reglas", "redes", "cumple", "enviados"],
+    "solo .antecedentes, .reglas, .redes y .cumple, que están para todos y como .antecedentes @mención, .reglas set, .redes instagram <link> y .cumple @mención para admins, y .enviados, que está para admins y como .enviados todo para el owner",
   );
 });
 

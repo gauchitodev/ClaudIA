@@ -122,6 +122,7 @@ export const COMANDOS_QUE_NOMBRAN = [
   ["rango", "rango"],
   ["familia-parentesco", "parentesco"],
   ["genero", "genero", " mujer", null, { isAdmin: true }],
+  ["cumple", "cumple", " 08/10/1997", null, { isAdmin: true }],
   ["misredes", "misredes"],
   ["insta-usuario", "ig"],
 ];

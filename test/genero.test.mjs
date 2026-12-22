@@ -25,9 +25,9 @@ before(async () => {
   F.initDataDB(persona(703, "Caro"));
 });
 // The command as the dispatcher runs it: by sender, with the text, and what it answered.
-async function correr(sender, text, { mentionedJid = [], isAdmin = false, isOwner = false } = {}) {
+async function correr(sender, text, { mentionedJid = [], citado = null, isAdmin = false, isOwner = false } = {}) {
   globalThis.enviados = [];
-  await P.run({ chat: G, sender, senderJid: "", text, mentionedJid, isGroup: true }, { client: conexion.client, text, participants, isAdmin, isOwner });
+  await P.run({ chat: G, sender, senderJid: "", text, mentionedJid, quoted: citado && { sender: citado }, isGroup: true }, { client: conexion.client, text, participants, isAdmin, isOwner });
   return ultimoEnviado()?.msg ?? {};
 }
 const en = (lid) => ({ mentionedJid: [lid] });
@@ -81,6 +81,25 @@ test(".genero @persona: solo un admin (o el owner), a alguien que conozco y que 
   // naming oneself is one's own
   assert.equal((await correr("701@lid", "@701 mujer", en("701@lid"))).text, "✅ Listo: te trato en femenino, y tu perfil lo dice.");
   F.updateUser("701@lid", { genero: "" });
+});
+
+// Answering a message, an admin's is for whoever wrote it; answering Claudia, or from anyone else, it's one's own: she
+// answered "Esa soy yo", and whoever isn't an admin was told an admin sets it.
+test(".genero respondiendo un mensaje: el propio, salvo un admin que responde a otra persona", async () => {
+  const propio = "✅ Listo: te trato en femenino, y tu perfil lo dice.";
+  const [CLAUDIA, sinNada] = [conexion.client.user.lid, "🚻 No tenés el género anotado: me guío por tu nombre. Ponelo con .genero mujer o .genero hombre."];
+  for (const [sender, opciones] of [["701@lid", { citado: CLAUDIA }], ["701@lid", { citado: conexion.client.user.jid }], ["701@lid", { citado: "703@lid" }], ["702@lid", { citado: CLAUDIA, isAdmin: true }], ["702@lid", { citado: "702@lid", isAdmin: true }]]) {
+    const caso = `${sender} respondiendo a ${opciones.citado}`;
+    assert.equal((await correr(sender, "", opciones)).text, sinNada, caso);
+    assert.equal((await correr(sender, "mujer", opciones)).text, propio, caso);
+    assert.deepEqual([Ge.generoDe(sender), Ge.generoDe("703@lid")], ["mujer", ""], caso);
+    assert.equal((await correr(sender, "borrar", opciones)).text, "✅ Listo: te saqué el género; me guío por tu nombre, como siempre.", caso);
+  }
+  for (const rol of [{ isAdmin: true }, { isOwner: true }]) {
+    assert.equal((await correr("702@lid", "mujer", { citado: "703@lid", ...rol })).text, "✅ Listo: a @703 la trato en femenino, y su perfil lo dice.");
+    assert.deepEqual([Ge.generoDe("702@lid"), Ge.generoDe("703@lid")], ["", "mujer"]);
+    F.updateUser("703@lid", { genero: "" });
+  }
 });
 
 test("perfil y rango: Nueva y Veterana y la línea del género; sin nada anotado, como siempre", () => {
