@@ -1,5 +1,5 @@
 import { updateChat } from "../database-functions.js";
-import { canalDelBot, cuanto, olvidarMostrado } from "../lib/canal.js";
+import { cadaEn, canalDelBot, cuanto, olvidarMostrado } from "../lib/canal.js";
 import { leerInterruptor } from "../lib/comandos.js";
 
 // .canalreenviado: how the bot's channel shows in the group, where .mostrarcanal shows it (lib/canal.js): the group's
@@ -7,7 +7,7 @@ import { leerInterruptor } from "../lib/comandos.js";
 //   on: what answers a command and the files, audios too, go out as forwarded from the channel: WhatsApp
 //   labels them «Forwarded» and shows the channel on top;
 //   off: the channel's link at their foot, with its preview;
-//   either way, as many times a day as .mostrarcanal says (lib/canal.js, tocaMostrar);
+//   either way, as often as .mostrarcanal says, and by commands only on what answers one (lib/canal.js, tocaMostrar);
 //   alone: how it stands.
 // It's said and kept even while the group doesn't show the channel, or there's none yet: it holds once there is.
 const plugin = {};
@@ -17,8 +17,8 @@ plugin.onlyAdmin = true;
 
 const como = (reenviado, chat) =>
   reenviado
-    ? `sale como reenviado desde él, con «Forwarded», en lo que contesto a un comando y en los archivos, ${cuanto(chat)}`
-    : `sale como su link, abajo de lo que contesto a un comando y de las fotos, videos y documentos, ${cuanto(chat)}`;
+    ? `sale como reenviado desde él, con «Forwarded», en lo que contesto a un comando${cadaEn(chat) ? "" : " y en los archivos"}, ${cuanto(chat)}`
+    : `sale como su link, abajo de lo que contesto a un comando${cadaEn(chat) ? "" : " y de las fotos, videos y documentos"}, ${cuanto(chat)}`;
 
 plugin.run = async (m, { client, args = [], chat = {}, usedPrefix = ".", isOwner = false }) => {
   const responder = (texto) => client.sendText(m.chat, texto, m);

@@ -96,7 +96,7 @@ export const A_MEDIDA = {
   roles_grupo: () => ({ rol: "mod" }),
   pendientes: () => ({ tipo: "recordatorio", datos: '{"texto":"algo"}', estado: "hecho" }),
   // On, heard and with nothing set as a command sets it: what a restore leaves alone, or does its own way.
-  chats: () => ({ canalVeces: 4, horarioGrupo: "", iniciativa: 0, diarioDesde: 0, apagadoDesde: 0, isBanned: 0, mensajesDesde: 0, mensajesOnDesde: 0, grupoCerradoPorHorario: 0 }),
+  chats: () => ({ canalVeces: 4, canalCada: 3, horarioGrupo: "", iniciativa: 0, diarioDesde: 0, apagadoDesde: 0, isBanned: 0, mensajesDesde: 0, mensajesOnDesde: 0, grupoCerradoPorHorario: 0 }),
 };
 
 // A row for a table with something in every column: what's given, and in the rest a value of the column's type that
@@ -181,7 +181,7 @@ export const rechazo = (t, recibido, opciones = {}) => tropiezo(t, recibido, opc
 // Written here and not taken from the module, so that a table, a column or a kind of pending work nobody said anything
 // of shows: each one either comes with a file or stays as it is, and someone has to say which.
 export const QUEDAN = ["chat_blacklist", "envios_bot", "espias_agentes", "iniciativa_estado", "intervenciones", "tope_avisos", "tope_rondas", "trivia_ia"];
-export const QUEDAN_DEL_CHAT = ["remoteJid", "isBanned", "mentions", "blacklistMode", "mensajesDesde", "mensajesPor", "mensajesOnDesde", "apagadoDesde", "apagadoPor", "grupoCerradoPorHorario", "horarioGrupoFalla", "catalogoMostrado", "catalogoMensaje"];
+export const QUEDAN_DEL_CHAT = ["remoteJid", "isBanned", "mentions", "blacklistMode", "mensajesDesde", "mensajesPor", "mensajesOnDesde", "apagadoDesde", "apagadoPor", "grupoCerradoPorHorario", "horarioGrupoFalla", "catalogoMostrado", "catalogoMensaje", "canalFaltan"];
 export const VIENEN_DEL_CHAT = [
   "adminMode",
   "adultMode",

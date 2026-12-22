@@ -226,10 +226,10 @@ const PARTES = ["stats", "pueblo", "antecedentes", "config", "memoria", "prefere
 const VIENEN_DE_LA_FILA = [
   ...["adminMode", "adultMode", "antiStatus", "antiGroups", "antiChannels", "antiInstagram", "antiTiktok", "antiTelegram", "allAntiLinks", "antiLiveLocation", "antiViewOnce", "antiFlood", "detect", "antiDelete", "welcome"],
   ...["mostrarCanal", "canalReenviado", "games", "casino", "diversion", "convertidores", "reactions", "preguntaDia", "triviaRelampago", "recapSemanal", "charla", "saludos", "saludoCumple", "monedas", "ascensos", "changas"],
-  ...["espias", "encargos", "eco", "compraventa", "catalogoAuto", "mercadosSolos", "mercadosEnHorario", "stickersAuto", "reglas", "plantilla", "redes", "voz", "horarioJuegos", "juegosApagados", "canalVeces", "canalEtiqueta"],
+  ...["espias", "encargos", "eco", "compraventa", "catalogoAuto", "mercadosSolos", "mercadosEnHorario", "stickersAuto", "reglas", "plantilla", "redes", "voz", "horarioJuegos", "juegosApagados", "canalVeces", "canalCada", "canalEtiqueta"],
 ];
 const COMO_SUS_COMANDOS = ["horarioGrupo", "iniciativa", "diarioDesde"];
-const QUEDAN_DE_LA_FILA = ["remoteJid", "isBanned", "mentions", "blacklistMode", "mensajesDesde", "mensajesPor", "mensajesOnDesde", "apagadoDesde", "apagadoPor", "pueblo", "grupoCerradoPorHorario", "horarioGrupoFalla", "catalogoMostrado", "catalogoMensaje"];
+const QUEDAN_DE_LA_FILA = ["remoteJid", "isBanned", "mentions", "blacklistMode", "mensajesDesde", "mensajesPor", "mensajesOnDesde", "apagadoDesde", "apagadoPor", "pueblo", "grupoCerradoPorHorario", "horarioGrupoFalla", "catalogoMostrado", "catalogoMensaje", "canalFaltan"];
 
 test("cada tabla de un grupo se muda con el archivo, se le suma a lo que hay o queda como está en el grupo al que va", (t) => {
   // What the loading goes by is what's written above.
@@ -306,7 +306,7 @@ test("cada columna de la fila del grupo viene con el archivo, se pone como la po
   assert.deepEqual(R.COMO_SUS_COMANDOS, COMO_SUS_COMANDOS);
   // Each group with a value of its own in every column: the ones the filler leaves alike, set here.
   const { deA, deB } = todoLleno();
-  const deAhora = { canalVeces: 6, isBanned: 1, mensajesDesde: 111, mensajesOnDesde: 222, grupoCerradoPorHorario: 1, apagadoDesde: AHORA - HORA };
+  const deAhora = { canalVeces: 6, canalCada: 10, isBanned: 1, mensajesDesde: 111, mensajesOnDesde: 222, grupoCerradoPorHorario: 1, apagadoDesde: AHORA - HORA };
   F.db.prepare(`UPDATE chats SET ${Object.keys(deAhora).map((c) => `"${c}" = @${c}`).join(", ")} WHERE remoteJid = @chat`).run({ ...deAhora, chat: B });
   Object.assign(deB.chats, deAhora);
   const hecho = cargarEnOtro(t, archivoDe(t));

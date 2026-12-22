@@ -109,9 +109,10 @@ test(".podar: se lleva los usos de más de 90 días", () => {
   assert.equal(F.primerDiaUsos(G3), A.claveDia(dia(90)));
 });
 
-test("consistencia: handle-message cuenta el uso una vez, antes de correr el plugin", () => {
-  // Before running: a command that then fails was still used. Once: two plugins sharing a command are one use.
+test("consistencia: handle-message cuenta el uso una vez, antes de correr el plugin, y lo descuenta de los que faltan para el canal", () => {
+  // Before running: a command that then fails was still used. Once: two plugins sharing a command are one use. The
+  // bot's channel, where it goes by commands (.mostrarcanal cada 3, lib/canal.js), goes by those same ones.
   const fuente = fs.readFileSync(path.join(RAIZ, "handle-message.js"), "utf8");
   // Not with the bot switched off in the group (.claudia off): nothing is counted there.
-  assert.match(fuente, /if \(!corrioAlguno && !m\._apagado\) registrarUso\(m\.chat, command\);\s*corrioAlguno = true;\s*await conPermiso\(\(\) => plugin\.run\(/);
+  assert.match(fuente, /if \(!corrioAlguno && !m\._apagado\) \{\s*registrarUso\(m\.chat, command\);\s*descontarComando\(m\.chat\);\s*\}\s*corrioAlguno = true;\s*await conPermiso\(\(\) => plugin\.run\(/);
 });

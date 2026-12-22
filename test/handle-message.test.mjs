@@ -1837,4 +1837,22 @@ test("el despachador: lo que contesta a un comando lleva el canal del bot donde 
   F.updateChat(GRUPO, { mostrarCanal: 0 });
   await llega(client, ANA, ".ecocanal").hecho;
   assert.deepEqual([globalThis.enviados.at(-1).msg.text, canalDe(globalThis.enviados.at(-1))], ["eco", null], "apagado en el grupo, nada");
+
+  // .mostrarcanal cada 3: with one command of every three, of the ones .usos counts. A message that isn't one, a
+  // command the dispatcher stops and a second plugin under the same name take none off.
+  cargados.plugins["eco-canal-otro.js"] = { cmd: ["ecocanal"], run: async () => {} };
+  cargados.plugins["solo-owner.js"] = { cmd: ["soloowner"], onlyOwner: true, run: async () => {} };
+  F.updateChat(GRUPO, { mostrarCanal: 1, canalCada: 3 });
+  t.after(() => F.updateChat(GRUPO, { canalCada: 0, canalFaltan: 0 }));
+  olvidarMostrado();
+  const responde = async (texto) => {
+    globalThis.enviados = [];
+    await llega(client, ANA, texto).hecho;
+    return globalThis.enviados.filter((e) => e.msg?.text).map(canalDe);
+  };
+  const SI = ["Novedades de Claudia"];
+  assert.deepEqual([await responde(".ecocanal"), await responde(".ecocanal")], [SI, [null]]);
+  assert.deepEqual([await responde("che, ¿vieron?"), await responde(".soloowner")], [[], [null]], "ni un mensaje ni un comando rechazado cuentan");
+  assert.equal(F.getChat(GRUPO).canalFaltan, 2);
+  assert.deepEqual([await responde(".ecocanal"), await responde(".ecocanal"), await responde(".ecocanal")], [[null], SI, [null]]);
 });

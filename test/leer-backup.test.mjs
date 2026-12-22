@@ -488,7 +488,7 @@ test("leerBackup: de la fila del grupo, un valor que no es de su columna queda c
   let suya;
   const recibido = archivoDe(t, (b) => {
     b.exec(`DELETE FROM chats`);
-    suya = fila("chats", { remoteJid: A, reglas: "x".repeat(7000), canalVeces: 500, canalEtiqueta: "y".repeat(500), welcome: "sí", plantilla: Buffer.from("bytes"), redes: "r".repeat(20000), games: 7e12, horarioJuegos: Buffer.from("de 8 a 22"), eco: null }, b);
+    suya = fila("chats", { remoteJid: A, reglas: "x".repeat(7000), canalVeces: 500, canalCada: 1001, canalEtiqueta: "y".repeat(500), welcome: "sí", plantilla: Buffer.from("bytes"), redes: "r".repeat(20000), games: 7e12, horarioJuegos: Buffer.from("de 8 a 22"), eco: null }, b);
     fila("chats", { remoteJid: B }, b);
   });
   const { base, afuera } = leer(t, recibido);
@@ -497,10 +497,10 @@ test("leerBackup: de la fila del grupo, un valor que no es de su columna queda c
   // A column's default as the table states it: a number, or a text in either kind of quotes.
   const valorDe = (defecto) => (defecto === null ? null : /^["']/.test(defecto) ? defecto.slice(1, -1) : Number(defecto));
   const comoEmpieza = Object.fromEntries(columnasDe("chats").map((c) => [c.name, valorDe(c.dflt_value)]));
-  const cambiadas = ["reglas", "canalVeces", "canalEtiqueta", "welcome", "plantilla", "redes", "games", "horarioJuegos"];
+  const cambiadas = ["reglas", "canalVeces", "canalCada", "canalEtiqueta", "welcome", "plantilla", "redes", "games", "horarioJuegos"];
   assert.deepEqual(leida, { ...suya, ...Object.fromEntries(cambiadas.map((c) => [c, comoEmpieza[c]])) });
   // A switch that's on from the start is still on, a number is the one it starts at, and a text is none.
-  assert.deepEqual([leida.games, leida.welcome, leida.canalVeces, leida.canalEtiqueta, leida.horarioJuegos, leida.reglas], [1, 0, 4, "", "", comoEmpieza.reglas]);
+  assert.deepEqual([leida.games, leida.welcome, leida.canalVeces, leida.canalCada, leida.canalEtiqueta, leida.horarioJuegos, leida.reglas], [1, 0, 4, 0, "", "", comoEmpieza.reglas]);
   // What the bot left empty stays empty: it isn't a value that doesn't pass.
   assert.equal(leida.eco, null);
   assert.deepEqual(afuera, { chats: 1 });
@@ -508,9 +508,9 @@ test("leerBackup: de la fila del grupo, un valor que no es de su columna queda c
   F.db.prepare(`INSERT INTO chats (remoteJid) VALUES (?)`).run(A);
   const otra = leer(
     t,
-    archivoDe(t, (b) => b.prepare(`UPDATE chats SET canalVeces = -1, canalEtiqueta = ?, reglas = ? WHERE remoteJid = ?`).run("y".repeat(100), "x".repeat(1500), A)),
+    archivoDe(t, (b) => b.prepare(`UPDATE chats SET canalVeces = -1, canalCada = 1000, canalEtiqueta = ?, reglas = ? WHERE remoteJid = ?`).run("y".repeat(100), "x".repeat(1500), A)),
   );
-  assert.deepEqual(otra.base.prepare(`SELECT canalVeces, length(canalEtiqueta) AS etiqueta, length(reglas) AS reglas FROM chats`).all(), [{ canalVeces: -1, etiqueta: 100, reglas: 1500 }]);
+  assert.deepEqual(otra.base.prepare(`SELECT canalVeces, canalCada, length(canalEtiqueta) AS etiqueta, length(reglas) AS reglas FROM chats`).all(), [{ canalVeces: -1, canalCada: 1000, etiqueta: 100, reglas: 1500 }]);
 });
 
 test("leerBackup: de la gente pasa quien tiene un id de persona y algo suyo en el grupo que sea lo que guarda el bot", (t) => {

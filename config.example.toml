@@ -57,8 +57,9 @@ enlace = ""
 # Canal de WhatsApp del bot. En los grupos donde un admin o el dueño puso .mostrarcanal on (viene apagado), lo que el
 # bot contesta a un comando y las fotos, videos y documentos que manda llevan abajo el link del canal
 # (ahí no va el de [tarjetaGrupo]: un mensaje lleva uno solo); con .canalreenviado on, en cambio,
-# salen como reenviados desde él, con «Forwarded». De las dos formas, a lo sumo cuatro
-# veces por día, o las que elijan en el grupo con .mostrarcanal <número>, o siempre (.mostrarcanal siempre). Y es el canal de .redes donde un grupo no cargó uno.
+# salen como reenviados desde él, con «Forwarded». De las dos formas, a lo sumo cuatro veces por día, o las que elijan
+# en el grupo con .mostrarcanal <número>, o una vez cada tantos comandos (.mostrarcanal cada <número>), o siempre
+# (.mostrarcanal siempre). Y es el canal de .redes donde un grupo no cargó uno.
 # .setcanal <link> elige otro sin tocar este archivo, y ese manda sobre este; .rmcanal lo saca y vuelve este. El bot
 # obtiene el ID del canal solo, a partir del link, al conectarse. "nombre" es opcional: si no está, usa el real.
 [canal]

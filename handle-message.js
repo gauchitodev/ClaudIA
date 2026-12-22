@@ -10,6 +10,7 @@ import { permisosDe } from "./lib/roles.js";
 import { metadataDe } from "./lib/cache-grupos.js";
 import { atrasoDeLlegada } from "./lib/tiempo.js";
 import { registrarUso } from "./lib/usos.js";
+import { descontarComando } from "./lib/canal.js";
 import { hooksEnOrden } from "./load-functions.js";
 import { buscarEnGrupo, identidadesDe, esOwnerConfirmado } from "./lib/identidad.js";
 import { anotarPresencia, anotarCierreDe } from "./lib/inactivos.js";
@@ -439,8 +440,12 @@ export async function handleMessage(nMsg) {
       }
 
       // Run the command plugin if the command matched one. The use is counted here, once (lib/usos.js): before running,
-      // because a command that then fails was still used, and two plugins sharing it are a single use.
-      if (!corrioAlguno && !m._apagado) registrarUso(m.chat, command);
+      // because a command that then fails was still used, and two plugins sharing it are a single use. The bot's
+      // channel goes by the same ones, where it shows once every so many (.mostrarcanal cada 3, lib/canal.js).
+      if (!corrioAlguno && !m._apagado) {
+        registrarUso(m.chat, command);
+        descontarComando(m.chat);
+      }
       corrioAlguno = true;
       await conPermiso(() => plugin.run(m, { client: this, text, textoCompleto, args, command, usedPrefix, groupMetadata, participants, isWaAdmin, isAdmin, isMod, rolBot, isBotAdmin, isOwner, user, chat, botSettings }));
     }

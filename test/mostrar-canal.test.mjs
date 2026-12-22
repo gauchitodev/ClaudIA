@@ -22,8 +22,8 @@ const ENLACE = "https://whatsapp.com/channel/0029VaCLAUDIA";
 const DE_CONFIG = { jid: "120363000000000798@newsletter", nombre: "El de config.toml" };
 const CONFIG_ENLACE = "https://whatsapp.com/channel/0029VaDELCONFIG";
 // What .mostrarcanal says carries the channel, as its link (the default) or as forwarded (.canalreenviado on).
-const CON_LINK = "lo que contesto a un comando y las fotos, videos y documentos que mando llevan abajo el link que lo abre, a lo sumo cuatro veces por día (a la mañana, al mediodía, a la tarde y a la noche). Lo que charlo, no. .mostrarcanal off lo saca, .mostrarcanal <número> cambia cuántas veces por día, .mostrarcanal siempre lo pone en todo, y .canalreenviado on lo muestra como reenviado";
-const REENVIADO = "lo que contesto a un comando y los archivos que mando salen como reenviados desde él, con «Forwarded», a lo sumo cuatro veces por día (a la mañana, al mediodía, a la tarde y a la noche). Lo que charlo, no. .mostrarcanal off lo saca, .mostrarcanal <número> cambia cuántas veces por día, .mostrarcanal siempre lo pone en todo, y .canalreenviado off lo cambia por su link";
+const CON_LINK = "lo que contesto a un comando y las fotos, videos y documentos que mando llevan abajo el link que lo abre, a lo sumo cuatro veces por día (a la mañana, al mediodía, a la tarde y a la noche). Lo que charlo, no. .mostrarcanal off lo saca, .mostrarcanal <número> elige cuántas veces por día, .mostrarcanal cada <número> elige cada cuántos comandos, .mostrarcanal siempre lo pone en todo, y .canalreenviado on lo muestra como reenviado";
+const REENVIADO = "lo que contesto a un comando y los archivos que mando salen como reenviados desde él, con «Forwarded», a lo sumo cuatro veces por día (a la mañana, al mediodía, a la tarde y a la noche). Lo que charlo, no. .mostrarcanal off lo saca, .mostrarcanal <número> elige cuántas veces por día, .mostrarcanal cada <número> elige cada cuántos comandos, .mostrarcanal siempre lo pone en todo, y .canalreenviado off lo cambia por su link";
 const ritmoReal = {};
 const canalConfigReal = configuracion.canalConfig;
 
@@ -56,7 +56,7 @@ beforeEach(() => {
   F.db.prepare(`DELETE FROM canal_etiqueta`).run();
   conexion.canal = null;
   configuracion.canalConfig = { enlace: "", nombre: "" };
-  for (const chat of [GRUPO, OTRO, PRIVADO]) F.updateChat(chat, { mostrarCanal: 0, canalVeces: 4, canalReenviado: 0, canalEtiqueta: "" });
+  for (const chat of [GRUPO, OTRO, PRIVADO]) F.updateChat(chat, { mostrarCanal: 0, canalVeces: 4, canalCada: 0, canalReenviado: 0, canalEtiqueta: "" });
 });
 
 // The channel a sent message goes out as forwarded from, by its id, or null.
@@ -232,6 +232,104 @@ test(".mostrarcanal siempre: en todo y a cualquier hora, como link o como reenvi
   assert.equal(salen(marca), 2, "y vuelve a las cuatro");
 });
 
+// .mostrarcanal cada 3: once every so many commands, in between the four a day and everything.
+test(".mostrarcanal cada <número>: cada cuántos comandos, también lo prende; es una sola elección con las veces por día y siempre, y apagado se acuerda", async () => {
+  C.MOSTRAR_CANAL.siempre = false;
+  C.guardarCanal({ enlace: ENLACE, ...CANAL });
+  const client = clienteDelOwner();
+  const admin = (texto, chat = GRUPO) => correr(plugin, client, chat, texto, { isOwner: false });
+  const elegido = () => (({ mostrarCanal, canalCada, canalVeces }) => [mostrarCanal, canalCada, canalVeces])(F.getChat(GRUPO));
+  const COMO_CAMBIA = "Lo que charlo, no. .mostrarcanal off lo saca, .mostrarcanal <número> elige cuántas veces por día, .mostrarcanal cada <número> elige cada cuántos comandos, .mostrarcanal siempre lo pone en todo, y .canalreenviado";
+  assert.equal(await admin("cada 3"), `📣 Listo: en este grupo muestro el canal *${CANAL.nombre}*: lo que contesto a un comando lleva abajo el link que lo abre, una vez cada 3 comandos. ${COMO_CAMBIA} on lo muestra como reenviado.`);
+  assert.deepEqual(elegido(), [1, 3, 4], "apagado, también lo prende");
+  assert.equal(await admin("Cada 10 comandos."), "📣 Listo: en este grupo muestro el canal una vez cada 10 comandos.");
+  assert.equal(await admin("cada 10"), `📣 Ya estaba así: en este grupo muestro el canal *${CANAL.nombre}*, una vez cada 10 comandos.`);
+  assert.equal(await admin("cada 1000"), "📣 Listo: en este grupo muestro el canal una vez cada 1000 comandos.");
+  assert.equal(await admin("cada 1"), "📣 Listo: en este grupo muestro el canal una vez por comando.");
+  for (const mal of ["cada", "cada tres", "cada 0", "cada -3", "cada 1001"]) {
+    assert.equal(await admin(mal), "Decime cada cuántos comandos, con un número del 1 al 1000: .mostrarcanal cada 3.", mal);
+    assert.deepEqual(elegido(), [1, 1, 4], `${mal}: no cambia nada`);
+  }
+  assert.equal(await correr(plugin, client, PRIVADO, "cada 3"), "📣 Se prende grupo por grupo: mandá .mostrarcanal cada 3 en el grupo.");
+  // A number alone is times a day, though it's the one there was before going by commands.
+  assert.match(await admin("4"), /^📣 Listo: en este grupo muestro el canal a lo sumo cuatro veces por día/);
+  assert.deepEqual(elegido(), [1, 0, 4]);
+  await admin("cada 5");
+  assert.equal(await admin("siempre"), "📣 Listo: en este grupo muestro el canal siempre, a cualquier hora.");
+  assert.deepEqual(elegido(), [1, 0, -1]);
+  await admin("cada 5");
+  F.updateChat(GRUPO, { canalReenviado: 1 });
+  assert.equal(
+    await admin(),
+    `📣 En este grupo muestro el canal *${CANAL.nombre}* (${ENLACE}): lo que contesto a un comando sale como reenviado desde él, con «Forwarded», una vez cada 5 comandos. ${COMO_CAMBIA} off lo cambia por su link.`,
+    "siempre, que era lo de antes, se vuelve a ofrecer",
+  );
+  assert.equal(await admin("off"), "📣 Listo: en este grupo ya no muestro el canal.");
+  assert.match(await admin("on"), /una vez cada 5 comandos/, "se acuerda");
+  // How it looks, by commands: only what answers one.
+  const como = (texto) => correr(Reenviado, client, GRUPO, texto, { isOwner: false });
+  assert.equal(await como(), "📣 En este grupo el canal sale como reenviado desde él, con «Forwarded», en lo que contesto a un comando, una vez cada 5 comandos. .canalreenviado off lo cambia.");
+  assert.equal(await como("off"), "📣 Listo: en este grupo el canal sale como su link, abajo de lo que contesto a un comando, una vez cada 5 comandos.");
+});
+
+// Each command as the dispatcher runs it (handle-message.js): counted first, and then what it answers.
+test("con .mostrarcanal cada 3, el canal va con un comando de cada tres, a cualquier hora y en un solo mensaje; si el que le toca no lo puede llevar, con el siguiente", () => {
+  C.MOSTRAR_CANAL.siempre = false;
+  C.guardarCanal({ enlace: ENLACE, ...CANAL });
+  const ahora = new Date(2026, 11, 14, 3).getTime(); // by the day, none before seven
+  const texto = { text: "hola" };
+  for (const modo of [0, 1]) {
+    for (const g of [GRUPO, OTRO]) F.updateChat(g, { mostrarCanal: 1, canalReenviado: modo, canalCada: 3 });
+    C.olvidarMostrado();
+    const lleva = (contenido) => Boolean(modo ? reenviado(contenido) : marca(contenido));
+    const manda = (chat, contenido, deComando = true) => lleva(C.conCanal(chat, contenido, { deComando, ahora }));
+    const comando = (chat, ...respuestas) => {
+      C.descontarComando(chat);
+      return respuestas.map((r) => manda(chat, r));
+    };
+    const deA = (n, chat = GRUPO) => Array.from({ length: n }, () => comando(chat, texto)[0]);
+    assert.deepEqual(deA(8), [true, false, false, true, false, false, true, false], `modo ${modo}: el primero, y después uno de cada tres`);
+    assert.equal(F.getChat(GRUPO).canalFaltan, 2, "en la base: un reinicio no empieza de nuevo");
+    assert.deepEqual(deA(2, OTRO), [true, false], "cada grupo con su cuenta");
+    assert.equal(manda(GRUPO, { image: { url: "tapa.png" }, caption: "El Eco" }, false), false);
+    assert.equal(comando(GRUPO, texto)[0], false);
+    assert.deepEqual(comando(GRUPO, texto, { image: { url: "a.png" }, caption: "una foto" }, texto), [true, false, false], "un comando que manda varios mensajes lo lleva en uno");
+    assert.deepEqual(deA(2), [false, false]);
+    assert.deepEqual(comando(GRUPO, { sticker: Buffer.from("s") }), [false]);
+    assert.equal(manda(GRUPO, { image: { url: "tapa.png" }, caption: "El Eco" }, false), false, "un archivo que el bot manda por su cuenta no lo lleva, aunque le toque");
+    assert.deepEqual(comando(GRUPO, { image: { url: "a.png" }, caption: "una foto" }), [true], "y el turno del sticker queda para lo que contesta el comando siguiente");
+    C.olvidarMostrado(GRUPO);
+    assert.deepEqual([GRUPO, OTRO].map((g) => F.getChat(g).canalFaltan), [0, 2], "que un grupo lo vea de nuevo no toca la cuenta de otro");
+  }
+  // Settings that came from another group, with more left than what it waits for now.
+  F.updateChat(GRUPO, { canalReenviado: 0, canalCada: 3, canalFaltan: 80 });
+  const quedan = () => {
+    C.descontarComando(GRUPO);
+    return F.getChat(GRUPO).canalFaltan;
+  };
+  assert.deepEqual([quedan(), quedan(), quedan(), quedan()], [2, 1, 0, 0]);
+  // By the day, the commands don't count; and where the channel is off, the group's link on a file goes by the day.
+  F.updateChat(GRUPO, { canalCada: 0, canalFaltan: 2 });
+  assert.equal(quedan(), 2);
+  F.updateChat(GRUPO, { mostrarCanal: 0, canalCada: 3 });
+  C.olvidarMostrado();
+  const a = (hora) => new Date(2026, 11, 14, hora).getTime();
+  assert.deepEqual([a(3), a(9), a(10), a(13)].map((cuando) => C.tocaMostrar(GRUPO, cuando)), [false, true, false, true]);
+});
+
+test("descontarComando no lanza si la base falla: el comando corre igual", (t) => {
+  const errores = [];
+  t.mock.method(console, "error", (...a) => errores.push(a.join(" ")));
+  F.updateChat(GRUPO, { mostrarCanal: 1, canalCada: 3, canalFaltan: 2 });
+  F.db.exec(`CREATE TEMP TRIGGER falla_canal BEFORE UPDATE ON chats BEGIN SELECT RAISE(ABORT, 'falla de prueba'); END`);
+  try {
+    C.descontarComando(GRUPO);
+  } finally {
+    F.db.exec(`DROP TRIGGER falla_canal`);
+  }
+  assert.deepEqual([errores, F.getChat(GRUPO).canalFaltan], [["[canal] no se pudo contar un comando: falla de prueba"], 2]);
+});
+
 // WhatsApp doesn't deliver a message with the ads' card, and says nothing: nothing the bot sends may carry one.
 test("lo que arma Baileys con el link: un texto común con su vista previa, sin tarjeta de anuncio ni marca de reenviado", async () => {
   const { generateWAMessageContent } = await import("@whiskeysockets/baileys");
@@ -333,7 +431,7 @@ test(".mostrarcanal: el interruptor de los admins y el owner, grupo por grupo y 
   assert.equal(await mostrarcanal(client, OTRO, ENLACE), alSetcanal);
   assert.equal(await mostrarcanal(client, OTRO, `on ${ENLACE}`), alSetcanal);
   assert.deepEqual([pedidos, C.canalGuardado(), F.getChat(OTRO).mostrarCanal], [[], null, 0]);
-  const uso = "Usá .mostrarcanal on o .mostrarcanal off en un grupo, o .mostrarcanal <número> para elegir cuántas veces por día, o .mostrarcanal siempre para que salga en todo; sin nada, te digo cómo está. El canal se elige con .setcanal <link del canal>.";
+  const uso = "Usá .mostrarcanal on o .mostrarcanal off en un grupo, o .mostrarcanal <número> para elegir cuántas veces por día, o .mostrarcanal cada <número> para que salga una vez cada tantos comandos, o .mostrarcanal siempre para que salga en todo; sin nada, te digo cómo está. El canal se elige con .setcanal <link del canal>.";
   assert.equal(await mostrarcanal(client, GRUPO, "prendelo"), uso);
   assert.equal(await mostrarcanal(client, GRUPO, "https://chat.whatsapp.com/ABCDEF123"), uso, "el link de un grupo no es un canal");
   assert.equal(await mostrarcanal(client, GRUPO, "off"), "📣 Listo: en este grupo ya no muestro el canal.");
@@ -491,6 +589,9 @@ test(".mostrarcanal on: su propia respuesta ya lleva el link, aunque el grupo lo
   assert.equal(await responder("on"), `📣 Listo: en este grupo muestro el canal *${CANAL.nombre}*: ${CON_LINK}.\n\n📣 ${ENLACE}`);
   assert.equal(globalThis.enviados.at(-1).msg.linkPreview?.title, CANAL.nombre, "con su vista previa");
   assert.equal(await responder("on"), `📣 Ya estaba así: en este grupo muestro el canal *${CANAL.nombre}*, a lo sumo cuatro veces por día (a la mañana, al mediodía, a la tarde y a la noche).`, "ya prendido, la cuenta sigue: el link acaba de salir");
+  assert.equal(await responder("cada 3"), `📣 Listo: en este grupo muestro el canal una vez cada 3 comandos.\n\n📣 ${ENLACE}`, "y al pasar a ir por comandos");
+  assert.equal(await responder("cada 3"), `📣 Ya estaba así: en este grupo muestro el canal *${CANAL.nombre}*, una vez cada 3 comandos.`);
+  assert.equal(await responder("cada 30"), `📣 Listo: en este grupo muestro el canal una vez cada 30 comandos.\n\n📣 ${ENLACE}`, "aunque le faltaran comandos");
 });
 
 // An admin who isn't the owner switches it as the owner does, and is told the channel is the owner's to choose.
@@ -502,7 +603,7 @@ test(".mostrarcanal, de un admin que no es el owner: lo prende y lo apaga, y el 
   assert.equal(await admin("on"), `📣 Listo, prendido en este grupo, pero todavía no hay canal: ${ELIGE_EL_OWNER} y empieza a salir.`);
   assert.equal(F.getChat(GRUPO).mostrarCanal, 1);
   assert.equal(await admin(ENLACE), "📣 El canal lo elige el owner del bot con .setcanal <link del canal>; .mostrarcanal on u off lo muestra o no en cada grupo.");
-  assert.equal(await admin("prendelo"), "Usá .mostrarcanal on o .mostrarcanal off en un grupo, o .mostrarcanal <número> para elegir cuántas veces por día, o .mostrarcanal siempre para que salga en todo; sin nada, te digo cómo está. El canal lo elige el owner del bot con .setcanal <link del canal>.");
+  assert.equal(await admin("prendelo"), "Usá .mostrarcanal on o .mostrarcanal off en un grupo, o .mostrarcanal <número> para elegir cuántas veces por día, o .mostrarcanal cada <número> para que salga una vez cada tantos comandos, o .mostrarcanal siempre para que salga en todo; sin nada, te digo cómo está. El canal lo elige el owner del bot con .setcanal <link del canal>.");
   C.guardarCanal({ enlace: ENLACE, ...CANAL });
   assert.equal(await admin(), `📣 En este grupo muestro el canal *Novedades de Claudia* (${ENLACE}): ${CON_LINK}.`);
   F.updateChat(GRUPO, { canalReenviado: 1 });

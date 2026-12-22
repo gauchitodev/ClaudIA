@@ -2,7 +2,7 @@ import { rolesPorPersona } from "../lib/roles.js";
 import { apagadosDe } from "../lib/juegos-apagados.js";
 import { MODOS_VOZ } from "../lib/voz.js";
 import { limiteEnPalabras } from "../lib/antiflood.js";
-import { MOSTRAR_CANAL, etiquetaDelCanal } from "../lib/canal.js";
+import { MOSTRAR_CANAL, cuanto, etiquetaDelCanal } from "../lib/canal.js";
 
 const plugin = {};
 plugin.cmd = ["config"];
@@ -11,13 +11,17 @@ plugin.botAdmin = true;
 plugin.onlyAdmin = true;
 
 plugin.run = async (m, { client, groupMetadata, chat }) => {
-  const { isBanned, adminMode, adultMode, antiGroups, antiChannels, allAntiLinks, antiInstagram, antiTiktok, antiTelegram, antiLiveLocation, antiViewOnce, antiFlood, games, welcome, detect, antiDelete: del, reactions, mentions, mostrarCanal, canalVeces, canalReenviado, canalEtiqueta, preguntaDia, triviaRelampago, changas, espias, encargos, pueblo, eco, recapSemanal, horarioJuegos, casino, diversion, convertidores, compraventa, charla, saludos, saludoCumple, monedas, ascensos, horarioGrupo, horarioGrupoFalla, reglas, iniciativa, antiStatus, stickersAuto, voz, catalogoAuto, mercadosSolos, mercadosEnHorario } = chat;
+  const { isBanned, adminMode, adultMode, antiGroups, antiChannels, allAntiLinks, antiInstagram, antiTiktok, antiTelegram, antiLiveLocation, antiViewOnce, antiFlood, games, welcome, detect, antiDelete: del, reactions, mentions, mostrarCanal, canalVeces, canalCada, canalReenviado, canalEtiqueta, preguntaDia, triviaRelampago, changas, espias, encargos, pueblo, eco, recapSemanal, horarioJuegos, casino, diversion, convertidores, compraventa, charla, saludos, saludoCumple, monedas, ascensos, horarioGrupo, horarioGrupoFalla, reglas, iniciativa, antiStatus, stickersAuto, voz, catalogoAuto, mercadosSolos, mercadosEnHorario } = chat;
   // Once per person, as .roles: someone with a role under each of their ids came out twice. And as the group lists
   // them: a role under a number that moved on named whoever had it before.
   const roles = rolesPorPersona(m.chat, groupMetadata?.participants);
   const conRol = (rol) => [...roles].filter(([, r]) => r === rol).map(([id]) => `@${id.split("@")[0]}`);
   const admins = conRol("admin");
   const mods = conRol("mod");
+  // What carries the bot's channel and how often, where it's on, as .mostrarcanal chose it: once every so many commands,
+  // and then only what answers one, or by the day.
+  const canalPorDia = canalVeces === MOSTRAR_CANAL.SIEMPRE ? "siempre" : `hasta ${canalVeces} ${canalVeces === 1 ? "vez" : "veces"} por día`;
+  const delCanal = mostrarCanal && canalCada ? `lo que contesto a comandos, ${cuanto(m.chat)}` : `lo que contesto a comandos y en los archivos${mostrarCanal ? `, ${canalPorDia}` : ""}`;
 
   // Each ✅/❌ names the command that switches it, and the line under the heading says how: some fifteen named none,
   // so "❌ Bot reacciona" gave no way to know it was .reacciones (test/modo.test.mjs).
@@ -57,7 +61,7 @@ ${stickersAuto ? "✅" : "❌"} Stickers por su cuenta (.respuestastickers)
 ${welcome ? "✅" : "❌"} Welcome - Bye (.welcome)
 ${detect ? "✅" : "❌"} Alertas de grupo (.detect)
 ${mentions ? "✅" : "❌"} Uso de .tagall y ht (.menciones, solo el owner)
-${mostrarCanal ? "✅" : "❌"} El canal del bot en lo que contesto a comandos y en los archivos${mostrarCanal ? canalVeces === MOSTRAR_CANAL.SIEMPRE ? ", siempre" : `, hasta ${canalVeces} ${canalVeces === 1 ? "vez" : "veces"} por día` : ""} (.mostrarcanal)
+${mostrarCanal ? "✅" : "❌"} El canal del bot en ${delCanal} (.mostrarcanal)
 ${canalReenviado ? "✅" : "❌"} El canal como reenviado, con «Forwarded», en vez de su link (.canalreenviado)
 📣 Arriba de lo reenviado desde el canal: ${canalEtiqueta ? `«${canalEtiqueta}»` : etiquetaDelCanal() ? `«${etiquetaDelCanal()}», el de todos los grupos` : "su nombre"} (.setcanaltag)
 ${del ? "✅" : "❌"} Anti Eliminar Mensajes (.antieliminar)

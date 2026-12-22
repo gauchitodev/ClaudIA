@@ -1,5 +1,5 @@
 import { updateChat } from "../database-functions.js";
-import { MOSTRAR_CANAL, canalConEnlace, canalDelBot, codigoDeCanal, cuanto, gruposConCanal, nombreDeCanal, olvidarMostrado, queLleva, reenviadoEn, vecesEn } from "../lib/canal.js";
+import { MOSTRAR_CANAL, cadaEn, canalConEnlace, canalDelBot, codigoDeCanal, cuanto, gruposConCanal, nombreDeCanal, olvidarMostrado, queLleva, reenviadoEn, vecesEn } from "../lib/canal.js";
 import { leerEntero, leerInterruptor, limpiarPalabra } from "../lib/comandos.js";
 import { nombreDeGrupo } from "../lib/cache-grupos.js";
 
@@ -9,6 +9,8 @@ import { nombreDeGrupo } from "../lib/cache-grupos.js";
 //   shows from when there is one;
 //   .mostrarcanal 6, in the group: how many times a day it shows there, up to MOSTRAR_CANAL.MAX (four unless they
 //   chose), and switches it on; 0 is off;
+//   .mostrarcanal cada 3, in the group: once every so many commands, up to MOSTRAR_CANAL.CADA_MAX, at any hour, and
+//   switches it on. The word is what tells it from three times a day;
 //   .mostrarcanal siempre, in the group: on everything that can carry it, at any hour, and switches it on;
 //   .mostrarcanal alone: how it stands, in the group there, and by private (the owner's alone) which channel and in
 //   which groups.
@@ -28,7 +30,8 @@ plugin.run = async (m, { client, args = [], chat = {}, usedPrefix = ".", isOwner
   // What carries it in the group, and how to change how it looks.
   const comoVa = () => {
     const cambiar = reenviadoEn(m.chat) ? `${usedPrefix}canalreenviado off lo cambia por su link` : `${usedPrefix}canalreenviado on lo muestra como reenviado`;
-    return `${queLleva(m.chat)}. Lo que charlo, no. ${usedPrefix}mostrarcanal off lo saca, ${usedPrefix}mostrarcanal <número> cambia cuántas veces por día${vecesEn(m.chat) === MOSTRAR_CANAL.SIEMPRE ? "" : `, ${usedPrefix}mostrarcanal siempre lo pone en todo`}, y ${cambiar}.`;
+    const yaSiempre = !cadaEn(m.chat) && vecesEn(m.chat) === MOSTRAR_CANAL.SIEMPRE;
+    return `${queLleva(m.chat)}. Lo que charlo, no. ${usedPrefix}mostrarcanal off lo saca, ${usedPrefix}mostrarcanal <número> elige cuántas veces por día, ${usedPrefix}mostrarcanal cada <número> elige cada cuántos comandos${yaSiempre ? "" : `, ${usedPrefix}mostrarcanal siempre lo pone en todo`}, y ${cambiar}.`;
   };
 
   if (args.some((a) => codigoDeCanal(a))) {
@@ -56,22 +59,31 @@ plugin.run = async (m, { client, args = [], chat = {}, usedPrefix = ".", isOwner
     return responder(`📣 El canal del bot es ${canalConEnlace(canal)}. ${donde}`);
   }
 
-  // A number is how many times a day ("1" would read as on), and "siempre", every time.
+  // A number is how many times a day ("1" would read as on); after "cada", how many commands; and "siempre", every time.
   const siempre = limpiarPalabra(args[0]) === "siempre";
+  const porComandos = limpiarPalabra(args[0]) === "cada";
+  const cada = porComandos ? leerEntero(args[1]) : null;
+  if (porComandos && !(cada >= 1 && cada <= MOSTRAR_CANAL.CADA_MAX)) {
+    return responder(`Decime cada cuántos comandos, con un número del 1 al ${MOSTRAR_CANAL.CADA_MAX}: ${usedPrefix}mostrarcanal cada 3.`);
+  }
   const veces = siempre ? MOSTRAR_CANAL.SIEMPRE : leerEntero(args[0]);
   if (veces > MOSTRAR_CANAL.MAX) return responder(`Es mucho: lo puedo mostrar hasta ${MOSTRAR_CANAL.MAX} veces por día.`);
-  const prender = siempre || (veces === null ? leerInterruptor(args[0]) : veces > 0);
+  const prender = siempre || porComandos || (veces === null ? leerInterruptor(args[0]) : veces > 0);
   if (prender === null) {
-    return responder(`Usá ${usedPrefix}mostrarcanal on o ${usedPrefix}mostrarcanal off en un grupo, o ${usedPrefix}mostrarcanal <número> para elegir cuántas veces por día, o ${usedPrefix}mostrarcanal siempre para que salga en todo; sin nada, te digo cómo está. ${SE_ELIGE}.`);
+    return responder(`Usá ${usedPrefix}mostrarcanal on o ${usedPrefix}mostrarcanal off en un grupo, o ${usedPrefix}mostrarcanal <número> para elegir cuántas veces por día, o ${usedPrefix}mostrarcanal cada <número> para que salga una vez cada tantos comandos, o ${usedPrefix}mostrarcanal siempre para que salga en todo; sin nada, te digo cómo está. ${SE_ELIGE}.`);
   }
-  if (!enGrupo) return responder(`📣 Se prende grupo por grupo: mandá ${usedPrefix}mostrarcanal ${siempre ? "siempre" : veces ?? (prender ? "on" : "off")} en el grupo.`);
+  if (!enGrupo) {
+    const pedido = siempre ? "siempre" : porComandos ? `cada ${cada}` : veces ?? (prender ? "on" : "off");
+    return responder(`📣 Se prende grupo por grupo: mandá ${usedPrefix}mostrarcanal ${pedido} en el grupo.`);
+  }
   if (!prender) {
     if (estaba) updateChat(m.chat, { mostrarCanal: 0 });
     return responder(estaba ? "📣 Listo: en este grupo ya no muestro el canal." : "📣 Ya estaba así: en este grupo no muestro el canal.");
   }
-  const cambia = veces !== null && veces !== vecesEn(m.chat);
+  // On alone keeps what they had chosen. By commands and by the day are one choice: the last one goes.
+  const cambia = porComandos ? cada !== cadaEn(m.chat) : veces !== null && (veces !== vecesEn(m.chat) || cadaEn(m.chat) > 0);
   if (!estaba || cambia) {
-    updateChat(m.chat, { mostrarCanal: 1, ...(cambia && { canalVeces: veces }) });
+    updateChat(m.chat, { mostrarCanal: 1, ...(cambia && (porComandos ? { canalCada: cada } : { canalCada: 0, canalVeces: veces })) });
     olvidarMostrado(m.chat); // this very answer shows how it looks
   }
   if (!canal) return responder(`📣 ${estaba ? "Ya estaba prendido" : "Listo, prendido"} en este grupo, pero todavía no hay canal: ${ELEGIR} y empieza a salir.`);
