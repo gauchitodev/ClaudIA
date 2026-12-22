@@ -120,7 +120,7 @@ export GYP_DEFINES="android_ndk_path=''"
 npm ci
 ```
 
-Sin esa variable la instalación corta con un error de `android_ndk_path`. En Linux alcanza con `npm ci`. La compilación en Termux tarda unos minutos.
+Sin esa variable la instalación corta con un error de `android_ndk_path`, y un `npm ci` que falla no deja ningún paquete instalado, tampoco los que había. La variable dura lo que la sesión de Termux: en una nueva hay que definirla otra vez. En Linux alcanza con `npm ci`. La compilación en Termux tarda unos minutos.
 
 better-sqlite3 va en la 13, que en Termux compila con esta misma receta. Como usa N-API, lo compilado sigue andando aunque un `pkg upgrade` cambie la versión de Node. Si algún día se cambia de versión, probar primero en Termux: cada tablet la vuelve a compilar al actualizar.
 
@@ -184,7 +184,7 @@ Android duerme a Termux si no se le avisa. Lo que usamos en la tablet:
 
 4. Opcional, para ver la batería con `.bat` y en `.estado`, y para que el bot te avise por privado cuando le queda menos del 10 % sin cargar, o cargando pero bajando igual porque el cargador no da abasto (y de nuevo con menos del 5 %): `pkg install termux-api` y la app **Termux:API**, también de F-Droid (cada fuente firma sus versiones distinto, así que tiene que venir del mismo lugar que Termux).
 
-`npm start` corre `start-process.js`, que relanza el bot solo si se cae. Si se cae apenas arranca (por ejemplo, si el código nuevo usa un paquete que no está instalado porque faltó el `npm ci`), espera cada vez más entre intentos, hasta 5 minutos, para no llenar el log. Ojo con el log: tiene volcados de las claves de la sesión de Baileys, así que no lo compartas entero.
+`npm start` corre `start-process.js`, que relanza el bot solo si se cae. Si se cae apenas arranca (por ejemplo, si el código nuevo usa un paquete que no está instalado porque faltó el `npm ci`), espera cada vez más entre intentos, hasta 5 minutos, para no llenar el log. Y si los paquetes instalados no son los que pide `package-lock.json`, dice cuáles y con qué comandos se instalan. Ojo con el log: tiene volcados de las claves de la sesión de Baileys, así que no lo compartas entero.
 
 ### Actualizar
 

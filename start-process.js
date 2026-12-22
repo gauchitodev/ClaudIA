@@ -1,5 +1,6 @@
 import { join } from "path";
 import { setupPrimary, fork } from "cluster";
+import { revisarTrasCaida } from "./lib/paquetes.js";
 import { proximoReinicio } from "./lib/reinicio.js";
 import { crearCopiaDeMemoria } from "./lib/relevo-memoria.js";
 import { crearCopiaDelRegistro } from "./lib/relevo-registro.js";
@@ -52,6 +53,8 @@ function start(file) {
     }
     console.log(`Reiniciando proceso en ${Math.round(espera / 1000)} s (se cayó al arrancar ${fallos} ${fallos === 1 ? "vez" : "veces"} seguidas)...`);
     setTimeout(() => start(file), espera);
+    // If it's for want of a package, which one and how to install them. The next attempt doesn't wait for it.
+    revisarTrasCaida(import.meta.dirname);
   });
 }
 start("main.js");

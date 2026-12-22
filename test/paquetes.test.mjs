@@ -3,9 +3,11 @@ import assert from "node:assert/strict";
 import fs from "fs";
 import os from "os";
 import path from "path";
+import { spawn } from "child_process";
+import { once } from "events";
 import { fileURLToPath } from "url";
-import { nodosQue } from "./helpers.mjs";
-import { paquetesDesparejos, cualesNoCoinciden, avisoDePaquetes, revisarAlArrancar } from "../lib/paquetes.js";
+import { copiarSupervisor, nodosQue } from "./helpers.mjs";
+import { paquetesDesparejos, cualesNoCoinciden, avisoDePaquetes, avisoDeCaida, revisarAlArrancar } from "../lib/paquetes.js";
 
 // lib/paquetes.js: whether the installed packages are the ones package-lock.json asks for. Each test has a checkout of
 // its own in a folder: a lock with the packages it asks for, and node_modules with the ones installed.
@@ -144,4 +146,62 @@ test("paquetes: main.js los revisa al arrancar, una vez, antes de conectarse", a
   const main = fs.readFileSync(fileURLToPath(new URL("../main.js", import.meta.url)), "utf8");
   assert.equal((await nodosQue('Program > ExpressionStatement > CallExpression[callee.name="revisarAlArrancar"]', main)).length, 1);
   assert.equal((await nodosQue('CallExpression[callee.name="revisarAlArrancar"]', main)).length, 1);
+});
+
+// ---------- main.js dies as it starts ----------
+
+test("paquetes: si el bot se cae al arrancar, cuáles son y los comandos que los instalan, con el de Termux solo en Termux", () => {
+  const toml = { nombre: "@iarna/toml", instalado: null, pide: "2.2.5" };
+  const dicho = (termux) => avisoDeCaida([toml], "/data/home/mis bots/ClaudIA", termux).split("\n");
+  const [que, fin] = [
+    "El bot se cae al arrancar, y los paquetes instalados no son los que pide package-lock.json: @iarna/toml 2.2.5 sin instalar. Se instalan con:",
+    "Cuando termine (en Termux tarda unos minutos), el bot arranca solo en el próximo intento, o con npm start si lo cortaste. Si npm ci da un error, no quedó ninguno instalado: hay que resolver ese error y correrlo de nuevo.",
+  ];
+  assert.deepEqual(dicho(true), [que, "", '  cd "/data/home/mis bots/ClaudIA"', "  export GYP_DEFINES=\"android_ndk_path=''\"", "  npm ci", "", fin]);
+  assert.deepEqual(dicho(false), [que, "", '  cd "/data/home/mis bots/ClaudIA"', "  npm ci", "", fin]);
+});
+
+// The real start-process.js in that checkout, with a main.js of the test's, until it ends: everything the two write in
+// the terminal. alDecir is called with it each time there's more.
+async function correrSupervisor(carpeta, main, alDecir = () => {}) {
+  copiarSupervisor(carpeta);
+  fs.writeFileSync(path.join(carpeta, "main.js"), main);
+  const supervisor = spawn(process.execPath, ["start-process.js"], { cwd: carpeta, timeout: 15_000 });
+  let dicho = "";
+  for (const salida of [supervisor.stdout, supervisor.stderr]) {
+    salida.setEncoding("utf8").on("data", (texto) => {
+      dicho += texto;
+      alDecir(dicho);
+    });
+  }
+  const [codigo] = await once(supervisor, "close");
+  assert.equal(codigo, 0, `el supervisor no terminó solo:\n${dicho}`);
+  return dicho;
+}
+
+// As an install was on 2026-12-21, without @iarna/toml: main.js stopped at its first import, ahead of its own check.
+test("paquetes: con start-process.js de verdad, si a main.js le falta uno para arrancar, dice cómo instalarlo, y una vez instalado arranca solo", async (t) => {
+  const carpeta = fs.realpathSync(checkout(t, { pide: { "node_modules/el-que-falta": { version: "2.2.5" } }, propios: ["el-que-falta"] }));
+  const lugar = path.join(carpeta, "node_modules/el-que-falta");
+  const aviso = `⚠️ ${avisoDeCaida([{ nombre: "el-que-falta", instalado: null, pide: "2.2.5" }], carpeta)}\n`;
+  const dicho = await correrSupervisor(carpeta, 'import "el-que-falta";\nconsole.log("arranqué");\nprocess.exit(0);\n', (hastaAhora) => {
+    if (!hastaAhora.includes(aviso) || fs.existsSync(lugar)) return;
+    fs.mkdirSync(lugar, { recursive: true });
+    fs.writeFileSync(path.join(lugar, "index.js"), "");
+    fs.writeFileSync(path.join(lugar, "package.json"), JSON.stringify({ name: "el-que-falta", version: "2.2.5", exports: "./index.js" }));
+  });
+  assert.equal(dicho.split(aviso).length - 1, 1, dicho);
+  assert.ok(dicho.indexOf("ERR_MODULE_NOT_FOUND") < dicho.indexOf(aviso), "después de la traza, que es donde se mira");
+  assert.ok(dicho.includes("arranqué"));
+});
+
+test("paquetes: con start-process.js de verdad, si main.js se cae por otra cosa, no dice nada de los paquetes", async (t) => {
+  const carpeta = checkout(t, { pide: { "node_modules/pino": { version: "10.3.1" } }, propios: ["pino"], instalados: { "node_modules/pino": "10.3.1" } });
+  const dicho = await correrSupervisor(
+    carpeta,
+    'import fs from "fs";\nconst marca = new URL("./ya-arranco", import.meta.url);\nif (fs.existsSync(marca)) process.exit(0);\nfs.writeFileSync(marca, "");\nthrow new Error("me caigo por otra cosa");\n',
+  );
+  assert.match(dicho, /me caigo por otra cosa/);
+  assert.match(dicho, /Reiniciando proceso en 1 s/);
+  assert.doesNotMatch(dicho, /package-lock|npm ci/);
 });

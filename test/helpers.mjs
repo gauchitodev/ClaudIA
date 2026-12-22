@@ -63,7 +63,7 @@ export const ultimoEnviado = () => globalThis.enviados[globalThis.enviados.lengt
 export function copiarSupervisor(dir) {
   const raiz = path.join(import.meta.dirname, "..");
   fs.mkdirSync(path.join(dir, "lib"), { recursive: true });
-  for (const archivo of ["start-process.js", "lib/reinicio.js", "lib/relevo-memoria.js", "lib/relevo-registro.js", "lib/contexto-chat.js", "lib/comandos.js", "lib/plugins-cargados.js"]) {
+  for (const archivo of ["start-process.js", "lib/paquetes.js", "lib/reinicio.js", "lib/relevo-memoria.js", "lib/relevo-registro.js", "lib/contexto-chat.js", "lib/comandos.js", "lib/plugins-cargados.js"]) {
     fs.copyFileSync(path.join(raiz, archivo), path.join(dir, archivo));
   }
   fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ type: "module" }));
