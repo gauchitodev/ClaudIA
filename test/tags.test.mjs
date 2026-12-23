@@ -22,11 +22,11 @@ before(async () => {
 });
 beforeEach(() => {
   F.db.exec(`DELETE FROM tags_personas`);
-  F.updateChat(G, { tags: 1, mentions: 1 });
+  F.updateChat(G, { tags: 1, tagsSoloAdmins: 0, tagsSacarse: 1, mentions: 1 });
 });
 async function correr(sender, command, text = "", { quien = null, citado = null, isAdmin = false, isOwner = false } = {}) {
   globalThis.enviados = [];
-  const m = { chat: G, sender, senderJid: "", text, mentionedJid: quien ? [quien] : [], quoted: citado && { sender: citado }, isGroup: true };
+  const m = { chat: G, sender, senderJid: "", text, mentionedJid: [quien || []].flat(), quoted: citado && { sender: citado }, isGroup: true };
   await P.run(m, { client: conexion.client, text, command, participants, chat: F.getChat(G), isAdmin, isOwner });
   assert.equal(globalThis.enviados.length, 1);
   return ultimoEnviado().msg;
@@ -75,13 +75,13 @@ test(".tag: uno nuevo que se parece a otro del grupo entra y lo avisa; el que ya
   assert.doesNotMatch((await correr(DANI, "tag", "#php")).text, /👀/);
 });
 
-test(".tag con otra persona: se ven sus tags, nadie se los pone, y solo un admin se los saca, nombrándola", async () => {
+test(".tag con otra persona: se ven sus tags, y solo un admin se los pone o se los saca, nombrándola", async () => {
   await correr(ANA, "tag", "#backend #node");
   const aAna = { quien: ANA };
   assert.deepEqual(await correr(CARO, "tag", "@701", aAna), { text: "🔖 Los tags de Anita: #backend #node" });
   assert.equal((await correr(CARO, "tag", "", { citado: ANA })).text, "🔖 Los tags de Anita: #backend #node");
-  assert.match((await correr(BETO, "tag", "@701 #php", { ...aAna, isAdmin: true })).text, /^🔖 Los tags se los pone cada uno/);
-  assert.match((await correr(CARO, "tag", "borrar #node @701", aAna)).text, /se los saca un admin/);
+  assert.equal((await correr(CARO, "tag", "@701 #php", aAna)).text, "🔖 Los tags de otra persona los pone un admin. Los tuyos, con .tag #tag");
+  assert.equal((await correr(CARO, "tag", "borrar #node @701", aAna)).text, "🔖 Los tags de otra persona los saca un admin. Los tuyos, con .tag borrar #tag");
   // answering her message, it's one's own
   assert.match((await correr(BETO, "tag", "borrar #node", { citado: ANA, isAdmin: true })).text, /^❌ Ese tag no lo tenés/);
   assert.deepEqual(tagsDe(ANA), ["backend", "node"]);
@@ -90,7 +90,7 @@ test(".tag con otra persona: se ven sus tags, nadie se los pone, y solo un admin
 });
 
 test(".tags: los del grupo con cuántos, sin los de quien se fue, que los recupera si vuelve", async () => {
-  assert.match((await correr(ANA, "tags")).text, /^🔖 Todavía nadie se puso tags/);
+  assert.match((await correr(ANA, "tags")).text, /^🔖 Todavía nadie tiene tags/);
   repartir();
   assert.deepEqual((await correr(ANA, "tags")).text.split("\n").filter((l) => l.startsWith("• ")), ["• #backend — 2", "• #frontend — 2", "• #php — 2", "• #node — 1"]);
   assert.deepEqual(gente(T.buscarPorTags(G, "#cobol", { participants: [...participants, { id: SE_FUE }] }).texto), ["Elio"]);
@@ -158,4 +158,58 @@ test(".tags on|off: de los admins; apagados no anda nada más, el perfil no los 
   assert.doesNotMatch(textoPerfil(G, ANA, F.getUser(ANA)).texto, /🔖/);
   assert.match((await correr(BETO, "tags", "on", { isAdmin: true })).text, /^🔖 Tags prendidos/);
   assert.deepEqual(tagsDe(ANA), ["backend", "node"]);
+});
+
+test(".tag #tag @persona, de un admin: se lo pone a una o a varias y las arroba; quien ya lo tenía o no tiene lugar va aparte", async () => {
+  const admin = { isAdmin: true };
+  assert.deepEqual(await correr(BETO, "tag", "#backend #node @701", { ...admin, quien: ANA }), { text: "🔖 Listo: @701 tiene ahora #backend #node.", mentions: [ANA] });
+  T.ponerTags(G, DANI, Array.from({ length: 10 }, (_, i) => `#tema${i}x`).join(" "));
+  assert.deepEqual(await correr(BETO, "tag", "#Back-End @701 @702 @703 @704", { ...admin, quien: [ANA, BETO, CARO, DANI] }), {
+    text: "🔖 Listo: @702 y @703 tienen ahora #backend.\n\n🔖 Ya tenía #backend: Anita.\n\n❌ Son hasta 10 tags por persona, y no le entra a Dani. Sacale alguno con .tag borrar #tag @persona.",
+    mentions: [BETO, CARO],
+  });
+  assert.deepEqual([tagsDe(BETO), tagsDe(CARO), tagsDe(DANI).length], [["backend"], ["backend"], 10]);
+  assert.match((await correr(BETO, "tag", "#back @703", { ...admin, quien: CARO })).text, /ya hay #backend \(3 personas\).*\.tag borrar #back @persona y \.tag #backend @persona$/);
+  // answering a message, it's one's own
+  await correr(BETO, "tag", "#php", { ...admin, citado: ANA });
+  assert.deepEqual([tagsDe(ANA), tagsDe(BETO)], [["backend", "node"], ["backend", "php"]]);
+  // nobody who isn't in the group, and nobody at all then
+  assert.match((await correr(BETO, "tag", "#rust @701 @705", { ...admin, quien: [ANA, SE_FUE] })).text, /^❌ Alguien de los que nombraste no está en el grupo/);
+  assert.deepEqual([tagsDe(ANA), tagsDe(SE_FUE)], [["backend", "node"], []]);
+  assert.match((await correr(BETO, "tag", "#rust @bot", { ...admin, quien: "bot@lid" })).text, /Esa soy yo/);
+  assert.equal((await correr(BETO, "tag", "borrar #backend @701 @704", { ...admin, quien: [ANA, DANI] })).text, "🔖 Listo: le saqué #backend a Anita.\nDani no tiene ese tag.");
+});
+
+test(".tags soloadmins y .tags sacarse: de los admins, cada una por su lado, y dicen cómo están", async () => {
+  const admin = { isAdmin: true };
+  await correr(ANA, "tag", "#backend");
+  assert.equal((await correr(ANA, "tags", "soloadmins")).text, "🔖 En este grupo cada uno se pone sus tags, y los admins también se los ponen a otros. Un admin lo cambia con .tags soloadmins on.");
+  await correr(ANA, "tags", "soloadmins on");
+  await correr(ANA, "tags", "sacarse off");
+  assert.deepEqual([F.getChat(G).tagsSoloAdmins, F.getChat(G).tagsSacarse], [0, 1], "quien no es admin no las cambia");
+  assert.equal((await correr(BETO, "tags", "soloadmins quizás", admin)).text, "Usá .tags soloadmins on o .tags soloadmins off.");
+
+  // only the admins put them on; each one still takes theirs off
+  assert.match((await correr(BETO, "tags", "solo admins on", admin)).text, /^🔖 Listo\. En este grupo los tags los ponen solo los admins/);
+  assert.match((await correr(BETO, "tags", "soloadmins on", admin)).text, /^🔖 Ya estaba así/);
+  assert.equal((await correr(ANA, "tag", "#node")).text, T.SOLO_ADMINS.poner);
+  assert.deepEqual(tagsDe(ANA), ["backend"], "los que había quedan");
+  assert.match((await correr(CARO, "tag")).text, /los pone un admin: pedile el tuyo\. Sacate con/);
+  await correr(BETO, "tag", "#node @701", { ...admin, quien: ANA });
+  await correr(BETO, "tag", "#php", admin);
+  assert.deepEqual([tagsDe(ANA), tagsDe(BETO)], [["backend", "node"], ["php"]]);
+  assert.match((await correr(ANA, "tag", "borrar #node")).text, /^🔖 Listo, te saqué #node/);
+
+  // and with the other one off, not even that
+  await correr(BETO, "tags", "sacarse off", admin);
+  for (const cual of ["#backend", "todo"]) assert.equal((await correr(ANA, "tag", `borrar ${cual}`)).text, T.SOLO_ADMINS.sacar);
+  assert.deepEqual(tagsDe(ANA), ["backend"]);
+  assert.match((await correr(BETO, "tag", "borrar #php", admin)).text, /te saqué #php/);
+  assert.match((await correr(BETO, "tag", "borrar #backend @701", { ...admin, quien: ANA })).text, /le saqué #backend a Anita/);
+
+  // on its own: they put them on and can't take them off
+  await correr(BETO, "tags", "soloadmins off", admin);
+  assert.match((await correr(ANA, "tag", "#backend")).text, /^🔖 Listo/);
+  assert.equal((await correr(ANA, "tag", "borrar #backend")).text, T.SOLO_ADMINS.sacar);
+  assert.match((await correr(ANA, "tag", "#back")).text, /pedile a un admin que te saque #back\.$/);
 });

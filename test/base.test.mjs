@@ -103,6 +103,7 @@ test("migra los grupos sin el interruptor de la diversión: apagada en los de co
   assert.equal(F.getChat("nuevo@g.us").diversion, 1);
   assert.equal(F.getChat("nuevo@g.us").compraventa, 1, "y un grupo nuevo, con la compraventa prendida");
   assert.equal(F.getChat("nuevo@g.us").tags, 1, "y con los tags");
+  assert.deepEqual([F.getChat("nuevo@g.us").tagsSoloAdmins, F.getChat("nuevo@g.us").tagsSacarse], [0, 1], "que cada uno se pone y se saca");
   assert.equal(F.getChat("nuevo@g.us").mostrarCanal, 0, "y sin el canal del bot");
 });
 
