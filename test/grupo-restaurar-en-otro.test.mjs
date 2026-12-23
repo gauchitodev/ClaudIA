@@ -110,7 +110,7 @@ const SIN_DESTINO = "🗄️ Decime primero en qué grupo lo cargo: *.restaurarg
 const QUE_SE_MUDA = "las stats, el pueblo, los antecedentes, la configuración, lo que sé y lo que cada uno eligió";
 const CONFIRMAR = "Para cargarlo, mandame *.restaurargrupo confirmar* en los próximos 5 minutos. Con *.restaurargrupo cancelar* lo descarto.";
 const TAMBIEN_EN_OTRO = "También lo podés cargar en otro grupo tuyo, donde entra lo que se muda de un grupo a otro y no todo: *.restaurargrupo en* te los lista.";
-const NO_VIENE = "⚠️ No viene lo que estaba en juego (apuestas, lotería, changas, encargos y sobres de espías), ni la actividad, el diario, las publicaciones y los stickers: eso es del grupo del backup.";
+const NO_VIENE = "⚠️ No viene lo que estaba en juego (apuestas, lotería, changas, encargos y sobres de espías), ni la actividad, el diario, las publicaciones, los tags y los stickers: eso es del grupo del backup.";
 const encabezado = (titulo, trae) => [`🗄️ *${titulo}*`, `Es del ${cuando()}, hecho con la versión v9.9.9.`, "", trae].join("\n");
 // What loading the small group's file into another one would do: its stats, and nothing else.
 const SOLO_STATS = (destino) =>
@@ -205,7 +205,7 @@ test(".restaurargrupo en <número>: dice qué pasaría en ese grupo sin cambiar 
     [
       NUMERO_ANA,
       [
-        encabezado(`Backup de Ventas del barrio, para cargar en ${NUEVO}`, "Trae 64 datos del grupo, lo de 2 personas y 0 stickers."),
+        encabezado(`Backup de Ventas del barrio, para cargar en ${NUEVO}`, "Trae 65 datos del grupo, lo de 2 personas y 0 stickers."),
         `*${NUEVO}* es otro grupo, así que no vuelve todo: entra lo que se muda de un grupo a otro. Traería:`,
         "📊 Las stats de 2 personas (mensajes, rango, UruCoins, aura, ranking del mes, rachas, laburos, inventario y cumpleaños), en lugar de las de ese grupo: 1 persona que tiene stats ahí y no en el backup queda en cero.",
         "🏘️ El pueblo *Villa Vieja* (fundado en 1900), con su banco (1 plazo fijo y 2 préstamos), 2 empresas, sus elecciones y el número de *El Eco*. Reemplaza al pueblo de ese grupo, *Villa Nueva*, con su banco, 1 empresa y sus elecciones.",

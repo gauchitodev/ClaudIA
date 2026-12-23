@@ -94,6 +94,7 @@ export const A_MEDIDA = {
   servicios: () => ({ ref: "{}", opciones: "[]" }),
   banco_remates: () => ({ ref: "{}" }),
   roles_grupo: () => ({ rol: "mod" }),
+  tags_personas: () => ({ tag: `tag${cuenta}`, nombre: `tag-${cuenta}` }),
   pendientes: () => ({ tipo: "recordatorio", datos: '{"texto":"algo"}', estado: "hecho" }),
   // On, heard and with nothing set as a command sets it: what a restore leaves alone, or does its own way.
   chats: () => ({ canalVeces: 4, canalCada: 3, horarioGrupo: "", iniciativa: 0, diarioDesde: 0, apagadoDesde: 0, isBanned: 0, mensajesDesde: 0, mensajesOnDesde: 0, grupoCerradoPorHorario: 0 }),
@@ -484,6 +485,8 @@ export function mudanza(ahora = AHORA) {
   ]) {
     ins("alertas_compraventa", { chat, usuario, palabra, creada: 33 });
   }
+  ins("tags_personas", { chat: A, usuario: BETO, tag: "backend", nombre: "back-end", creado: 33 });
+  ins("tags_personas", { chat: B, usuario: DANI, tag: "node", nombre: "node", creado: 33 });
   ins("espias_agentes", { chat: A, usuario: ANA, jid: "", emoji: "🐊", desde: 34 });
   ins("espias_agentes", { chat: B, usuario: DANI, jid: "", emoji: "🦊", desde: 35 });
   return { empresas, bienes, servicios, prestamos, remate, evento, mercado, mercadoAlla, eventoAca, empresaAca, changa };

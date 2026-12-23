@@ -122,6 +122,7 @@ export function ponerAlDia(db) {
       diversion BOOLEAN DEFAULT 1, -- whether the fun commands run in the group (plugin.diversion; .diversion, .modo compraventa turns it off)
       convertidores BOOLEAN DEFAULT 1, -- whether the stickers and converters run in the group (plugin.convertidores; .convertidores, the same)
       compraventa BOOLEAN DEFAULT 1, -- whether the marketplace runs in the group: its commands (plugin.compraventa), #vendo and the loose sales (plugins/_compraventa.js); .compraventa, .modo amigos turns it off and .modo compraventa on
+      tags BOOLEAN DEFAULT 1, -- whether people put tags on themselves in the group and look each other up by them (.tag, .tags; .tags off, lib/tags.js)
       mostrarCanal BOOLEAN DEFAULT 0, -- whether what answers a command and the files carry the bot's channel in the group (.mostrarcanal, an admin's or the owner's; lib/canal.js)
       canalReenviado BOOLEAN DEFAULT 0, -- how: as forwarded from the channel («Forwarded»), or else its link at their foot (.canalreenviado)
       canalVeces INTEGER DEFAULT 4, -- how many times a day at most (.mostrarcanal 6), or -1 for every time (.mostrarcanal siempre; lib/canal.js, MOSTRAR_CANAL)
@@ -164,9 +165,10 @@ export function ponerAlDia(db) {
   // diary of the group (.diario), whether she posts group changas on her own (.changas), whether the secret missions are
   // played there (.espias), whether she hands out urgent errands (.encargos), whether the group is a town (.pueblo),
   // whether its paper goes out (.eco), since when and by whom the bot is switched off there (.claudia off), and whether
-  // and how it shows the bot's channel (.mostrarcanal, .canalreenviado, .setcanaltag), on databases that already exist.
+  // and how it shows the bot's channel (.mostrarcanal, .canalreenviado, .setcanaltag), and whether its people's tags are
+  // on (.tags), on databases that already exist.
   const columnasChats = db.prepare(`PRAGMA table_info(chats)`).all().map((c) => c.name);
-  for (const [columna, definicion] of [["preguntaDia", "BOOLEAN DEFAULT 0"], ["triviaRelampago", "BOOLEAN DEFAULT 0"], ["recapSemanal", "BOOLEAN DEFAULT 1"], ["horarioJuegos", 'TEXT DEFAULT ""'], ["charla", "BOOLEAN DEFAULT 1"], ["saludos", "BOOLEAN DEFAULT 1"], ["monedas", "BOOLEAN DEFAULT 1"], ["ascensos", "BOOLEAN DEFAULT 1"], ["reglas", 'TEXT DEFAULT ""'], ["plantilla", 'TEXT DEFAULT ""'], ["horarioGrupo", 'TEXT DEFAULT ""'], ["grupoCerradoPorHorario", "BOOLEAN DEFAULT 0"], ["casino", "BOOLEAN DEFAULT 1"], ["iniciativa", "BOOLEAN DEFAULT 0"], ["horarioGrupoFalla", "INTEGER DEFAULT 0"], ["antiLiveLocation", "BOOLEAN DEFAULT 0"], ["antiViewOnce", "BOOLEAN DEFAULT 0"], ["antiFlood", "BOOLEAN DEFAULT 0"], ["redes", 'TEXT DEFAULT "{}"'], ["voz", 'TEXT DEFAULT ""'], ["stickersAuto", "BOOLEAN DEFAULT 1"], ["juegosApagados", 'TEXT DEFAULT "[]"'], ["catalogoAuto", "BOOLEAN DEFAULT 1"], ["catalogoMostrado", "INTEGER DEFAULT 0"], ["catalogoMensaje", 'TEXT DEFAULT ""'], ["mercadosSolos", "BOOLEAN DEFAULT 0"], ["mercadosEnHorario", "BOOLEAN DEFAULT 0"], ["diarioDesde", "INTEGER DEFAULT 0"], ["changas", "BOOLEAN DEFAULT 0"], ["espias", "BOOLEAN DEFAULT 0"], ["encargos", "BOOLEAN DEFAULT 0"], ["pueblo", "BOOLEAN DEFAULT 0"], ["eco", "BOOLEAN DEFAULT 1"], ["apagadoDesde", "INTEGER DEFAULT 0"], ["apagadoPor", 'TEXT DEFAULT ""'], ["mensajesDesde", "INTEGER DEFAULT 0"], ["mensajesPor", 'TEXT DEFAULT ""'], ["mensajesOnDesde", "INTEGER DEFAULT 0"], ["compraventa", "BOOLEAN DEFAULT 1"], ["mostrarCanal", "BOOLEAN DEFAULT 0"], ["canalReenviado", "BOOLEAN DEFAULT 0"], ["canalEtiqueta", 'TEXT DEFAULT ""'], ["canalVeces", "INTEGER DEFAULT 4"], ["canalCada", "INTEGER DEFAULT 0"], ["canalFaltan", "INTEGER DEFAULT 0"]]) {
+  for (const [columna, definicion] of [["preguntaDia", "BOOLEAN DEFAULT 0"], ["triviaRelampago", "BOOLEAN DEFAULT 0"], ["recapSemanal", "BOOLEAN DEFAULT 1"], ["horarioJuegos", 'TEXT DEFAULT ""'], ["charla", "BOOLEAN DEFAULT 1"], ["saludos", "BOOLEAN DEFAULT 1"], ["monedas", "BOOLEAN DEFAULT 1"], ["ascensos", "BOOLEAN DEFAULT 1"], ["reglas", 'TEXT DEFAULT ""'], ["plantilla", 'TEXT DEFAULT ""'], ["horarioGrupo", 'TEXT DEFAULT ""'], ["grupoCerradoPorHorario", "BOOLEAN DEFAULT 0"], ["casino", "BOOLEAN DEFAULT 1"], ["iniciativa", "BOOLEAN DEFAULT 0"], ["horarioGrupoFalla", "INTEGER DEFAULT 0"], ["antiLiveLocation", "BOOLEAN DEFAULT 0"], ["antiViewOnce", "BOOLEAN DEFAULT 0"], ["antiFlood", "BOOLEAN DEFAULT 0"], ["redes", 'TEXT DEFAULT "{}"'], ["voz", 'TEXT DEFAULT ""'], ["stickersAuto", "BOOLEAN DEFAULT 1"], ["juegosApagados", 'TEXT DEFAULT "[]"'], ["catalogoAuto", "BOOLEAN DEFAULT 1"], ["catalogoMostrado", "INTEGER DEFAULT 0"], ["catalogoMensaje", 'TEXT DEFAULT ""'], ["mercadosSolos", "BOOLEAN DEFAULT 0"], ["mercadosEnHorario", "BOOLEAN DEFAULT 0"], ["diarioDesde", "INTEGER DEFAULT 0"], ["changas", "BOOLEAN DEFAULT 0"], ["espias", "BOOLEAN DEFAULT 0"], ["encargos", "BOOLEAN DEFAULT 0"], ["pueblo", "BOOLEAN DEFAULT 0"], ["eco", "BOOLEAN DEFAULT 1"], ["apagadoDesde", "INTEGER DEFAULT 0"], ["apagadoPor", 'TEXT DEFAULT ""'], ["mensajesDesde", "INTEGER DEFAULT 0"], ["mensajesPor", 'TEXT DEFAULT ""'], ["mensajesOnDesde", "INTEGER DEFAULT 0"], ["compraventa", "BOOLEAN DEFAULT 1"], ["mostrarCanal", "BOOLEAN DEFAULT 0"], ["canalReenviado", "BOOLEAN DEFAULT 0"], ["canalEtiqueta", 'TEXT DEFAULT ""'], ["canalVeces", "INTEGER DEFAULT 4"], ["canalCada", "INTEGER DEFAULT 0"], ["canalFaltan", "INTEGER DEFAULT 0"], ["tags", "BOOLEAN DEFAULT 1"]]) {
     if (!columnasChats.includes(columna)) {
       db.exec(`ALTER TABLE chats ADD COLUMN ${columna} ${definicion}`);
       console.log(`🟢 Migración: columna '${columna}' agregada a la tabla chats`);
@@ -1537,6 +1539,18 @@ export function ponerAlDia(db) {
       palabra TEXT NOT NULL,
       creada INTEGER NOT NULL,
       PRIMARY KEY (chat, usuario, palabra)
+    )
+  `);
+  // The tags each one put on themselves in a group (.tag, lib/tags.js): "tag" is what it's found by, "nombre" how it's
+  // shown.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS tags_personas (
+      chat TEXT NOT NULL,
+      usuario TEXT NOT NULL,
+      tag TEXT NOT NULL,
+      nombre TEXT NOT NULL,
+      creado INTEGER NOT NULL,
+      PRIMARY KEY (chat, usuario, tag)
     )
   `);
   db.exec(`

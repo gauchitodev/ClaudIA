@@ -281,7 +281,7 @@ function vistaEnOtro(destino, leido, trae, q, ahora) {
     encabezado(`Backup de ${nombrar(leido.info.nombre, leido.info.grupo)}, para cargar en ${destino}`, leido, trae, ahora).join("\n"),
     `*${destino}* es otro grupo, así que no vuelve todo: entra lo que se muda de un grupo a otro. Traería:`,
     ...partes,
-    `⚠️ No viene lo que estaba en juego (apuestas, lotería, changas, encargos y sobres de espías), ni la actividad, el diario, las publicaciones y los stickers: eso es del grupo del backup. En *${destino}* queda como está todo lo demás, y también si estoy prendida o apagada, si el pueblo está prendido${puebloQueQueda(q.puebloPrendido)}, lo que el dueño del bot configuró ahí y quiénes pidieron ser espías.${q.pueblo ? " Los plazos del pueblo siguen desde donde iban el día del backup." : ""}`,
+    `⚠️ No viene lo que estaba en juego (apuestas, lotería, changas, encargos y sobres de espías), ni la actividad, el diario, las publicaciones, los tags y los stickers: eso es del grupo del backup. En *${destino}* queda como está todo lo demás, y también si estoy prendida o apagada, si el pueblo está prendido${puebloQueQueda(q.puebloPrendido)}, lo que el dueño del bot configuró ahí y quiénes pidieron ser espías.${q.pueblo ? " Los plazos del pueblo siguen desde donde iban el día del backup." : ""}`,
     `Antes te mando un backup de cómo está *${destino}* ahora, por si querés volver. ${comoConfirmar()}`,
   ].join("\n\n");
 }

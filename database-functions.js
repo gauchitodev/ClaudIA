@@ -2166,6 +2166,36 @@ export function quitarAlertasDe(chat, usuario) {
   return db.prepare(`DELETE FROM alertas_compraventa WHERE chat = ? AND usuario = ?`).run(chat, usuario).changes;
 }
 
+// ===================== Tags =====================
+// Each one's in a group (.tag, lib/tags.js), in the order they were put on.
+export function tagsDeUsuario(chat, usuario) {
+  return db.prepare(`SELECT tag, nombre FROM tags_personas WHERE chat = ? AND usuario = ? ORDER BY creado, rowid`).all(chat, usuario);
+}
+
+export function tagsDelChat(chat) {
+  return db.prepare(`SELECT usuario, tag, nombre FROM tags_personas WHERE chat = ? ORDER BY creado, rowid`).all(chat);
+}
+
+// [{ tag, nombre }]: one the group already has goes by the name it has there.
+export function agregarTags(chat, usuario, tags) {
+  const comoSeLlama = db.prepare(`SELECT nombre FROM tags_personas WHERE chat = ? AND tag = ? ORDER BY creado, rowid LIMIT 1`);
+  const poner = db.prepare(`INSERT OR IGNORE INTO tags_personas (chat, usuario, tag, nombre, creado) VALUES (?, ?, ?, ?, ?)`);
+  db.transaction(() => {
+    for (const { tag, nombre } of tags) poner.run(chat, usuario, tag, comoSeLlama.get(chat, tag)?.nombre ?? nombre, Date.now());
+  })();
+}
+
+export function quitarTags(chat, usuario, tags) {
+  const quitar = db.prepare(`DELETE FROM tags_personas WHERE chat = ? AND usuario = ? AND tag = ?`);
+  db.transaction(() => {
+    for (const tag of tags) quitar.run(chat, usuario, tag);
+  })();
+}
+
+export function quitarTagDelChat(chat, tag) {
+  return db.prepare(`DELETE FROM tags_personas WHERE chat = ? AND tag = ?`).run(chat, tag).changes;
+}
+
 // ===================== Compraventa: calificaciones =====================
 // One per rated person and month: an existing one for this month is replaced. Returns { actualizada }.
 export function guardarCalificacion(chat, de, para, estrellas, comentario, desdeMs, ahora = Date.now()) {

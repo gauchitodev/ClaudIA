@@ -246,6 +246,8 @@ _Para todos. Se abre con `.menu extras`, `.menu varios`, `.menu herramientas`._
 | `.recap` 📅 | Resumen de la semana en curso; el domingo a la noche sale solo, si el grupo no lo apagó. |
 | `.perfil @mención` 👤 | Tu ficha en el grupo: rango y rol, antigüedad, coins, laburo, racha, ranking, duelos, pareja y familia, cumple, redes, reputación, publicaciones, ítems y apodo; con @mención, la de otra persona. |
 | `.misredes instagram @usuario` 🔗 | Tus redes en tu perfil de este grupo (Instagram, X, TikTok, Threads, Bluesky, Mastodon, Discord…), por usuario o por link; .misredes las muestra, .misredes @mención las de otro y .misredes borrar instagram la saca. |
+| `.tag #backend #node` 🔖 | Ponete tags en este grupo, hasta 10, para que te encuentren; .tag muestra los tuyos, .tag @mención los de otro y .tag borrar #node saca uno (.tag borrar todo, todos). |
+| `.tags #backend #node` 🔖 | Quiénes del grupo tienen los dos tags; #backend o #frontend, alguno; #backend -#php, el primero sin el segundo. Van por nombre y sin arrobar; con --alias, por apodo; con --numero, por número; con --nametag (admins), arrobados. Sin nada, los tags que hay y cuánta gente tiene cada uno. |
 | `.rango` 🎖️ | Tu rango por antigüedad y actividad; .rangos muestra la escalera y .toprangos, los de rango más alto del grupo con sus días y mensajes (con nombres o numeros al final, por nombre de WhatsApp o por número). |
 | `.conteo` 🏆 | Los 10 que más hablan en el grupo y, abajo, los que más hablaron de los que ya no están: por apodo y sin arrobar; con nombres o numeros al final, por nombre de WhatsApp o por número. Si lo pide un admin o moderador sin nada más, arroba a los que están (con alias, no). |
 | `.nota <algo>` 🧠 | Anotale a Claudia un dato o chiste del grupo (también .recordá que &lt;algo&gt;); .notas las lista y .notas borrar &lt;número&gt; saca una. |
@@ -380,6 +382,7 @@ _Para moderadores y admins. Se abre con `.menu config`, `.menu configuracion`, `
 | `.monedas on\|off` 🪙 | Economía de UruCoins del grupo. |
 | `.ascensos on\|off` 🎖️ | Avisos de ascenso de rango. |
 | `.compraventa on\|off` 🏷️ | Publicar y buscar ventas (.vendo, #vendo, .catalogo, .avisame…) y calificar a quien te vendió (.calificar, .reputacion). Viene prendida; .modo amigos la apaga y .modo compraventa la prende. |
+| `.tags on\|off` 🔖 | Los tags que cada uno se pone con .tag. Vienen prendidos; apagarlos no borra los que hay. Con .tags borrar #tag le sacás uno a todo el grupo, y con .tag borrar #tag @mención, a una persona. |
 | `.modo compraventa\|amigos` ⚙️ | Apaga o prende todo eso de una, según el tipo de grupo. |
 | `.catalogoauto on\|off` 🛒 | En modo compraventa, el catálogo con los teléfonos sale solo cada 4 horas, de 11 a 21, si el grupo estuvo escribiendo. |
 | `.mercadosauto on\|off` ⚽ | Los mercados que abro sola un día antes de cada partido de Peñarol o Nacional; vienen apagados. |

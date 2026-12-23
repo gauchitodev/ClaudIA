@@ -384,6 +384,9 @@ const MAL_HECHAS = [
   ["diario_grupo", "un día larguísimo", { texto: "x".repeat(2000) }],
   ["alertas_compraventa", "una palabra de dos letras", { palabra: "ab" }],
   ["alertas_compraventa", "una palabra con arroba", { palabra: "@59899000001" }],
+  ["tags_personas", "un tag larguísimo", { nombre: "x".repeat(200) }],
+  ["tags_personas", "un tag con arroba", { nombre: "a@59899000001" }],
+  ["tags_personas", "un tag de varias líneas", { nombre: "a\nb" }],
   ["publicaciones", "un texto larguísimo", { texto: "x".repeat(5000) }],
   ["roles_grupo", "un rol que no existe", { rol: "dueño" }],
 ];

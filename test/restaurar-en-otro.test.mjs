@@ -226,7 +226,7 @@ const PARTES = ["stats", "pueblo", "antecedentes", "config", "memoria", "prefere
 const VIENEN_DE_LA_FILA = [
   ...["adminMode", "adultMode", "antiStatus", "antiGroups", "antiChannels", "antiInstagram", "antiTiktok", "antiTelegram", "allAntiLinks", "antiLiveLocation", "antiViewOnce", "antiFlood", "detect", "antiDelete", "welcome"],
   ...["mostrarCanal", "canalReenviado", "games", "casino", "diversion", "convertidores", "reactions", "preguntaDia", "triviaRelampago", "recapSemanal", "charla", "saludos", "saludoCumple", "monedas", "ascensos", "changas"],
-  ...["espias", "encargos", "eco", "compraventa", "catalogoAuto", "mercadosSolos", "mercadosEnHorario", "stickersAuto", "reglas", "plantilla", "redes", "voz", "horarioJuegos", "juegosApagados", "canalVeces", "canalCada", "canalEtiqueta"],
+  ...["espias", "encargos", "eco", "compraventa", "tags", "catalogoAuto", "mercadosSolos", "mercadosEnHorario", "stickersAuto", "reglas", "plantilla", "redes", "voz", "horarioJuegos", "juegosApagados", "canalVeces", "canalCada", "canalEtiqueta"],
 ];
 const COMO_SUS_COMANDOS = ["horarioGrupo", "iniciativa", "diarioDesde"];
 const QUEDAN_DE_LA_FILA = ["remoteJid", "isBanned", "mentions", "blacklistMode", "mensajesDesde", "mensajesPor", "mensajesOnDesde", "apagadoDesde", "apagadoPor", "pueblo", "grupoCerradoPorHorario", "horarioGrupoFalla", "catalogoMostrado", "catalogoMensaje", "canalFaltan"];

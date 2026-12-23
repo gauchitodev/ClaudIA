@@ -11,7 +11,7 @@ plugin.botAdmin = true;
 plugin.onlyAdmin = true;
 
 plugin.run = async (m, { client, groupMetadata, chat }) => {
-  const { isBanned, adminMode, adultMode, antiGroups, antiChannels, allAntiLinks, antiInstagram, antiTiktok, antiTelegram, antiLiveLocation, antiViewOnce, antiFlood, games, welcome, detect, antiDelete: del, reactions, mentions, mostrarCanal, canalVeces, canalCada, canalReenviado, canalEtiqueta, preguntaDia, triviaRelampago, changas, espias, encargos, pueblo, eco, recapSemanal, horarioJuegos, casino, diversion, convertidores, compraventa, charla, saludos, saludoCumple, monedas, ascensos, horarioGrupo, horarioGrupoFalla, reglas, iniciativa, antiStatus, stickersAuto, voz, catalogoAuto, mercadosSolos, mercadosEnHorario } = chat;
+  const { isBanned, adminMode, adultMode, antiGroups, antiChannels, allAntiLinks, antiInstagram, antiTiktok, antiTelegram, antiLiveLocation, antiViewOnce, antiFlood, games, welcome, detect, antiDelete: del, reactions, mentions, mostrarCanal, canalVeces, canalCada, canalReenviado, canalEtiqueta, preguntaDia, triviaRelampago, changas, espias, encargos, pueblo, eco, recapSemanal, horarioJuegos, casino, diversion, convertidores, compraventa, charla, saludos, saludoCumple, monedas, ascensos, horarioGrupo, horarioGrupoFalla, reglas, iniciativa, antiStatus, stickersAuto, voz, catalogoAuto, mercadosSolos, mercadosEnHorario, tags } = chat;
   // Once per person, as .roles: someone with a role under each of their ids came out twice. And as the group lists
   // them: a role under a number that moved on named whoever had it before.
   const roles = rolesPorPersona(m.chat, groupMetadata?.participants);
@@ -80,6 +80,7 @@ ${saludos ? "✅" : "❌"} Saludo automático (.saludos)
 ${saludoCumple === 0 ? "❌" : "✅"} Saludo de cumpleaños (.saludocumple)
 ${monedas ? "✅" : "❌"} Economía de UruCoins (.monedas)
 ${ascensos ? "✅" : "❌"} Avisos de ascenso de rango (.ascensos)
+${tags === 0 ? "❌" : "✅"} Tags: cada uno se pone los suyos y se busca por ellos (.tags)
 ${compraventa === 0 ? "❌" : "✅"} Compraventa: .vendo, #vendo, .catalogo, .avisame, .calificar (.compraventa)
 ${catalogoAuto ? "✅" : "❌"} Catálogo cada tanto, en modo compraventa (.catalogoauto)
 ${mercadosSolos === 1 ? "✅" : "❌"} Mercados de los partidos de Peñarol y Nacional (.mercadosauto)

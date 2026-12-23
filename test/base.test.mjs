@@ -102,6 +102,7 @@ test("migra los grupos sin el interruptor de la diversión: apagada en los de co
   F.initDataDB({ chat: "nuevo@g.us", sender: "111@lid", senderJid: "", pushName: "Ana" });
   assert.equal(F.getChat("nuevo@g.us").diversion, 1);
   assert.equal(F.getChat("nuevo@g.us").compraventa, 1, "y un grupo nuevo, con la compraventa prendida");
+  assert.equal(F.getChat("nuevo@g.us").tags, 1, "y con los tags");
   assert.equal(F.getChat("nuevo@g.us").mostrarCanal, 0, "y sin el canal del bot");
 });
 
