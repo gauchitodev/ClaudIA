@@ -47,7 +47,7 @@ La lista completa de comandos, con lo que hace cada uno, está en [docs/comandos
 
 **Herramientas y más**
 
-- **Música y video**: descarga de YouTube (con cookies, reintentos y varios candidatos; si ninguno sale, prueba SoundCloud y deja `.reintentar`), TikTok e Instagram.
+- **Música y video**: descarga de YouTube (con cookies, reintentos y varios candidatos; si ninguno sale, prueba SoundCloud y deja `.reintentar`), TikTok e Instagram. Con `.playcorto on`, `.play` y `.video` contestan en ese grupo con un solo aviso (cuántas descargas hay antes, si hay) y la canción, sin la vista previa ni el mensaje del final.
 - **Útiles**: clima, traductor, RAE, stickers (y los del grupo: los junta, los mira una vez y los manda con criterio, con `.stickerazar` o contestando), códigos QR (`.qr`) y morse (`.morse`), calculadora con porcentajes (`.calc`), recordatorios, versículos de la Biblia (`.versiculo Levítico 18:22`), `.ping` para saber si está prendida, y la batería del teléfono con `.bat`, con aviso al owner por privado cuando se queda sin carga (aporte de [@Daniel-Nalerio](https://github.com/Daniel-Nalerio); necesita Termux:API).
 - **Aviación**: METAR, TAF y SIGMET decodificados en español, los claros horarios de Inumet, viento cruzado y hora Zulu.
 - **Temáticas y ranking**: hashtags semanales (`#historiasrandom`, `#quejadelunes`, `#recomendado`) con sus listas, y el ranking mensual por reacciones, con el aura de las batallas y la corona 👑 para el primero.

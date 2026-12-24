@@ -42,6 +42,7 @@ test("migra una base con el esquema viejo (sin apodo, sin interruptores, lista n
   assert.equal(db.prepare(`SELECT saludoCumple FROM chats WHERE remoteJid = ?`).get(G).saludoCumple, 1, "y el saludo de cumpleaños, como sus saludos");
   assert.equal(db.prepare(`SELECT compraventa FROM chats WHERE remoteJid = ?`).get(G).compraventa, 1, "la compraventa, prendida al migrar: andaba en todos los grupos");
   assert.equal(db.prepare(`SELECT mostrarCanal FROM chats WHERE remoteJid = ?`).get(G).mostrarCanal, 0, "el canal del bot, apagado al migrar: lo prende el owner, grupo por grupo");
+  assert.equal(db.prepare(`SELECT playCorto FROM chats WHERE remoteJid = ?`).get(G).playCorto, 0, "la respuesta corta de .play, apagada al migrar");
   assert.deepEqual(db.prepare(`SELECT * FROM canal_bot`).all(), [], "y sin canal elegido");
   assert.equal(db.prepare(`SELECT monedas FROM chats WHERE remoteJid = ?`).get(G).monedas, 1, "economía prendida al migrar");
   assert.equal(db.prepare(`SELECT horarioJuegos FROM chats WHERE remoteJid = ?`).get(G).horarioJuegos, "", "sin horario de juegos al migrar");

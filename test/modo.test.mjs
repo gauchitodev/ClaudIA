@@ -380,6 +380,30 @@ test(".saludocumple: prendido por defecto, lo apaga y lo prende un admin, aparte
   assert.equal(ultimo(), "Usá .saludocumple on o .saludocumple off (sin nada, lo invierte).");
 });
 
+// .playcorto: .play and .video with one message at most and then the song (plugins/dl-youtube.js). Off until an admin
+// turns it on.
+test(".playcorto: apagado por defecto, lo prende un admin y .config lo muestra", async () => {
+  const chat = "playcorto@g.us";
+  F.initDataDB({ chat, sender: "111@lid", senderJid: "111@s.whatsapp.net" });
+  assert.equal(F.getChat(chat).playCorto, 0);
+  const config = (args, quien = { isAdmin: true }) => Config.run({ ...msg, chat }, { client: conexion.client, command: "playcorto", args, isOwner: false, isAdmin: false, ...quien, chat: F.getChat(chat), botSettings: {} });
+  const VerConfig = (await import("../plugins/grupo-config.js")).default;
+  const panel = async () => {
+    await VerConfig.run({ ...msg, chat }, { client: conexion.client, groupMetadata: { id: chat, subject: "Grupo" }, chat: F.getChat(chat) });
+    return ultimo();
+  };
+  assert.match(await panel(), /\n❌ Respuesta corta de \.play y \.video: un solo aviso, sin la vista previa \(\.playcorto\)\n/);
+  await config(["on"], { isMod: true });
+  assert.equal(ultimo(), txt.onlyAdmin, "un moderador no");
+  assert.equal(F.getChat(chat).playCorto, 0);
+  await config(["on"]);
+  assert.match(ultimo(), /Opción: `playcorto`\n• Estado: Activado$/);
+  assert.equal(F.getChat(chat).playCorto, 1);
+  assert.match(await panel(), /\n✅ Respuesta corta de \.play y \.video: /);
+  await config(["off"]);
+  assert.equal(F.getChat(chat).playCorto, 0);
+});
+
 // .anticall and .audios saved an option nothing ever read: they're gone, and so are their columns (database-schema.js).
 test("config: .anticall y .audios, que no hacían nada, ya no son interruptores", () => {
   for (const cmd of ["anticall", "audios"]) assert.ok(!Config.cmd.includes(cmd), cmd);

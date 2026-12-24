@@ -22,7 +22,7 @@ plugin.run = async (m, { client, text, command, participants }) => {
 
   m.react("⏳");
   const adelante = encolarDescarga(() => bajarYEnviar({ client, m, url, textoExito: txt.dlInstaSuccess, textoError: "❌ No pude bajar eso de Instagram. Puede ser privado, o Instagram pide iniciar sesión; probá de nuevo más tarde." }));
-  if (adelante > 0) await client.sendText(m.chat, `⏳ Tu descarga está en la cola. Hay ${adelante} antes que la tuya.`, m);
+  if (adelante > 0) await client.sendText(m.chat, `⏳ Tu descarga está en espera. Hay ${adelante} antes que la tuya.`, m);
 };
 
 export default plugin;

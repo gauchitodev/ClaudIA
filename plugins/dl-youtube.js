@@ -6,7 +6,7 @@ import { execFile } from "child_process";
 import { promisify } from "util";
 import path from "path";
 import { existsSync, promises } from "fs";
-import { updateUser } from "../database-functions.js";
+import { getChat, updateUser } from "../database-functions.js";
 import { encolarDescarga } from "../lib/cola-descargas.js";
 import { gastarCoins, getSaldoCoins, ganarCoins, movimientosHoy } from "../database-functions.js";
 import { COINS, monedasActivas } from "../lib/urucoins.js";
@@ -59,6 +59,10 @@ const horaDe = (ms) => {
   const d = new Date(ms);
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 };
+
+// .playcorto on: the group's .play and .video answer with one message at most, how many downloads go first, and then the
+// song. No preview, and a ✅ on the request in place of the "here you go". What fails is told as always.
+const respuestaCorta = (chat) => getChat(chat)?.playCorto === 1;
 
 const plugin = {};
 plugin.cmd = ["play", "audio", "video", "playya", "videoya"];
@@ -128,7 +132,10 @@ plugin.run = async (m, { client, args, text, isOwner, command, user }) => {
 
   // Whoever asked hears how many go first, and nobody else is named: whoever is tagged gets a notification for
   // something they didn't ask for.
-  if (adelante > 0) await client.sendText(m.chat, `⏳ Tu descarga está en la cola. Hay ${adelante} antes que la tuya, ya te la mando bo.`, m);
+  if (adelante > 0) {
+    const aviso = respuestaCorta(m.chat) ? `Hay ${adelante} antes que la tuya.` : `Tu descarga está en espera. Hay ${adelante} antes que la tuya, ya te la mando bo.`;
+    await client.sendText(m.chat, `⏳ ${aviso}`, m);
+  }
 };
 
 export default plugin;
@@ -138,6 +145,7 @@ export default plugin;
 // pagoPorSaltar: what .playya / .videoya charged to skip the queue, given back when nothing comes out.
 export async function descargarMultimedia({ client, chat, usuario, texto, tipo, quoted = null, isOwner = false, esReintento = false, pagoPorSaltar = 0 }) {
   const isAudio = tipo === "audio";
+  const corta = respuestaCorta(chat);
   const prohibido = ["anuel"];
   const reaccionar = (emoji) => quoted?.react?.(emoji);
   const opcionesEnvio = quoted ? { quoted } : {};
@@ -204,7 +212,8 @@ export async function descargarMultimedia({ client, chat, usuario, texto, tipo, 
       // The song is out: from here on it's a success. The "here you go" used to count as part of the download, so when
       // it failed the next candidate was downloaded, sent and paid for again.
       const pago = isAudio ? pagarMusica(chat, usuario) : "";
-      await enviarSeguro(client, (c) => c.sendText(chat, `✅ Ahí tenés, bo. *${candidato.title}*${pago}`, quoted)).catch((e) => console.error(`[dl-youtube] no salió el aviso de "${candidato.title}": ${e.message}`));
+      if (corta) reaccionar("✅");
+      else await enviarSeguro(client, (c) => c.sendText(chat, `✅ Ahí tenés, bo. *${candidato.title}*${pago}`, quoted)).catch((e) => console.error(`[dl-youtube] no salió el aviso de "${candidato.title}": ${e.message}`));
       return true;
     } catch (error) {
       console.error(`[dl-youtube] excepción con "${candidato.title}" (${candidato.fuente}): ${error.message}`);
@@ -220,7 +229,7 @@ export async function descargarMultimedia({ client, chat, usuario, texto, tipo, 
         continue;
       }
 
-      if (!miniaturaEnviadaRef.enviada) {
+      if (!corta && !miniaturaEnviadaRef.enviada) {
         // The "sending" notice quotes the request (it used to quote a fake contact that showed up as
         // "WhatsApp · Status"). On automatic retries there is no request to quote, so it goes without one.
         const aviso = txt.sendPreview(isAudio, candidato.title);

@@ -154,6 +154,21 @@ test("consistencia: dl-youtube le pasa los argumentos a yt-dlp sin shell", () =>
   assert.deepEqual(nombres, ["execFile"], "dl-youtube tiene que llamar a yt-dlp con execFile y una lista de argumentos");
 });
 
+// They wait in the same queue as .play (lib/cola-descargas.js), and say it in the same words.
+test("ytdlp: .tt y .instagram en la cola dicen que la descarga está en espera y cuántas hay antes", async () => {
+  const { colaDescargas, encolarDescarga } = await import("../lib/cola-descargas.js");
+  let soltar;
+  encolarDescarga(() => new Promise((resolve) => (soltar = resolve)));
+  const client = clienteFalso();
+  for (const [plugin, command, text] of [["dl-tiktok", "tt", "https://vm.tiktok.com/ZMabc123/"], ["dl-instagram", "igdl", "https://www.instagram.com/reel/abc/"]]) {
+    const P = (await import(`../plugins/${plugin}.js`)).default;
+    await P.run({ chat: "g@g.us", sender: "1@lid", react: async () => {} }, { client, text, command });
+    assert.equal(ultimoEnviado().msg.text, "⏳ Tu descarga está en espera. Hay 1 antes que la tuya.", command);
+    colaDescargas.tareas.length = 0; // nothing is downloaded: the notice is what's looked at
+  }
+  soltar();
+});
+
 // A profile, a collection or a hashtag is a list, and yt-dlp downloaded it whole (up to 12 minutes): --no-playlist only
 // applies to a link that is a video and a list at once.
 test("ytdlp: .tiktok acepta videos y no perfiles ni colecciones, y yt-dlp baja un solo elemento", async () => {

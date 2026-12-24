@@ -4,7 +4,7 @@ import { leerInterruptor, limpiarPalabra, agruparPor } from "../lib/comandos.js"
 import { cambiarJuego } from "../lib/juegos-apagados.js";
 
 const plugin = {};
-plugin.cmd = ["antiestados", "antistatus", "modoadmin", "adminmode", "welcome", "detect", "delete", "antieliminar", "modoadulto", "18", "adultmode", "mentions", "menciones", "bc", "banchat", "autoread", "antiprivate", "antiprivado", "anticanales", "antigrupos", "allantilink", "antilink2", "antitiktok", "antitt", "antitelegram", "antitg", "antiinstagram", "antiig", "antiubicacion", "antivistaunica", "antiviewonce", "avu", "antiflood", "reactions", "reacciones", "juegos", "games", "preguntadeldia", "triviarelampago", "recapsemanal", "charla", "saludos", "saludocumple", "monedas", "ascensos", "casino", "diversion", "convertidores", "compraventa", "respuestastickers", "catalogoauto", "mercadosauto"];
+plugin.cmd = ["antiestados", "antistatus", "modoadmin", "adminmode", "welcome", "detect", "delete", "antieliminar", "modoadulto", "18", "adultmode", "mentions", "menciones", "bc", "banchat", "autoread", "antiprivate", "antiprivado", "anticanales", "antigrupos", "allantilink", "antilink2", "antitiktok", "antitt", "antitelegram", "antitg", "antiinstagram", "antiig", "antiubicacion", "antivistaunica", "antiviewonce", "avu", "antiflood", "reactions", "reacciones", "juegos", "games", "preguntadeldia", "triviarelampago", "recapsemanal", "charla", "saludos", "saludocumple", "monedas", "ascensos", "casino", "diversion", "convertidores", "compraventa", "respuestastickers", "playcorto", "catalogoauto", "mercadosauto"];
 plugin.botAdmin = true;
 
 // Each command's switch, with its field in the database: the names of one switch are one command (lib/comandos.js), so
@@ -70,6 +70,8 @@ const OPCIONES = {
   ascensos: { key: "ascensos", from: "chat" },
   // Claudia sending the group's stickers unasked: answering one, and in her glances (lib/stickers-grupo.js).
   respuestastickers: { key: "stickersAuto", from: "chat" },
+  // .play and .video answering with one message at most and then the song (plugins/dl-youtube.js). Off by default.
+  playcorto: { key: "playCorto", from: "chat" },
   // The catalogue a buy-and-sell group gets unasked every few hours (lib/compraventa.js).
   catalogoauto: { key: "catalogoAuto", from: "chat" },
   // The markets the bot opens on its own for Peñarol's and Nacional's matches (lib/partidos.js). Off by default:

@@ -133,12 +133,59 @@ test(".play y .video en la cola dicen cuántas hay antes, sin nombrar ni arrobar
     await D.default.run(m, { client: conexion.client, args: ["tema"], text: "tema", isOwner: false, command, user: { lastmining: 0, commandAttempts: 0 }, groupMetadata: { participants } });
     assert.deepEqual(
       globalThis.enviados.slice(antes).map((e) => e.msg),
-      [{ text: `⏳ Tu descarga está en la cola. Hay ${adelante} antes que la tuya, ya te la mando bo.` }],
+      [{ text: `⏳ Tu descarga está en espera. Hay ${adelante} antes que la tuya, ya te la mando bo.` }],
       command,
     );
   }
   soltar();
   await terminarCola();
+});
+
+// .playcorto on, a group's switch: one message at most, how many go first, and then the song. The preview and the "here
+// you go" made it three messages and the song, for each one asked for.
+test("con .playcorto, .play y .video mandan un solo aviso y el tema; sin él, y en los otros grupos, como siempre", async (t) => {
+  const { encolarDescarga } = await import("../lib/cola-descargas.js");
+  const CORTO = "corto@g.us";
+  const QUIEN = "quien@lid";
+  for (const chat of [CORTO, G]) F.initDataDB({ chat, sender: QUIEN, senderJid: "", pushName: "Quien" });
+  F.updateChat(CORTO, { playCorto: 1 });
+  t.after(() => F.updateChat(CORTO, { playCorto: 0 }));
+  resultados = [{ title: "Aléjate de mí", id: "ddddddddddd" }];
+  let reacciones;
+  // What the chat gets for a request, in order: each text's first line, or what kind of file. conOtra: with another
+  // download ahead of it.
+  const loQueLlega = async (chat, command, { conOtra = false } = {}) => {
+    let soltar = () => {};
+    if (conOtra) encolarDescarga(() => new Promise((resolve) => (soltar = resolve)));
+    reacciones = [];
+    const antes = globalThis.enviados.length;
+    const m = { chat, sender: QUIEN, isGroup: true, react: (emoji) => reacciones.push(emoji) };
+    await D.default.run(m, { client: conexion.client, args: ["tema"], text: "tema", isOwner: false, command, user: { lastmining: 0, commandAttempts: 0 }, groupMetadata: { participants: [] } });
+    soltar();
+    await terminarCola();
+    return globalThis.enviados.slice(antes).map((e) => (e.archivo ? "vista previa" : (e.msg.text?.split("\n")[0] ?? Object.keys(e.msg)[0])));
+  };
+
+  assert.deepEqual(await loQueLlega(CORTO, "play", { conOtra: true }), ["⏳ Hay 1 antes que la tuya.", "audio"]);
+  assert.deepEqual(reacciones, ["🕐", "✅"], "en lugar del «Ahí tenés», una reacción");
+  assert.equal(F.getSaldoCoins(CORTO, QUIEN), COINS.MUSICA, "la música se paga igual");
+  assert.deepEqual(await loQueLlega(CORTO, "video", { conOtra: true }), ["⏳ Hay 1 antes que la tuya.", "video"]);
+  assert.deepEqual(await loQueLlega(CORTO, "play"), ["audio"], "sin nadie antes, directo el tema");
+  // The bot's own retry has no request to react to.
+  const antes = globalThis.enviados.length;
+  assert.equal(await D.descargarMultimedia({ client: conexion.client, chat: CORTO, usuario: QUIEN, texto: "tema", tipo: "audio", esReintento: true }), true);
+  assert.deepEqual(globalThis.enviados.slice(antes).map((e) => Object.keys(e.msg ?? e)[0]), ["audio"]);
+  // What fails is told all the same.
+  bajadaFalla = true;
+  assert.deepEqual(await loQueLlega(CORTO, "play"), ["❌ Probé varias opciones en YouTube y SoundCloud y ninguna se pudo descargar. Probá con otro título o de nuevo más tarde."]);
+  assert.deepEqual(reacciones, ["🕐", "❌"]);
+  bajadaFalla = false;
+
+  const COMPLETA = ["⏳ Tu descarga está en espera. Hay 1 antes que la tuya, ya te la mando bo.", "vista previa", "audio", "✅ Ahí tenés, bo. *Aléjate de mí*"];
+  assert.deepEqual(await loQueLlega(G, "play", { conOtra: true }), COMPLETA, "otro grupo");
+  F.updateChat(CORTO, { playCorto: 0 });
+  assert.deepEqual(await loQueLlega(CORTO, "play", { conOtra: true }), COMPLETA, "apagado");
+  assert.deepEqual(reacciones, ["🕐"]);
 });
 
 // The searches used to print four lines per result, read by position: a title with a line break moved the fields up,

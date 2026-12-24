@@ -11,7 +11,7 @@ plugin.botAdmin = true;
 plugin.onlyAdmin = true;
 
 plugin.run = async (m, { client, groupMetadata, chat }) => {
-  const { isBanned, adminMode, adultMode, antiGroups, antiChannels, allAntiLinks, antiInstagram, antiTiktok, antiTelegram, antiLiveLocation, antiViewOnce, antiFlood, games, welcome, detect, antiDelete: del, reactions, mentions, mostrarCanal, canalVeces, canalCada, canalReenviado, canalEtiqueta, preguntaDia, triviaRelampago, changas, espias, encargos, pueblo, eco, recapSemanal, horarioJuegos, casino, diversion, convertidores, compraventa, charla, saludos, saludoCumple, monedas, ascensos, horarioGrupo, horarioGrupoFalla, reglas, iniciativa, antiStatus, stickersAuto, voz, catalogoAuto, mercadosSolos, mercadosEnHorario, tags, tagsSoloAdmins, tagsSacarse } = chat;
+  const { isBanned, adminMode, adultMode, antiGroups, antiChannels, allAntiLinks, antiInstagram, antiTiktok, antiTelegram, antiLiveLocation, antiViewOnce, antiFlood, games, welcome, detect, antiDelete: del, reactions, mentions, mostrarCanal, canalVeces, canalCada, canalReenviado, canalEtiqueta, preguntaDia, triviaRelampago, changas, espias, encargos, pueblo, eco, recapSemanal, horarioJuegos, casino, diversion, convertidores, compraventa, charla, saludos, saludoCumple, monedas, ascensos, horarioGrupo, horarioGrupoFalla, reglas, iniciativa, antiStatus, stickersAuto, voz, catalogoAuto, mercadosSolos, mercadosEnHorario, tags, tagsSoloAdmins, tagsSacarse, playCorto } = chat;
   // Once per person, as .roles: someone with a role under each of their ids came out twice. And as the group lists
   // them: a role under a number that moved on named whoever had it before.
   const roles = rolesPorPersona(m.chat, groupMetadata?.participants);
@@ -55,6 +55,7 @@ ${convertidores === 0 ? "❌" : "✅"} Stickers y convertidores: .s, .ttp, .tts,
 ${antiStatus ? "✅" : "❌"} Anti menciones del grupo en estados (.antiestados)
 ${stickersAuto ? "✅" : "❌"} Stickers por su cuenta (.respuestastickers)
 🎙️ Voz: ${MODOS_VOZ[voz || ""] || voz} (.voz)
+${playCorto ? "✅" : "❌"} Respuesta corta de .play y .video: un solo aviso, sin la vista previa (.playcorto)
 🕒 Horario de juegos: ${horarioJuegos ? `${horarioJuegos.replace("-", " a ")}; los mercados, ${mercadosEnHorario ? "también (.horariojuegos mercados off)" : "a cualquier hora (.horariojuegos mercados on)"}` : "sin horario (.horariojuegos)"}
 🌙 Horario del grupo: ${horarioGrupo ? `${horarioGrupo.replace("-", " a ")} (se cierra solo fuera de eso)${horarioGrupoFalla ? " ⚠️ no lo puedo cumplir: ¿sigo siendo admin?" : ""}` : "sin horario (.horariogrupo)"}
 📋 Reglas: ${reglas ? "cargadas (.reglas)" : "sin cargar (.reglas set <texto>)"}
