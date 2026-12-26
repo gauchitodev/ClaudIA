@@ -2,7 +2,7 @@ import { tamano } from "../lib/backup.js";
 import { duracion, textoFecha } from "../lib/tiempo.js";
 import { estadoBateria } from "../lib/bateria.js";
 import { REENVIOS } from "../lib/reenvios.js";
-import { lineaDeBaileys } from "../lib/parche-baileys.js";
+import { lineaDeBaileys } from "../lib/version-baileys.js";
 import { leerEstadoDelBot } from "../lib/estado-del-bot.js";
 
 // .estado: how the bot is doing, for whoever keeps it. What it reads is lib/estado-del-bot.js's, which the hive's
@@ -64,8 +64,7 @@ plugin.run = async (m, { client }) => {
 
   const texto = [
     `🤖 *Claudia ${e.version}* · Node ${e.node} · ${e.zona}`,
-    // Which Baileys it runs on, and whether the fix for the sessions is on it (lib/parche-baileys.js).
-    lineaDeBaileys(e.baileys.version, e.baileys.parche),
+    lineaDeBaileys(e.baileys.version),
     `⏱️ Encendida: ${duracion(e.encendidaMs)} · conectada: ${conectada}`,
     `🧠 IA: ${ia}`,
     `📥 Descargas: ${descargas}`,

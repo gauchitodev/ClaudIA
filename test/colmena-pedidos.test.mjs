@@ -131,7 +131,7 @@ after(() => {
 
 // What lib/estado-del-bot.js gives, as little as paraElServidor reads.
 const ESTADO = {
-  version: "v3.17.0", node: "v26.4.0", zona: "America/Montevideo", baileys: { version: "7.0.0-rc14", parche: "puesto" }, encendidaMs: 1000, conectado: true, conectadaMs: 500,
+  version: "v3.17.0", node: "v26.4.0", zona: "America/Montevideo", baileys: { version: "7.0.0-rc14" }, encendidaMs: 1000, conectado: true, conectadaMs: 500,
   ia: { modelo: null, enPausa: [] }, descargas: { enCurso: 0, enCola: 0 }, pendientes: [], backup: null, baseBytes: 1, grupos: 1, usuarios: 1, plugins: 1,
   cache: { grupos: 1, aciertos: 0, pedidos: 0 }, reenvios: {}, enMemoria: { chats: 0, grupos: 0, mensajes: 0 }, memoriaBytes: 1, carga: 0, bateria: null,
 };
@@ -1033,8 +1033,8 @@ test("pedidos: si cambian los paquetes, actualizar los instala aparte, los pone 
     const carpeta = path.resolve(Q.PEDIDOS.CARPETA_PAQUETES);
     assert.deepEqual(args, ["ci", "--prefix", carpeta, "--no-audit", "--no-fund", "--loglevel=error"]);
     assert.deepEqual([path.resolve(opciones.cwd), opciones.timeout], [carpeta, Q.PEDIDOS.NPM_MS]);
-    // From the new package-lock.json, and the new package.json without its scripts: the postinstall needs this
-    // checkout's files, and the bot puts the Baileys fix on as it starts.
+    // From the new package-lock.json, and the new package.json without its scripts: 3.21's postinstall needed this
+    // checkout's files.
     assert.equal(JSON.parse(fs.readFileSync(path.join(carpeta, "package-lock.json"), "utf8")).version, "3.21.0");
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(carpeta, "package.json"), "utf8")), { name: "claudia-bot", version: "3.21.0", dependencies: { pino: "^10.3.1" } });
     orden.push(`npm con ${paquetesEnDisco()}`);

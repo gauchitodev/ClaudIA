@@ -24,7 +24,7 @@ const depReal = {};
 
 // What lib/estado-del-bot.js gives, as little as paraElServidor reads.
 const ESTADO = {
-  version: "v3.23.0", node: "v26.4.0", zona: "America/Montevideo", baileys: { version: "7.0.0-rc14", parche: "puesto" }, encendidaMs: 1000, conectado: true, conectadaMs: 500,
+  version: "v3.23.0", node: "v26.4.0", zona: "America/Montevideo", baileys: { version: "7.0.0-rc14" }, encendidaMs: 1000, conectado: true, conectadaMs: 500,
   ia: { modelo: null, enPausa: [] }, descargas: { enCurso: 0, enCola: 0 }, pendientes: [], backup: null, baseBytes: 1, grupos: 1, usuarios: 1, plugins: 1,
   cache: { grupos: 1, aciertos: 0, pedidos: 0 }, reenvios: {}, enMemoria: { chats: 0, grupos: 0, mensajes: 0 }, memoriaBytes: 1, carga: 0, bateria: null,
 };

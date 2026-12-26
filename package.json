@@ -1,11 +1,10 @@
 {
   "name": "claudia",
-  "version": "3.33.0",
+  "version": "3.34.0",
   "main": "start-process.js",
   "type": "module",
   "scripts": {
     "start": "node start-process.js",
-    "postinstall": "node scripts/parchar-baileys.mjs",
     "test": "node --test --test-timeout=120000 test/*.test.mjs",
     "test:ci": "node --test --test-timeout=60000 test/*.test.mjs",
     "lint": "eslint .",

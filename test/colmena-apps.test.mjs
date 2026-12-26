@@ -532,7 +532,7 @@ test("apps: fuera de la colmena, lo aprobado no corre ni se anuncia", async () =
 
 test("apps: el aviso a la colmena lleva qué apps aprobó el owner y en cuántos grupos anda cada una, y de cuáles no", async () => {
   C._dep.estado = async () => ({
-    version: "v3.14.0", node: "v26.4.0", zona: "America/Montevideo", baileys: { version: "7", parche: "puesto" }, encendidaMs: 1000, conectado: true, conectadaMs: 1000,
+    version: "v3.14.0", node: "v26.4.0", zona: "America/Montevideo", baileys: { version: "7" }, encendidaMs: 1000, conectado: true, conectadaMs: 1000,
     ia: { modelo: null, enPausa: [] }, descargas: { enCurso: 0, enCola: 0 }, pendientes: [], backup: null, baseBytes: 1, grupos: 2, usuarios: 2, plugins: 2,
     cache: { grupos: 2, aciertos: 0, pedidos: 0 }, reenvios: { hoy: 0, semana: 0, desde: null }, enMemoria: { chats: 0, grupos: 0, mensajes: 0 }, memoriaBytes: 1, carga: 0, bateria: null,
   }); // prettier-ignore

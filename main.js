@@ -30,16 +30,12 @@ import txt from "./lib/strings.js";
 import { conexion } from "./lib/conexion.js";
 import { resolverCanalDeConfig } from "./lib/canal.js";
 import { fueraDeDifusion } from "./lib/difusion.js";
-import { ponerParcheAlArrancar, decirBaileysAlArrancar } from "./lib/parche-baileys.js";
+import { lineaDeBaileys } from "./lib/version-baileys.js";
 import { revisarAlArrancar } from "./lib/paquetes.js";
 import { esperaTrasCierre, REEMPLAZADA, seRinde, contarRechazo, frenaPorRechazo, hayRed, horaCorta, callarRuidoSignal, RECONEXION } from "./lib/reconexion.js";
 import { anotarConexion, anotarCorte, iniciarSalud, sinRomper } from "./lib/salud.js";
 
 callarRuidoSignal();
-
-// Baileys's fix for the sessions, for an update that reinstalled nothing: if it has to put it on, this process stops
-// here and the next one loads it (lib/parche-baileys.js). Ahead of everything else.
-ponerParcheAlArrancar();
 
 // One bot per folder (lib/instancia.js): with another one running here on the same session, they'd take it from each
 // other for ever (440). This one doesn't connect, and start-process.js tries again later (exit 1), so it takes over by
@@ -52,9 +48,9 @@ if (!candado.ok) {
 if (candado.sinCandado) console.error(`⚠️ No pude tomar el candado de una sola instancia (${candado.sinCandado.code || candado.sinCandado.message}): arranco igual.`);
 
 // Which Baileys this process runs with, in the log at every start: a restart or an update leaves written there what
-// the bot came back with (lib/parche-baileys.js). Once the folder is this process's, so one that only waits for
+// the bot came back with (lib/version-baileys.js). Once the folder is this process's, so one that only waits for
 // another to go doesn't say it on every try.
-decirBaileysAlArrancar();
+console.log(lineaDeBaileys());
 
 // Whether the installed packages are the ones the code asks for, said in the log before WhatsApp: with others it may
 // not even connect (lib/paquetes.js). The owner hears it once it does (avisarAlArrancar).

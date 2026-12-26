@@ -1,6 +1,6 @@
 // How many sessions the installed Baileys opens with someone's phone when it asks for their devices again. Run by
-// test/parche-baileys.test.mjs in a process of its own, since a socket leaves timers going: it prints one line of JSON
-// and exits. The socket is Baileys's own, connected to a server made here, on this machine: nothing goes to WhatsApp.
+// test/sesiones-de-baileys.test.mjs in a process of its own, since a socket leaves timers going: it prints one line of
+// JSON and exits. The socket is Baileys's own, connected to a server made here, on this machine: nothing goes to WhatsApp.
 // The server never answers the hello, so the connection stays where a node goes out as it is, unencrypted, and what
 // Baileys asks can be read and answered: a devices query (usync), and a request for someone's keys (encrypt), which
 // is what opening a session takes.

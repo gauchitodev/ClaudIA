@@ -433,7 +433,7 @@ const ESTADO = {
   version: "v3.14.0",
   node: "v26.4.0",
   zona: "America/Montevideo",
-  baileys: { version: "7.0.0-rc14", parche: "puesto" },
+  baileys: { version: "7.0.0-rc14" },
   encendidaMs: 79_200_400,
   conectado: true,
   conectadaMs: 3_900_499,
@@ -456,7 +456,8 @@ const ESTADO = {
   bateria: { porcentaje: 87, estado: "Charging", temperatura: 30.1 },
 };
 
-// The same, as protocol 1 says it: what the server's tests call STATE (tests/conftest.py there).
+// The same, as protocol 1 says it: what the server's tests call STATE (tests/conftest.py there), but for baileys.patch,
+// which only the installs of before send.
 const EN_EL_CABLE = {
   protocol: 1,
   sent_at: Math.round(AHORA / 1000),
@@ -464,7 +465,7 @@ const EN_EL_CABLE = {
   commit: COMMIT,
   node: "v26.4.0",
   timezone: "America/Montevideo",
-  baileys: { version: "7.0.0-rc14", patch: "applied" },
+  baileys: { version: "7.0.0-rc14" },
   uptime_seconds: 79_200,
   whatsapp: { connected: true, connected_seconds: 3_900 },
   ai: { model: "gemini-3-flash", paused: [{ model: "gemini-3-pro", seconds_left: 90 }] },
@@ -515,17 +516,16 @@ test("colmena: el aviso lleva el estado del bot con los nombres del protocolo, e
 
 test("colmena: lo que el bot no sabe va como null, no como un número inventado", () => {
   const sinDatos = { ...structuredClone(ESTADO), version: "", conectado: false, conectadaMs: null, grupos: null, baseBytes: null, backup: null, bateria: null, pendientes: [] };
-  sinDatos.baileys = { version: null, parche: "otro" };
+  sinDatos.baileys = { version: null };
   sinDatos.ia = { modelo: null, enPausa: [] };
   const cable = C.paraElServidor(sinDatos, null, AHORA);
   assert.deepEqual(
     { version: cable.version, commit: cable.commit, baileys: cable.baileys, whatsapp: cable.whatsapp, ai: cable.ai, pending: cable.pending, backup: cable.backup, database_bytes: cable.database_bytes, groups: cable.groups, battery: cable.battery },
-    { version: null, commit: null, baileys: { version: null, patch: "other" }, whatsapp: { connected: false, connected_seconds: null }, ai: { model: null, paused: [] }, pending: {}, backup: null, database_bytes: null, groups: null, battery: null },
+    { version: null, commit: null, baileys: { version: null }, whatsapp: { connected: false, connected_seconds: null }, ai: { model: null, paused: [] }, pending: {}, backup: null, database_bytes: null, groups: null, battery: null },
   );
   // WhatsApp down: since when it was last connected isn't how long it has been connected.
   assert.deepEqual(C.paraElServidor({ ...ESTADO, conectado: false }, COMMIT, AHORA).whatsapp, { connected: false, connected_seconds: null });
-  // The fix, and a battery as each source names it.
-  for (const [parche, patch] of [["puesto", "applied"], ["falta", "missing"], ["otro", "other"], ["raro", "other"]]) assert.equal(C.paraElServidor({ ...ESTADO, baileys: { version: "7", parche } }, COMMIT, AHORA).baileys.patch, patch);
+  // A battery as each source names it.
   for (const [estado, status] of [["Not charging", "NOT_CHARGING"], ["DISCHARGING", "DISCHARGING"], ["full", "FULL"], ["", null], [undefined, null]]) {
     assert.deepEqual(C.paraElServidor({ ...ESTADO, bateria: { porcentaje: 40, estado } }, COMMIT, AHORA).battery, { percent: 40, status, temperature: null });
   }
