@@ -3,6 +3,10 @@
 // from the rest of it: this runs once a start, and the rest there on every message.
 import { limpiarNombre } from "./lib/comandos.js";
 
+// The question the AI is asked about a sticker's sound (PROMPT_SONIDO, lib/stickers-grupo.js), by number. It goes up
+// when a new one tells sounds better: what an older one got is dropped as the bot starts, and heard again.
+export const PREGUNTA_DEL_SONIDO = 2;
+
 export function ponerAlDia(db) {
   // What's erased or written over (a .notas olvidame, a post taken down, each rewrite of someone's data in a group)
   // is overwritten with zeros right away. SQLite only marks that space as free (its docs: secure_delete), and the text
@@ -1715,15 +1719,23 @@ export function ponerAlDia(db) {
       ultimo_intento INTEGER NOT NULL DEFAULT 0
     )
   `);
-  // And what's heard in a sticker's sound, the same way: one row per sound, by the name of its file.
+  // And what's heard in a sticker's sound, the same way: one row per sound, by the name of its file. pregunta: the
+  // number of the question it was heard with (PREGUNTA_DEL_SONIDO, above).
   db.exec(`
     CREATE TABLE IF NOT EXISTS stickers_sonido (
       sha TEXT PRIMARY KEY,
       descripcion TEXT,
       intentos INTEGER NOT NULL DEFAULT 0,
-      ultimo_intento INTEGER NOT NULL DEFAULT 0
+      ultimo_intento INTEGER NOT NULL DEFAULT 0,
+      pregunta INTEGER NOT NULL DEFAULT 1
     )
   `);
+  if (!db.prepare(`PRAGMA table_info(stickers_sonido)`).all().some((c) => c.name === "pregunta")) {
+    db.exec(`ALTER TABLE stickers_sonido ADD COLUMN pregunta INTEGER NOT NULL DEFAULT 1`);
+    console.log("🟢 Migración: columna 'pregunta' agregada a stickers_sonido");
+  }
+  const porOirDeNuevo = db.prepare(`DELETE FROM stickers_sonido WHERE pregunta < ?`).run(PREGUNTA_DEL_SONIDO).changes;
+  if (porOirDeNuevo) console.log(`🟢 Migración: ${porOirDeNuevo} sonido(s) de stickers para escuchar de nuevo, con una pregunta mejor`);
 
   // Claudia's diary of each group that turned it on (.diario, lib/diario.js): a row per group and day, with a few lines
   // on what was talked about, nobody named. It's the one place where something of what people say is written to

@@ -1020,6 +1020,36 @@ test("las columnas de .audios y .anticall se borran al poner al día una base vi
   }
 });
 
+// The first question about a sticker's sound mistook moans for screams, and for music. What was heard with it goes, for
+// lib/stickers-grupo.js to hear it again; the table of a file from then had no number of its question.
+test("lo que la IA escuchó con la primera pregunta se borra al poner la base al día, y lo de la de ahora queda", async () => {
+  const { ponerAlDia, PREGUNTA_DEL_SONIDO } = await import("../database-schema.js");
+  const db = new Database(":memory:");
+  const logReal = console.log;
+  const dicho = [];
+  console.log = (t) => dicho.push(t);
+  try {
+    ponerAlDia(db);
+    db.exec(`ALTER TABLE stickers_sonido DROP COLUMN pregunta`);
+    for (const sha of ["aa", "bb"]) db.prepare(`INSERT INTO stickers_sonido (sha, descripcion, intentos, ultimo_intento) VALUES (?, 'gritos', 1, 5)`).run(sha);
+    db.prepare(`INSERT INTO stickers_descripcion (sha, descripcion) VALUES ('cc', 'un gato')`).run();
+    dicho.length = 0;
+    ponerAlDia(db);
+    assert.equal(db.prepare(`SELECT COUNT(*) FROM stickers_sonido`).pluck().get(), 0);
+    assert.equal(db.prepare(`SELECT descripcion FROM stickers_descripcion`).pluck().get(), "un gato", "lo que vio, no");
+    assert.ok(dicho.some((t) => /Migración: 2 sonido\(s\) de stickers para escuchar de nuevo/.test(t)), dicho.join("\n"));
+
+    db.prepare(`INSERT INTO stickers_sonido (sha, descripcion, pregunta) VALUES ('aa', 'gemidos', ?)`).run(PREGUNTA_DEL_SONIDO);
+    dicho.length = 0;
+    ponerAlDia(db);
+    assert.equal(db.prepare(`SELECT descripcion FROM stickers_sonido`).pluck().get(), "gemidos");
+    assert.deepEqual(dicho, [], "y no hay nada más que hacer");
+  } finally {
+    console.log = logReal;
+    db.close();
+  }
+});
+
 // The sound a sticker came with (stickers_grupo.sonido, lib/stickers-grupo.js). The ones a file from before has stay as
 // they were, mute, and what the AI saw in them too.
 test("los stickers de una base vieja quedan como estaban, mudos, al ponerla al día", async () => {
