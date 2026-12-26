@@ -1,8 +1,10 @@
-import { sticker } from "../lib/sticker.js";
+import { sticker, sonidoDe } from "../lib/sticker.js";
 import { puedeRecuperarCitado } from "../lib/vista-unica.js";
 import { excedeTope, TOPES_MEDIA } from "../lib/tamano-media.js";
 import txt from "../lib/strings.js";
 
+// .s, on a photo, a GIF or a video: its sticker, with the video's sound when it has any (sonidoDe, lib/sticker.js). One
+// command for both, on purpose: WhatsApp plays the sound when someone taps the sticker, never on its own.
 const plugin = {};
 plugin.cmd = ["s", "sticker", "stiker"];
 plugin.convertidores = true;
@@ -32,8 +34,10 @@ plugin.run = async (m, { client, isAdmin, isOwner }) => {
     console.error("[sticker] ❌ .s: no se pudo generar el sticker, no se manda nada. La causa está en las líneas [sticker] de arriba.");
     return;
   }
+  // The original file (img itself) goes out as the video it is, with its own sound.
+  const sound = stiker === img ? null : await sonidoDe(img);
   try {
-    await client.sendFile(m.chat, stiker, null, null, m);
+    await client.sendFile(m.chat, stiker, null, null, m, false, sound ? { sound } : {});
   } catch (e) {
     console.error("[sticker] ❌ .s: el sticker se generó bien pero WhatsApp rechazó el envío:", e?.message || e);
   }

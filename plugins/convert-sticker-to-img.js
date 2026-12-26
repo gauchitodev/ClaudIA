@@ -1,7 +1,12 @@
 import { exec } from "child_process";
 import { promises } from "fs";
 import { promisify } from "util";
+import { primerCuadro } from "../lib/sticker.js";
 import txt from "../lib/strings.js";
+
+// ffmpeg, swappable by the tests.
+const execAsync = promisify(exec);
+export const _dep = { convertir: (entrada, salida) => execAsync(`ffmpeg -y -i "${entrada}" "${salida}"`) };
 
 const plugin = {};
 plugin.cmd = ["toimg", "img", "jpg"];
@@ -20,12 +25,10 @@ plugin.run = async (m, { client }) => {
   const inputPath = `./tmp/toimg_${timestamp}.webp`;
   const outputPath = `./tmp/toimg_${timestamp}.jpg`;
   try {
-    const execAsync = promisify(exec);
-
     const media = await m.quoted.download();
-    await promises.writeFile(inputPath, media);
+    await promises.writeFile(inputPath, await primerCuadro(media)); // of an animated sticker, its first frame
 
-    await execAsync(`ffmpeg -y -i "${inputPath}" "${outputPath}"`);
+    await _dep.convertir(inputPath, outputPath);
 
     const jpgBuffer = await promises.readFile(outputPath);
     await client.sendFile(m.chat, jpgBuffer, "sticker.jpg", null, m);

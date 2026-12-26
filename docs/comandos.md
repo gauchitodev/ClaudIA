@@ -126,14 +126,14 @@ _Para todos. Se abre con `.menu convertidores`, `.menu stickers`, `.menu sticker
 
 | Comando | Qué hace |
 |---|---|
-| `.s` 🃏 | Convierte una imagen o video en sticker. |
+| `.s` 🃏 | Convierte una imagen o un video en sticker; si el video tiene sonido, el sticker también. |
 | `.ttp <texto>` ✏️ | Convierte texto en sticker. |
 | `.ttp2 <texto>` 🔖 | Convierte texto en sticker RGB. |
 | `.emojimix <emoji>+<emoji>` 🧑‍🍳 | Mezcla dos emojis en un sticker: .emojimix 😎+🔥. |
 | `.qr <texto o link>` 📱 | Lo convierte en un código QR (o respondé a un mensaje). |
 | `.morse <texto>` 📡 | Lo pasa a código morse, y el morse a texto (o respondé a un mensaje). |
 | `.wm pack\|autor` 🏷️ | Cambia el nombre del pack y el autor del sticker que respondés. |
-| `.img` | Convierte un sticker en imagen. |
+| `.img` | Convierte un sticker en imagen; de uno animado, el primer cuadro. |
 | `.stickerazar [tema]` 🎲 | Uno de los stickers que mandó el grupo, al azar o de un tema (risa, perro, enojo). |
 | `.tts <texto>` 🔖 | Convierte texto a audio, con la voz de Claudia si está instalada (edge-tts); .tts -en para otro idioma. |
 | `.tomp3` 🔖 | Convierte un video o nota de voz a audio MP3. |
