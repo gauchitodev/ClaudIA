@@ -41,7 +41,6 @@ const plugin = {};
 plugin.cmd = ["colmena"];
 plugin.onlyOwner = true;
 
-const QUE_MANDA = "lo que muestra .estado, en qué versión del código estoy y cuánto se usa por día, en totales; nada de lo que se dice, ni de quién, ni en qué grupo";
 const fechaCorta = (ms) => new Date(ms).toLocaleDateString("es-UY", { day: "numeric", month: "numeric" });
 // What travels to an http address isn't encrypted: fine inside a private network, and worth saying anywhere else.
 const sinCifrar = (servidor) => (/^http:/i.test(servidor) ? "\n⚠️ Esa dirección es http: lo que le mando viaja sin cifrar." : "");
@@ -98,7 +97,7 @@ function textoDeUna() {
   const [k] = estadoDeLasColmenas().colmenas;
   const colmena = e.servidor ? `la colmena de *${nombreDelServidor(e.servidor)}*` : "";
   if (e.vigente) {
-    return `🐝 Conectada a ${colmena} como «${e.alta.nombre}», desde el ${fechaCorta(e.alta.desde)}.\n${lineaDelUltimo(e, e.ahora)}\nLe mando ${QUE_MANDA}.\nSus apps: .colmena apps\nPara salir: .colmena salir${sinCifrar(e.servidor)}`;
+    return `🐝 Conectada a ${colmena} como «${e.alta.nombre}», desde el ${fechaCorta(e.alta.desde)}.\n${lineaDelUltimo(e, e.ahora)}\nSus apps: .colmena apps\nPara salir: .colmena salir${sinCifrar(e.servidor)}`;
   }
   // Connected to one, and config.toml names another now, or none: nothing goes to either.
   if (e.alta) {
@@ -127,7 +126,7 @@ function textoEstado() {
   if (e.colmenas.length <= 1 && e.huerfanas.length <= (conectadas.length ? 0 : 1)) return `${textoDeUna()}${lineasDeIgnoradas(e.ignoradas)}`;
   const bloques = e.colmenas.map((k) => bloqueDeColmena(k, e.ahora));
   for (const vieja of e.huerfanas) bloques.push(`*${nombreDelServidor(vieja.servidor)}*\n⚠️ Estaba conectada como «${vieja.nombre}», pero config.toml ya no nombra esa dirección: no le mando nada. Con .colmena salir ${nombreDelServidor(vieja.servidor).toLowerCase()} me doy de baja de ahí.`);
-  const pie = conectadas.length ? `\n\nA cada una le mando ${QUE_MANDA}. A ninguna le cuento nada de las otras.\nSus apps: .colmena apps · Para salir de una: .colmena salir <colmena>` : "";
+  const pie = conectadas.length ? `\n\nSus apps: .colmena apps · Para salir de una: .colmena salir <colmena>` : "";
   return `🐝 Las colmenas de esta Claudia:\n\n${bloques.join("\n\n")}${pie}${lineasDeIgnoradas(e.ignoradas)}`;
 }
 
@@ -156,7 +155,7 @@ async function conectarAca(m, client, palabras) {
     // A new connection lets its operator ask nothing (lib/colmena.js), and with several, what another hive's operator
     // may ask says nothing of this one's: said outright, with the word that lets it all.
     const sinPedir = `\nQuien la lleva todavía no me puede pedir diagnósticos ni acciones: eso se prende con .colmena trust${sufijo(r.colmena)}`;
-    return client.sendText(m.chat, `🐝 Listo: quedé conectada a ${laColmena(r.colmena, r.servidor)} como «${r.nombre}».${antes}\nCada ${cada} le mando ${QUE_MANDA}. ${llego}\n.colmena muestra cómo va, y .colmena salir${sufijo(r.colmena)} me saca.${sinPedir}${sinCifrar(r.servidor)}`, m);
+    return client.sendText(m.chat, `🐝 Listo: quedé conectada a ${laColmena(r.colmena, r.servidor)} como «${r.nombre}».${antes}\nCada ${cada} le mando un aviso. ${llego}\n.colmena muestra cómo va, y .colmena salir${sufijo(r.colmena)} me saca.${sinPedir}${sinCifrar(r.servidor)}`, m);
   }
   if (r.motivo === "cual") return client.sendText(m.chat, `${cual(r.colmenas, ".colmena conectar <colmena> CÓDIGO")}\nEl código no se gastó.`, m);
   if (r.motivo === "sin_servidor") return client.sendText(m.chat, textoEstado(), m);

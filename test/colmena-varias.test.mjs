@@ -15,7 +15,6 @@ const OTRA = "https://otra.example.net";
 const AHORA = new Date(2026, 11, 1, 12, 0, 0).getTime();
 const MIN = 60 * 1000;
 const TOKEN = { principal: "token-a1-de-cuarenta-y-tres-caracteres-o-mas", trabajo: "token-b1-de-cuarenta-y-tres-caracteres-o-mas" };
-const QUE_MANDA = "lo que muestra .estado, en qué versión del código estoy y cuánto se usa por día, en totales; nada de lo que se dice, ni de quién, ni en qué grupo";
 
 let C, Q, A, P, F;
 // The two hives, by the name config.toml gives them, and every request either got, in order.
@@ -198,7 +197,7 @@ test("varias: una sección con un nombre que no se puede escribir, o repetida no
 test("varias: con una sola, aunque esté en [colmenas.<nombre>], todo se escribe sin nombre", async () => {
   configuracion.colmena = { servidor: "" };
   assert.equal(await colmena(), "🐝 No estoy conectada a la colmena de *otra.example.net*. Pedile un código a quien la lleva y mandámelo por privado: .colmena conectar CÓDIGO");
-  assert.equal(await colmena("conectar C0D1-G0DE-0TRA"), `🐝 Listo: quedé conectada a la colmena de *otra.example.net* como «Tablet en el trabajo».\nCada 5 min le mando ${QUE_MANDA}. El primero ya llegó.\n.colmena muestra cómo va, y .colmena salir me saca.\nQuien la lleva todavía no me puede pedir diagnósticos ni acciones: eso se prende con .colmena trust`);
+  assert.equal(await colmena("conectar C0D1-G0DE-0TRA"), `🐝 Listo: quedé conectada a la colmena de *otra.example.net* como «Tablet en el trabajo».\nCada 5 min le mando un aviso. El primero ya llegó.\n.colmena muestra cómo va, y .colmena salir me saca.\nQuien la lleva todavía no me puede pedir diagnósticos ni acciones: eso se prende con .colmena trust`);
   // The file, as an install with one hive always had it.
   assert.deepEqual(archivo(), { servidor: OTRA, nodo: "nodo-b1", nombre: "Tablet en el trabajo", token: TOKEN.trabajo, desde: AHORA, debug: "off", pedidos: [] });
   assert.match(await colmena("debug todo"), /^🔧 Quien lleva la colmena me puede pedir diagnósticos/);
@@ -219,7 +218,7 @@ test("varias: conectar pide el nombre de la colmena, y sin él no gasta el códi
   assert.equal(await colmena("conectar trabajo"), "🐝 Falta el código: .colmena conectar <colmena> CÓDIGO (te lo pasa quien lleva la colmena).");
   assert.deepEqual(pedidos, []);
   assert.equal(archivo(), null);
-  assert.equal(await colmena("conectar TRABAJO c0d1 g0de 0tra"), `🐝 Listo: quedé conectada a la colmena «trabajo» (*otra.example.net*) como «Tablet en el trabajo».\nCada 5 min le mando ${QUE_MANDA}. El primero ya llegó.\n.colmena muestra cómo va, y .colmena salir trabajo me saca.\nQuien la lleva todavía no me puede pedir diagnósticos ni acciones: eso se prende con .colmena trust trabajo`);
+  assert.equal(await colmena("conectar TRABAJO c0d1 g0de 0tra"), `🐝 Listo: quedé conectada a la colmena «trabajo» (*otra.example.net*) como «Tablet en el trabajo».\nCada 5 min le mando un aviso. El primero ya llegó.\n.colmena muestra cómo va, y .colmena salir trabajo me saca.\nQuien la lleva todavía no me puede pedir diagnósticos ni acciones: eso se prende con .colmena trust trabajo`);
   assert.deepEqual(viajes(), [`POST ${OTRA}/v1/nodes/enroll`, `POST ${OTRA}/v1/nodes/heartbeat token-b1`], "nada a la otra");
   assert.equal(pedidos[0].cuerpo.code, "c0d1 g0de 0tra", "el código, sin el nombre de la colmena");
   // A code of one hive is no good at the other, and says where.
@@ -243,7 +242,7 @@ test("varias: una colmena conectada por su dirección es una más, que se nombra
   const texto = await colmena("conectar tercera.example.com C0D1-G0DE-TRES");
   assert.equal(
     texto,
-    `🐝 Listo: quedé conectada a la colmena de *tercera.example.com* como «Tablet en la tercera».\nCada 5 min le mando ${QUE_MANDA}. El primero ya llegó.\n.colmena muestra cómo va, y .colmena salir tercera.example.com me saca.\nQuien la lleva todavía no me puede pedir diagnósticos ni acciones: eso se prende con .colmena trust tercera.example.com`,
+    `🐝 Listo: quedé conectada a la colmena de *tercera.example.com* como «Tablet en la tercera».\nCada 5 min le mando un aviso. El primero ya llegó.\n.colmena muestra cómo va, y .colmena salir tercera.example.com me saca.\nQuien la lleva todavía no me puede pedir diagnósticos ni acciones: eso se prende con .colmena trust tercera.example.com`,
   );
   // Connecting to a third gave up neither of the other two.
   assert.deepEqual(viajes(), [`POST ${TERCERA}/v1/nodes/enroll`, `POST ${TERCERA}/v1/nodes/heartbeat token-c1`]);
@@ -456,7 +455,6 @@ test("varias: .colmena las muestra todas, cada una con cómo le va", async () =>
       "Conectada como «Tablet en el trabajo», desde el 1/12.",
       "Último aviso: hace 2 min, llegó bien. Mando uno cada 5 min.",
       "",
-      `A cada una le mando ${QUE_MANDA}. A ninguna le cuento nada de las otras.`,
       "Sus apps: .colmena apps · Para salir de una: .colmena salir <colmena>",
     ].join("\n"),
   );

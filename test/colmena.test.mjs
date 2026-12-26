@@ -16,7 +16,6 @@ const COMMIT = "a4fac2e0c1b2d3e4f5a6b7c8d9e0f1a2b3c4d5e6";
 const AHORA = new Date(2026, 10, 30, 12, 0, 0).getTime();
 const MIN = 60 * 1000;
 const NINGUNA = "🐝 No estoy en ninguna colmena. Para conectarme, mandame por privado su dirección y el código que te pase quien la lleva: .colmena conectar <dirección> CÓDIGO";
-const QUE_MANDA = "lo que muestra .estado, en qué versión del código estoy y cuánto se usa por día, en totales; nada de lo que se dice, ni de quién, ni en qué grupo";
 
 let C, P, B;
 let servidor, reloj, logs;
@@ -139,7 +138,7 @@ test("colmena: .colmena conectar CÓDIGO por privado la conecta, guarda sus cred
   const texto = await colmena("conectar buen c0d1 g0s1");
   assert.equal(
     texto,
-    `🐝 Listo: quedé conectada a la colmena de *colmena.example.org* como «Tablet de Gabriel».\nCada 5 min le mando ${QUE_MANDA}. El primero ya llegó.\n.colmena muestra cómo va, y .colmena salir me saca.\nQuien la lleva todavía no me puede pedir diagnósticos ni acciones: eso se prende con .colmena trust`,
+    `🐝 Listo: quedé conectada a la colmena de *colmena.example.org* como «Tablet de Gabriel».\nCada 5 min le mando un aviso. El primero ya llegó.\n.colmena muestra cómo va, y .colmena salir me saca.\nQuien la lleva todavía no me puede pedir diagnósticos ni acciones: eso se prende con .colmena trust`,
   );
   assert.deepEqual(rutas(), ["POST /v1/nodes/enroll", "POST /v1/nodes/heartbeat"]);
   const [alta, latido] = servidor.pedidos;
@@ -158,7 +157,7 @@ test("colmena: si el primer aviso no llega, queda conectada igual y lo dice, con
   servidor.falla = (ruta) => (ruta.endsWith("/heartbeat") ? sinRespuesta("ECONNRESET") : null);
   assert.equal(
     await colmena(`conectar ${CODIGO}`),
-    `🐝 Listo: quedé conectada a la colmena de *colmena.example.org* como «Tablet de Gabriel».\nCada 2 min le mando ${QUE_MANDA}. El primero no llegó (se cortó la conexión): vuelvo a probar en unos minutos.\n.colmena muestra cómo va, y .colmena salir me saca.\nQuien la lleva todavía no me puede pedir diagnósticos ni acciones: eso se prende con .colmena trust`,
+    `🐝 Listo: quedé conectada a la colmena de *colmena.example.org* como «Tablet de Gabriel».\nCada 2 min le mando un aviso. El primero no llegó (se cortó la conexión): vuelvo a probar en unos minutos.\n.colmena muestra cómo va, y .colmena salir me saca.\nQuien la lleva todavía no me puede pedir diagnósticos ni acciones: eso se prende con .colmena trust`,
   );
   assert.equal(credenciales().nodo, "nodo-1");
   assert.deepEqual(C.estadoDeLaColmena().ultimo, { en: AHORA, ok: false, motivo: "se cortó la conexión", esperaMs: 2 * MIN });
@@ -333,7 +332,7 @@ test("colmena: con una dirección http, conectar y .colmena avisan que viaja sin
 
 // ---------- connecting by its address, with no config.toml ----------
 
-const LISTO = `🐝 Listo: quedé conectada a la colmena de *colmena.example.org* como «Tablet de Gabriel».\nCada 5 min le mando ${QUE_MANDA}. El primero ya llegó.\n.colmena muestra cómo va, y .colmena salir me saca.\nQuien la lleva todavía no me puede pedir diagnósticos ni acciones: eso se prende con .colmena trust`;
+const LISTO = `🐝 Listo: quedé conectada a la colmena de *colmena.example.org* como «Tablet de Gabriel».\nCada 5 min le mando un aviso. El primero ya llegó.\n.colmena muestra cómo va, y .colmena salir me saca.\nQuien la lleva todavía no me puede pedir diagnósticos ni acciones: eso se prende con .colmena trust`;
 
 test("colmena: con su dirección, .colmena conectar la conecta sin tocar config.toml, y sigue conectada al reiniciar", async () => {
   configuracion.colmena = { servidor: "" };
@@ -619,7 +618,7 @@ test("colmena: un aviso que no llega se anota con su motivo, y el bot sigue al m
     assert.deepEqual(await C.latir(), { en: reloj.ahora, ok: false, motivo, esperaMs: 2 * MIN });
   }
   reloj.ahora += 3 * MIN;
-  assert.equal(await colmena(), `🐝 Conectada a la colmena de *colmena.example.org* como «Tablet de Gabriel», desde el 30/11.\n⚠️ Último aviso: hace 3 min, no llegó (el servidor respondió 200). Vuelvo a probar cada 2 min.\nLe mando ${QUE_MANDA}.\nSus apps: .colmena apps\nPara salir: .colmena salir`);
+  assert.equal(await colmena(), `🐝 Conectada a la colmena de *colmena.example.org* como «Tablet de Gabriel», desde el 30/11.\n⚠️ Último aviso: hace 3 min, no llegó (el servidor respondió 200). Vuelvo a probar cada 2 min.\nSus apps: .colmena apps\nPara salir: .colmena salir`);
   assert.ok(credenciales(), "sigue conectada");
 });
 
@@ -644,7 +643,7 @@ test("colmena: si el servidor ya no la reconoce, sigue probando una vez por hora
   reloj.ahora += 7 * MIN;
   assert.equal(
     await colmena(),
-    `🐝 Conectada a la colmena de *colmena.example.org* como «Tablet de Gabriel», desde el 30/11.\n⚠️ Último aviso: hace 7 min, y el servidor ya no me reconoce: me dieron de baja ahí, o lo armaron de nuevo. Sigo probando cada 1 h 0 min. Con otro código me volvés a conectar (.colmena conectar CÓDIGO), y con .colmena salir dejo de probar.\nLe mando ${QUE_MANDA}.\nSus apps: .colmena apps\nPara salir: .colmena salir`,
+    `🐝 Conectada a la colmena de *colmena.example.org* como «Tablet de Gabriel», desde el 30/11.\n⚠️ Último aviso: hace 7 min, y el servidor ya no me reconoce: me dieron de baja ahí, o lo armaron de nuevo. Sigo probando cada 1 h 0 min. Con otro código me volvés a conectar (.colmena conectar CÓDIGO), y con .colmena salir dejo de probar.\nSus apps: .colmena apps\nPara salir: .colmena salir`,
   );
   servidor.nodos.set(token, nodo);
   assert.deepEqual(await C.latir(), { en: reloj.ahora, ok: true, esperaMs: 5 * MIN });
@@ -654,11 +653,11 @@ test("colmena: .colmena muestra a qué está conectada y cómo le fue al último
   await colmena(`conectar ${CODIGO}`);
   reloj.ahora += 4 * MIN;
   const conectada = "🐝 Conectada a la colmena de *colmena.example.org* como «Tablet de Gabriel», desde el 30/11.";
-  assert.equal(await colmena(), `${conectada}\nÚltimo aviso: hace 4 min, llegó bien. Mando uno cada 5 min.\nLe mando ${QUE_MANDA}.\nSus apps: .colmena apps\nPara salir: .colmena salir`);
+  assert.equal(await colmena(), `${conectada}\nÚltimo aviso: hace 4 min, llegó bien. Mando uno cada 5 min.\nSus apps: .colmena apps\nPara salir: .colmena salir`);
   assert.equal(await colmena("", { grupo: true }), await colmena(), "en un grupo también");
   // After a restart, until the first one goes out.
   C._olvidar();
-  assert.equal(await colmena(), `${conectada}\nTodavía no le mandé ningún aviso desde que arranqué: el primero sale al minuto.\nLe mando ${QUE_MANDA}.\nSus apps: .colmena apps\nPara salir: .colmena salir`);
+  assert.equal(await colmena(), `${conectada}\nTodavía no le mandé ningún aviso desde que arranqué: el primero sale al minuto.\nSus apps: .colmena apps\nPara salir: .colmena salir`);
 });
 
 test("colmena: lo que pasa con los avisos va al log cuando cambia, no cada cinco minutos", async () => {
