@@ -183,6 +183,29 @@ test("una respuesta bloqueada, vacía o cortada pasa al modelo siguiente sin vol
   assert.equal(G.geminiEnPausa.size, 0, "y ninguno queda en pausa");
 });
 
+test("sin respuesta, dice por qué falló el último modelo al que no le faltaba cupo", async () => {
+  const [A, B, C] = G.MODELOS;
+  const motivo = async (r) => {
+    G.geminiEnPausa.clear();
+    respuestas = r;
+    return (await G.preguntarGemini("hola")).motivo;
+  };
+  assert.equal(await motivo(todosCon(BLOQUEADO)), "pedido bloqueado (PROHIBITED_CONTENT)");
+  assert.equal(await motivo(todosCon(CORTADO_POR_SEGURIDAD)), "respuesta cortada o bloqueada (SAFETY)");
+  assert.equal(await motivo(todosCon(responde(" "))), "respuesta vacía");
+  assert.equal(await motivo(todosCon(400)), "respondió con un error 400");
+  assert.equal(await motivo(todosCon(new Error("socket hang up"))), "se cortó la conexión");
+  assert.equal(await motivo(todosCon(Object.assign(new Error("This operation was aborted"), { name: "AbortError" }))), "no contestó a tiempo");
+  assert.equal(await motivo({ [A]: BLOQUEADO, [B]: 429, [C]: 429 }), "pedido bloqueado (PROHIBITED_CONTENT)", "el cupo de los otros no lo tapa");
+  assert.equal(await motivo(todosCon(429)), null, "sin cupo, eso ya lo dice sinCuota");
+  configuracion.geminiApiKey = "";
+  try {
+    assert.equal(await motivo({}), "falta la API key de Gemini en config.toml (geminiApiKey)");
+  } finally {
+    configuracion.geminiApiKey = "clave";
+  }
+});
+
 test("un JSON cortado o roto pasa al modelo siguiente; sin schema, un texto suelto es una respuesta", async () => {
   const [A, B, C] = G.MODELOS;
   const bueno = JSON.stringify({ respuesta: "ta" });

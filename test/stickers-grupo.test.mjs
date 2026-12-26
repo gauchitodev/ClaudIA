@@ -13,7 +13,7 @@ const ritmoDeClaudia = estadoDe("ia-ultima-respuesta", () => new Map()); // Clau
 // someone answers Claudia with one (plugins/_stickers-grupo.js) and on her own in a glance (lib/vistazos.js). Gemini
 // is swapped for canned decisions, like in iniciativa.test.mjs.
 
-let F, S, V, C, RITMO, Hook, Azar, Sacar;
+let F, S, V, C, RITMO, Hook, Azar, Sacar, Info;
 const decisiones = [];
 const cuerpos = [];
 const fetchReal = globalThis.fetch;
@@ -37,6 +37,7 @@ before(async () => {
   Hook = (await import("../plugins/_stickers-grupo.js")).default;
   Azar = (await import("../plugins/sticker-azar.js")).default;
   Sacar = (await import("../plugins/sticker-sacar.js")).default;
+  Info = (await import("../plugins/sticker-info.js")).default;
   V._dep.esperar = async () => {};
   V._dep.random = () => 0.5;
 });
@@ -57,7 +58,7 @@ beforeEach(() => {
   S._dep.preguntar = async (texto, opciones) => {
     pedidosIA.push({ texto, opciones });
     const r = opciones?.schema?.properties?.numero ? elecciones.shift() : respuestasIA.shift();
-    if (r === SE_NIEGA) return r;
+    if (r?.ok === false) return r;
     return r === undefined ? { ok: false, sinCuota: true } : { ok: true, texto: JSON.stringify(r) };
   };
   Object.assign(S.STICKERS, { MAX_POR_GRUPO: 200, RESPUESTA_PROBABILIDAD: 0.6, DESCRIPCIONES_DIA: 40 });
@@ -378,6 +379,35 @@ test("una corrida sin nada que hacer no traba las siguientes: pasado el tope del
   await S.describirPendientes();
   assert.equal(pedidosIA.length, 1, "la corrida vacía no dejó la marca puesta");
   assert.equal(S.descripcionDe(S.shaDe(webp("trabado"))), "un loro");
+});
+
+test("el tope del día vale también dentro de una corrida: con lugar para dos, de tres mira dos", async () => {
+  await sinStickers();
+  const chat = nuevoGrupo();
+  for (const c of ["t1", "t2", "t3"]) S.guardarSticker(chat, "x", webp(c));
+  S.STICKERS.DESCRIPCIONES_DIA = 2;
+  respuestasIA = [{ descripcion: "uno" }, { descripcion: "dos" }, { descripcion: "tres" }];
+  await S.describirPendientes();
+  assert.equal(pedidosIA.length, 2);
+});
+
+// .backup copies the database without the stickers' files. One of those was taken as a failure of the AI, and every run
+// stopped at it: with the most sent one missing, no other sticker was looked at again.
+test("uno cuyo archivo falta no frena a los demás ni gasta nada, y cuando vuelve se mira", async () => {
+  await sinStickers();
+  const chat = nuevoGrupo();
+  for (let i = 0; i < 3; i++) S.guardarSticker(chat, "x", webp("perdido"), 1000 + i);
+  S.guardarSticker(chat, "x", webp("presente"), 1000);
+  fs.rmSync(archivo(webp("perdido")));
+  S.STICKERS.DESCRIPCIONES_DIA = 1;
+  respuestasIA = [{ descripcion: "un sapo" }, { descripcion: "un loro" }];
+  await S.describirPendientes();
+  assert.equal(S.descripcionDe(S.shaDe(webp("presente"))), "un sapo", "el único lugar del día es para el que está");
+  assert.equal(pedidosIA.length, 1);
+  S.guardarSticker(chat, "x", webp("perdido"), 2000);
+  S.STICKERS.DESCRIPCIONES_DIA = 2;
+  await S.describirPendientes();
+  assert.equal(S.descripcionDe(S.shaDe(webp("perdido"))), "un loro", "hoy mismo: no se le había gastado ningún intento");
 });
 
 test("contestando un sticker, la IA elige cuál según lo que dijo ella; 0 es ninguno, y sin IA va al azar", async () => {
@@ -704,6 +734,17 @@ test("si la IA no quiere saber nada con el sonido, mira la imagen sola en el mom
   assert.equal(S.descripcionDe(S.shaDe(webp("sin-cuota"))), null);
 });
 
+test("sin cupo para escuchar uno que ya miró, la corrida para ahí: tampoco lo hay para el siguiente", async () => {
+  await sinStickers();
+  const chat = nuevoGrupo();
+  for (const c of ["s1", "s2"]) {
+    S.guardarSticker(chat, "x", webp(c), 1000, ogg(c));
+    describir(webp(c), `el ${c}`);
+  }
+  await S.describirPendientes();
+  assert.equal(pedidosIA.length, 1);
+});
+
 test("uno que la IA ya había mirado mudo, cuando trae sonido lo escucha, y lo que muestra queda como estaba", async () => {
   await sinStickers();
   const chat = nuevoGrupo();
@@ -736,6 +777,187 @@ test("uno que la IA ya había mirado mudo, cuando trae sonido lo escucha, y lo q
   fs.rmSync(archivoDelSonido(ogg("roto")));
   await S.describirPendientes();
   assert.equal(pedidosIA.length, 0);
+});
+
+// A sticker as a message quotes it (lib/wa-socket.js), its sha256 with it, and what .infosticker answers, line by line.
+const citado = (buffer, extra = {}) => ({ mediaType: "stickerMessage", mediaMessage: { stickerMessage: { fileSha256: Buffer.from(S.shaDe(buffer), "hex") } }, download: async () => buffer, ...extra });
+const SIN_BAJAR = { download: async () => assert.fail("no tenía que bajarlo") };
+const escribiendo = [];
+async function infoDe(chat, quoted) {
+  const client = { ...clienteFalso(), sendPresenceUpdate: async (que, donde) => escribiendo.push([que, donde]) };
+  escribiendo.length = 0;
+  await Info.run({ chat, isGroup: true, quoted }, { client, usedPrefix: ".", command: "infosticker" });
+  assert.equal(globalThis.enviados.length, 1);
+  return globalThis.enviados[0].msg.text.split("\n");
+}
+const oido = (buffer, descripcion) => F.db.prepare(`INSERT INTO stickers_sonido (sha, descripcion, intentos, ultimo_intento) VALUES (?, ?, 1, 0)`).run(S.shaDe(buffer), descripcion);
+const UNA_VEZ = "📦 Lo mandaron 1 vez en este grupo.";
+
+test(".infosticker: de uno que ya miró dice qué vio, qué escuchó y cuántas veces lo mandaron, sin pedirle nada a la IA", async () => {
+  await sinStickers();
+  const [chat, mudo] = [nuevoGrupo(), nuevoGrupo()];
+  for (let i = 0; i < 4; i++) S.guardarSticker(chat, "x", webp("perrito"), 1000 + i, ogg("gruñido"));
+  S.guardarSticker(mudo, "x", webp("perrito"), 1000);
+  describir(webp("perrito"), "un perrito con cara de pocos amigos, para mostrar enojo");
+  oido(ogg("gruñido"), "un gruñido corto");
+  assert.deepEqual(await infoDe(chat, citado(webp("perrito"), SIN_BAJAR)), [
+    "👁️ *Vi:* un perrito con cara de pocos amigos, para mostrar enojo",
+    "👂 *Escuché:* un gruñido corto",
+    "📦 Lo mandaron 4 veces en este grupo.",
+  ]);
+  // In a group that keeps it mute, nothing of the sound another one has it with.
+  assert.deepEqual(await infoDe(mudo, citado(webp("perrito"), SIN_BAJAR)), [
+    "👁️ *Vi:* un perrito con cara de pocos amigos, para mostrar enojo",
+    "🔇 Lo guardé sin sonido: si al tocarlo suena, mandalo de nuevo.",
+    UNA_VEZ,
+  ]);
+  assert.equal(pedidosIA.length, 0);
+  assert.deepEqual(escribiendo, []);
+
+  assert.deepEqual([Info.onlyGroup, Info.onlyAdmin], [true, true], "como .sacarsticker");
+  for (const otraCosa of [null, { mediaType: "imageMessage", mtype: "imageMessage" }]) assert.match((await infoDe(chat, otraCosa))[0], /^Respondé a un sticker con \.infosticker /);
+});
+
+test(".infosticker: un «@» con un número, escrito en el sticker, no etiqueta a nadie", async () => {
+  await sinStickers();
+  const chat = nuevoGrupo();
+  S.guardarSticker(chat, "x", webp("cartel"), 1000, ogg("cartel"));
+  describir(webp("cartel"), 'un cartel que dice "hablale a @59800000001"');
+  oido(ogg("cartel"), "una voz que lee @59800000001");
+  assert.deepEqual((await infoDe(chat, citado(webp("cartel")))).slice(0, 2), ['👁️ *Vi:* un cartel que dice "hablale a 59800000001"', "👂 *Escuché:* una voz que lee 59800000001"]);
+});
+
+test(".infosticker: uno que no miró lo mira en el momento, con el día completo o los intentos gastados, y queda anotado", async () => {
+  await sinStickers();
+  const chat = nuevoGrupo();
+  S.guardarSticker(chat, "x", webp("nuevo"), 1000, ogg("nuevo"));
+  S.STICKERS.DESCRIPCIONES_DIA = 0;
+  F.db.prepare(`INSERT INTO stickers_descripcion (sha, intentos, ultimo_intento) VALUES (?, ?, ?)`).run(S.shaDe(webp("nuevo")), S.STICKERS.MAX_INTENTOS, Date.now());
+  respuestasIA = [{ descripcion: "un gato", sonido: "un maullido" }];
+  const visto = ["👁️ *Vi:* un gato", "👂 *Escuché:* un maullido", UNA_VEZ];
+  assert.deepEqual(await infoDe(chat, citado(webp("nuevo"), SIN_BAJAR)), [...visto, "🆕 Lo miré recién."]);
+  assert.deepEqual(escribiendo, [["composing", chat]]);
+  assert.deepEqual(pedidosIA.map((p) => p.opciones.adjuntos.map((a) => a.mimeType)), [["image/webp", "audio/ogg"]], "los dos en un pedido");
+  assert.deepEqual(await infoDe(chat, citado(webp("nuevo"), SIN_BAJAR)), visto);
+  assert.equal(pedidosIA.length, 1);
+  assert.equal(S.buscarSticker(chat, "maullido"), S.shaDe(webp("nuevo")), "y desde ahí lo elige por eso");
+});
+
+test(".infosticker: de lo que ya sabe no vuelve a preguntar: mira lo que falta mirar y escucha lo que falta escuchar", async () => {
+  await sinStickers();
+  const chat = nuevoGrupo();
+  S.guardarSticker(chat, "x", webp("visto"), 1000, ogg("sin oír"));
+  describir(webp("visto"), "un pato de goma");
+  respuestasIA = [{ descripcion: "otra cosa", sonido: "un cuac" }];
+  assert.deepEqual(await infoDe(chat, citado(webp("visto"))), ["👁️ *Vi:* un pato de goma", "👂 *Escuché:* un cuac", UNA_VEZ, "🆕 Lo miré recién."]);
+  // The same sound on another image: that one alone.
+  S.guardarSticker(chat, "x", webp("otra imagen"), 1000, ogg("sin oír"));
+  respuestasIA = [{ descripcion: "una patineta" }];
+  assert.deepEqual(await infoDe(chat, citado(webp("otra imagen"))), ["👁️ *Vi:* una patineta", "👂 *Escuché:* un cuac", UNA_VEZ, "🆕 Lo miré recién."]);
+  assert.deepEqual(pedidosIA.map((p) => p.opciones.adjuntos.length), [2, 1]);
+});
+
+test(".infosticker: si no puede, dice por qué, y eso no le gasta los intentos", async () => {
+  await sinStickers();
+  const chat = nuevoGrupo();
+  const [imagen, sonido] = [webp("difícil"), ogg("difícil")];
+  S.guardarSticker(chat, "x", imagen, 1000, sonido);
+  const con = (...respuestas) => ((respuestasIA = respuestas), infoDe(chat, citado(imagen)));
+  const nada = (porque) => [`👁️ No lo pude mirar porque ${porque}.`, `👂 Tiene sonido, pero no lo pude escuchar porque ${porque}.`, UNA_VEZ];
+  assert.deepEqual(await con({ ok: false, sinCuota: true, porHoy: true }), nada("se me acabó la cuota de la IA por hoy"));
+  assert.deepEqual(await con({ ok: false, sinCuota: true, porHoy: false }), nada("la IA se quedó sin cupo, probá en un rato"));
+  const bloqueado = { ok: false, sinCuota: false, motivo: "pedido bloqueado (SAFETY)" };
+  assert.deepEqual(await con(bloqueado, bloqueado), nada("la IA falló: pedido bloqueado (SAFETY)"));
+  assert.deepEqual(await con(SE_NIEGA, SE_NIEGA), nada("la IA falló"));
+  assert.deepEqual(await con({ descripcion: "", sonido: "" }, { descripcion: "" }), nada("la IA no dijo nada"));
+  const intentos = (tabla, buffer) => F.db.prepare(`SELECT intentos FROM ${tabla} WHERE sha = ?`).pluck().get(S.shaDe(buffer));
+  assert.deepEqual([intentos("stickers_descripcion", imagen), intentos("stickers_sonido", sonido)], [0, 0]);
+
+  // The sound is what the AI won't take, and the image it does: each with its own.
+  assert.deepEqual(await con({ ok: false, sinCuota: false, motivo: "respuesta cortada o bloqueada (RECITATION)" }, { descripcion: "una cantante" }), [
+    "👁️ *Vi:* una cantante",
+    "👂 Tiene sonido, pero no lo pude escuchar porque la IA falló: respuesta cortada o bloqueada (RECITATION).",
+    UNA_VEZ,
+    "🆕 Lo miré recién.",
+  ]);
+  fs.rmSync(archivoDelSonido(sonido));
+  pedidosIA.length = 0;
+  assert.deepEqual(await con(), ["👁️ *Vi:* una cantante", "👂 Tiene sonido, pero no lo pude escuchar porque no pude preparar el sonido para la IA.", UNA_VEZ]);
+  assert.equal(pedidosIA.length, 0);
+});
+
+test(".infosticker: de uno que el grupo no tiene, o que un admin sacó, dice qué se ve y que ahí no lo manda", async () => {
+  await sinStickers();
+  const [chat, otro] = [nuevoGrupo(), nuevoGrupo()];
+  respuestasIA = [{ descripcion: "un loro" }];
+  const ajeno = "📦 No lo tengo guardado en este grupo: acá no lo mando, ni sé si tiene sonido.";
+  assert.deepEqual(await infoDe(chat, citado(webp("ajeno"))), ["👁️ *Vi:* un loro", ajeno, "🆕 Lo miré recién."]);
+  assert.deepEqual([S.cuantosStickers(chat), fs.existsSync(archivo(webp("ajeno")))], [0, false], "y no lo guarda");
+  // Another group has it, with its sound: that isn't told here.
+  S.guardarSticker(otro, "x", webp("ajeno"), 1000, ogg("ajeno"));
+  oido(ogg("ajeno"), "un silbido");
+  assert.deepEqual(await infoDe(chat, citado(webp("ajeno"), SIN_BAJAR)), ["👁️ *Vi:* un loro", ajeno]);
+
+  S.guardarSticker(chat, "x", webp("feo"), 1000, ogg("feo"));
+  S.sacarSticker(chat, webp("feo"));
+  respuestasIA = [{ descripcion: "un payaso" }];
+  assert.deepEqual(await infoDe(chat, citado(webp("feo"))), ["👁️ *Vi:* un payaso", "🚫 Un admin lo sacó con .sacarsticker: acá no lo mando.", "🆕 Lo miré recién."]);
+  assert.equal(S.cuantosStickers(chat), 0);
+});
+
+test(".infosticker: lo baja solo si no lo tiene, y tiene que ser el que se citó", async () => {
+  await sinStickers();
+  const chat = nuevoGrupo();
+  S.guardarSticker(chat, "x", webp("sin sello"));
+  describir(webp("sin sello"), "un sapo");
+  const sinSello = (download) => ({ mediaType: "stickerMessage", mediaMessage: { stickerMessage: {} }, download });
+  assert.deepEqual((await infoDe(chat, sinSello(async () => webp("sin sello")))).slice(0, 1), ["👁️ *Vi:* un sapo"], "si la cita no dice cuál es, lo dice el archivo");
+  assert.deepEqual(await infoDe(chat, sinSello(async () => Promise.reject(new Error("410")))), ["No pude bajar ese sticker, probá de nuevo."]);
+  assert.deepEqual(await infoDe(chat, sinSello(undefined)), ["No pude bajar ese sticker, probá de nuevo."]);
+
+  const falla = async (download, porque) => assert.equal((await infoDe(chat, citado(webp("lejano"), { download })))[0], `👁️ No lo pude mirar porque ${porque}.`);
+  await falla(async () => Promise.reject(new Error("410")), "no lo pude bajar");
+  await falla(async () => webp("otro"), "no lo pude bajar");
+  const animado = Buffer.from("PK\u0003\u0004 un sticker Lottie");
+  assert.equal((await infoDe(chat, citado(animado)))[0], "👁️ No lo pude mirar porque no es de un formato que la IA pueda mirar.");
+  assert.equal(pedidosIA.length, 0);
+  assert.equal(S.descripcionDe(S.shaDe(webp("lejano"))), null);
+});
+
+test(".infosticker: uno que ya está mirando lo espera, en vez de pedírselo dos veces a la IA", async () => {
+  await sinStickers();
+  const chat = nuevoGrupo();
+  S.guardarSticker(chat, "x", webp("recién llegado"), 1000, ogg("recién llegado"));
+  let soltar;
+  const compuerta = new Promise((r) => (soltar = r));
+  let pedidos = 0;
+  S._dep.preguntar = async () => (pedidos++, await compuerta, { ok: true, texto: JSON.stringify({ descripcion: "un pato", sonido: "un cuac" }) });
+  const corrida = S.describirPendientes();
+  const respuesta = infoDe(chat, citado(webp("recién llegado")));
+  await vuelta();
+  const enCurso = pedidos;
+  soltar();
+  assert.deepEqual(await respuesta, ["👁️ *Vi:* un pato", "👂 *Escuché:* un cuac", UNA_VEZ, "🆕 Lo miré recién."]);
+  await corrida;
+  assert.deepEqual([enCurso, pedidos], [1, 1]);
+});
+
+test(".infosticker: si lo está mirando mudo, por otro grupo, acá lo escucha igual", async () => {
+  await sinStickers();
+  const [mudo, chat] = [nuevoGrupo(), nuevoGrupo()];
+  S.guardarSticker(mudo, "x", webp("a medias"), 1000);
+  let soltar;
+  const compuerta = new Promise((r) => (soltar = r));
+  const pedidos = [];
+  S._dep.preguntar = async (texto, { adjuntos }) => (pedidos.push(adjuntos.length), await compuerta, { ok: true, texto: JSON.stringify({ descripcion: "un pato", sonido: "un cuac" }) });
+  const corrida = S.describirPendientes();
+  S.guardarSticker(chat, "x", webp("a medias"), 1000, ogg("a medias"));
+  const respuesta = infoDe(chat, citado(webp("a medias")));
+  await vuelta();
+  soltar();
+  assert.deepEqual(await respuesta, ["👁️ *Vi:* un pato", "👂 *Escuché:* un cuac", UNA_VEZ, "🆕 Lo miré recién."]);
+  await corrida;
+  assert.deepEqual(pedidos, [1, 2]);
 });
 
 test("lo que manda sale con el sonido con que vino al grupo, y en su memoria queda que lo tiene", async () => {

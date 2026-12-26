@@ -51,7 +51,7 @@ async function esperarATodos(t, pregunta, limite) {
     await turno();
     assert.equal(pedidos[i].cortado, true, `y a los ${limite / 1000} s se corta`);
   }
-  assert.deepEqual(await respuesta, { ok: false, texto: null, sinCuota: false, porHoy: false, modelo: null });
+  assert.deepEqual(await respuesta, { ok: false, texto: null, sinCuota: false, porHoy: false, motivo: "no contestó a tiempo", modelo: null });
   assert.equal(pedidos.length, G.MODELOS.length, "uno por modelo: al que no contestó no se le vuelve a preguntar");
   return pedidos;
 }

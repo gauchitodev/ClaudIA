@@ -338,6 +338,7 @@ _Para moderadores y admins. Se abre con `.menu admins`, `.menu admin`, `.menu mo
 | `.say <texto>` 🗣️ | El bot lo repite como propio. |
 | `.fr @mención <texto>` 💬 | Manda un mensaje citando uno inventado de esa persona; parece real, por eso es de moderadores. |
 | `.sacarsticker` 🃏 | Solo admins: respondiendo a un sticker, Claudia no lo manda más en el grupo. |
+| `.infosticker` 🔍 | Solo admins: respondiendo a un sticker, qué vio y qué escuchó Claudia en él, y cuántas veces lo mandaron en el grupo. |
 | `.ad` 🔽 | Te sacás a vos mismo el admin de WhatsApp. |
 
 <a id="config"></a>

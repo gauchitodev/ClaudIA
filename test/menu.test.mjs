@@ -180,7 +180,7 @@ test("menú: no ofrece lo que los interruptores del grupo apagan, y si se lo pid
   assert.equal(menu({ pedido: "convertidores", datosChat: COMPRAVENTA }), "🔄 Ese tema está apagado en este grupo: un admin lo prende con .convertidores on.");
   assert.equal(menu({ pedido: "audio", datosChat: COMPRAVENTA }), "🎚️ Ese tema está apagado en este grupo: un admin lo prende con .convertidores on.");
   assert.match(menu({ pedido: "extras", datosChat: COMPRAVENTA }), /\n▸ \.r 👁️ /);
-  assert.match(menu({ pedido: "admins", datosChat: COMPRAVENTA, ...MOD }), /\n▸ \.sacarsticker 🃏 /);
+  assert.match(menu({ pedido: "admins", datosChat: COMPRAVENTA, ...MOD }), /\n▸ \.sacarsticker 🃏 [^\n]+\n▸ \.infosticker 🔍 /);
   assert.match(menu({ pedido: "config", datosChat: COMPRAVENTA, ...MOD }), /\n▸ \.respuestastickers on\|off 🃏 /);
   // The fun alone off, in a group of friends: its topics go, the games stay.
   const SIN_DIVERSION = { ...ABIERTO, diversion: 0 };
