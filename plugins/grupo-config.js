@@ -11,7 +11,7 @@ plugin.botAdmin = true;
 plugin.onlyAdmin = true;
 
 plugin.run = async (m, { client, groupMetadata, chat }) => {
-  const { isBanned, adminMode, adultMode, antiGroups, antiChannels, allAntiLinks, antiInstagram, antiTiktok, antiTelegram, antiLiveLocation, antiViewOnce, antiFlood, games, welcome, detect, antiDelete: del, reactions, mentions, mostrarCanal, canalVeces, canalCada, canalReenviado, canalEtiqueta, preguntaDia, triviaRelampago, changas, espias, encargos, pueblo, eco, recapSemanal, horarioJuegos, casino, diversion, convertidores, compraventa, charla, saludos, saludoCumple, monedas, ascensos, horarioGrupo, horarioGrupoFalla, reglas, iniciativa, antiStatus, stickersAuto, voz, catalogoAuto, mercadosSolos, mercadosEnHorario, tags, tagsSoloAdmins, tagsSacarse, playCorto } = chat;
+  const { isBanned, adminMode, adultMode, antiGroups, antiChannels, allAntiLinks, antiInstagram, antiTiktok, antiTelegram, antiLiveLocation, antiViewOnce, antiStickerSonido, antiFlood, games, welcome, detect, antiDelete: del, reactions, mentions, mostrarCanal, canalVeces, canalCada, canalReenviado, canalEtiqueta, preguntaDia, triviaRelampago, changas, espias, encargos, pueblo, eco, recapSemanal, horarioJuegos, casino, diversion, convertidores, compraventa, charla, saludos, saludoCumple, monedas, ascensos, horarioGrupo, horarioGrupoFalla, reglas, iniciativa, antiStatus, stickersAuto, voz, catalogoAuto, mercadosSolos, mercadosEnHorario, tags, tagsSoloAdmins, tagsSacarse, playCorto } = chat;
   // Once per person, as .roles: someone with a role under each of their ids came out twice. And as the group lists
   // them: a role under a number that moved on named whoever had it before.
   const roles = rolesPorPersona(m.chat, groupMetadata?.participants);
@@ -46,6 +46,7 @@ ${antiTiktok ? "✅" : "❌"} Anti links TikTok (.antitiktok)
 ${antiTelegram ? "✅" : "❌"} Anti links Telegram (.antitelegram)
 ${antiLiveLocation ? "✅" : "❌"} Anti ubicación en tiempo real (.antiubicacion)
 ${antiViewOnce ? "✅" : "❌"} Anti mensajes de ver una vez (.antivistaunica)
+${antiStickerSonido ? "✅" : "❌"} Anti stickers con sonido (.antistickersonido)
 ${antiFlood ? "✅" : "❌"} Anti flood: ${limiteEnPalabras()} (.antiflood)
 ${games ? "✅" : "❌"} Uso de juegos (.juegos)
 ${casino ? "✅" : "❌"} Casino y apuestas (.casino)

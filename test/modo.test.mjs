@@ -192,8 +192,35 @@ test(".antiubicacion: apagada por defecto, se prende y se apaga, y .config la mu
   assert.match(ultimo(), /\n✅ Anti menciones del grupo en estados \(\.antiestados\)\n❌ Stickers por su cuenta \(\.respuestastickers\)\n🎙️ Voz: a veces \(\.voz\)\n/);
 });
 
+// .antistickersonido, the same way: off unless the group turns it on, an admin's to turn and not a moderator's, and
+// .config says how it is, under the view-once line.
+test(".antistickersonido: apagado por defecto, lo prende y lo apaga un admin, y .config lo muestra", async () => {
+  const chat = "antistickersonido@g.us";
+  F.initDataDB({ chat, sender: "111@lid", senderJid: "111@s.whatsapp.net" });
+  assert.equal(F.getChat(chat).antiStickerSonido, 0);
+  assert.ok(Config.cmd.includes("antistickersonido"));
+  const config = (args, quien = { isAdmin: true }) => Config.run({ ...msg, chat }, { client: conexion.client, command: "antistickersonido", args, isOwner: false, isAdmin: false, ...quien, chat: F.getChat(chat), botSettings: {} });
+  const VerConfig = (await import("../plugins/grupo-config.js")).default;
+  const panel = async () => {
+    await VerConfig.run({ ...msg, chat }, { client: conexion.client, groupMetadata: { id: chat, subject: "Grupo" }, chat: F.getChat(chat) });
+    return ultimo();
+  };
+  assert.match(await panel(), /\n❌ Anti mensajes de ver una vez \(\.antivistaunica\)\n❌ Anti stickers con sonido \(\.antistickersonido\)\n❌ Anti flood: /);
+
+  await config(["on"], { isMod: true });
+  assert.equal(ultimo(), txt.onlyAdmin);
+  assert.equal(F.getChat(chat).antiStickerSonido, 0, "un moderador no lo cambia");
+  await config(["on"]);
+  assert.match(ultimo(), /Opción: `antistickersonido`\n• Estado: Activado$/);
+  assert.equal(F.getChat(chat).antiStickerSonido, 1);
+  assert.match(await panel(), /\n✅ Anti stickers con sonido \(\.antistickersonido\)\n/);
+  await config(["off"]);
+  assert.match(ultimo(), /Opción: `antistickersonido`\n• Estado: Desactivado$/);
+  assert.equal(F.getChat(chat).antiStickerSonido, 0);
+});
+
 // .antiflood, the same way: off unless the group turns it on, an admin's to turn and not a moderator's, and .config says
-// how it is, with the limit, right under the view-once line (lib/antiflood.js, plugins/_antiflood.js).
+// how it is, with the limit, right under the sticker sounds' line (lib/antiflood.js, plugins/_antiflood.js).
 test(".antiflood: apagada por defecto, la prende y la apaga un admin, y .config la muestra con su límite", async () => {
   const chat = "antiflood@g.us";
   F.initDataDB({ chat, sender: "111@lid", senderJid: "111@s.whatsapp.net" });
@@ -205,7 +232,7 @@ test(".antiflood: apagada por defecto, la prende y la apaga un admin, y .config 
     await VerConfig.run({ ...msg, chat }, { client: conexion.client, groupMetadata: { id: chat, subject: "Grupo" }, chat: F.getChat(chat) });
     return ultimo();
   };
-  assert.match(await panel(), /\n❌ Anti mensajes de ver una vez \(\.antivistaunica\)\n❌ Anti flood: 8 mensajes en 10 segundos \(\.antiflood\)\n[✅❌] Uso de juegos \(\.juegos\)\n/);
+  assert.match(await panel(), /\n❌ Anti stickers con sonido \(\.antistickersonido\)\n❌ Anti flood: 8 mensajes en 10 segundos \(\.antiflood\)\n[✅❌] Uso de juegos \(\.juegos\)\n/);
 
   await config(["on"]);
   assert.match(ultimo(), /Opción: `antiflood`\n• Estado: Activado$/);

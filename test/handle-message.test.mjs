@@ -109,6 +109,47 @@ test("un ver una vez: al silenciado se le borra siempre, a los demás con .antiv
   assert.deepEqual(vieron, [], "ningún hook fuera de la moderación lo ve");
 });
 
+// A sticker with sound comes from WhatsApp in a wrapper of its own ({ audioStickerMessage }). With .antistickersonido
+// on it's deleted by its key, and that's the end of it: it isn't downloaded, kept for the group nor shown to the AI. A
+// mute one goes on as ever, and is kept.
+test(".antistickersonido: el sticker con sonido se borra como llega, y no se baja, ni se guarda, ni lo ve la IA", async () => {
+  cargados.plugins = { "_chatbot-events.js": carpeta["_chatbot-events.js"], "_stickers-grupo.js": carpeta["_stickers-grupo.js"] };
+  const S = await import("../lib/stickers-grupo.js");
+  const pedidosIA = [];
+  const preguntarReal = S._dep.preguntar;
+  S._dep.preguntar = async (...a) => (pedidosIA.push(a), { ok: true, texto: "{}" });
+  const client = cliente();
+  const bajados = [];
+  const webp = Buffer.concat([Buffer.from("RIFF"), Buffer.alloc(4), Buffer.from("WEBP"), Buffer.from("filtro")]);
+  client.downloadM = async (contenido, tipo) => (bajados.push(tipo), tipo === "audio" ? Buffer.concat([Buffer.from("OggS"), Buffer.alloc(24), Buffer.from("OpusHead filtro")]) : webp);
+  const guardados = () => F.db.prepare(`SELECT COUNT(*) FROM stickers_grupo WHERE chat = ?`).pluck().get(GRUPO);
+  const antes = guardados();
+  const mandar = async (message) => {
+    globalThis.enviados = [];
+    bajados.length = 0;
+    const id = `STICKERSONIDO${String(++numero).padStart(4, "0")}`;
+    await handleMessage.call(client, { key: { remoteJid: GRUPO, fromMe: false, id, participant: ANA }, message, messageTimestamp: Math.floor(Date.now() / 1000), pushName: "Ana", _upsertType: "notify", _llegada: Date.now() });
+    await carpeta["_stickers-grupo.js"].enCurso;
+    return { borrado: globalThis.enviados.some((e) => e.msg?.delete?.id === id), bajados: [...bajados], guardados: guardados() - antes };
+  };
+  const mudo = { mimetype: "image/webp", fileLength: 100, url: "https://127.0.0.1:9/s", mediaKey: Buffer.alloc(32), fileSha256: Buffer.alloc(32, 5) };
+  const conSonido = () => ({ audioStickerMessage: { message: { stickerMessage: { ...mudo, audioMessage: { mimetype: "audio/ogg; codecs=opus", seconds: 2, fileLength: 100, fileSha256: Buffer.alloc(32, 6) } } } } });
+  F.updateChat(GRUPO, { antiStickerSonido: 1 });
+  try {
+    assert.deepEqual(await mandar(conSonido()), { borrado: true, bajados: [], guardados: 0 });
+    assert.deepEqual(globalThis.enviados.map((e) => e.msg?.text).filter(Boolean), [`🔇 @${ANA.split("@")[0]}, en este grupo no se mandan stickers con sonido: lo borré. Los mudos, sí.`]);
+    assert.deepEqual(pedidosIA, []);
+    assert.deepEqual(await mandar({ stickerMessage: mudo }), { borrado: false, bajados: ["sticker"], guardados: 1 }, "el mudo sigue como siempre");
+    F.updateChat(GRUPO, { antiStickerSonido: 0 });
+    assert.deepEqual(await mandar(conSonido()), { borrado: false, bajados: ["sticker", "audio"], guardados: 1 }, "y apagado, el que suena también");
+    await S.describirPendientes();
+  } finally {
+    F.updateChat(GRUPO, { antiStickerSonido: 0 });
+    S._dep.preguntar = preguntarReal;
+    F.db.prepare(`DELETE FROM stickers_grupo WHERE chat = ?`).run(GRUPO);
+  }
+});
+
 // The moderation deletes the message and marks it (m.moderado), and the hooks after it leave it alone: the dispatcher
 // has to as well. ".tt <link>" with TikTok links banned had the link deleted and warned about, and then .tt downloaded
 // the video and posted it.

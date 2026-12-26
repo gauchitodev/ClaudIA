@@ -275,6 +275,60 @@ test("ver una vez: se borra solo con .antivistaunica, y dice por qué", async ()
   assert.equal(avisos().length, 1);
 });
 
+// A sticker with sound is a sticker with its audioMessage inside, out of its wrapper by the time the hooks see it
+// (lib/wa-socket.js). With .antistickersonido on it's deleted, the anti-delete on or not, saying why once every so
+// often for each person; never from a mod or someone above, nor with the bot not an admin. What the moderation deletes
+// doesn't reach Claudia's memory. A mute sticker stays, and so does whatever answers one with sound.
+test("stickers con sonido: se borran solo con .antistickersonido, y dice por qué", async () => {
+  const suena = { audioMessage: { mimetype: "audio/ogg; codecs=opus", seconds: 2 } };
+  const sticker = (sender, dentro = suena) => mensaje(sender, "", { mtype: "stickerMessage", message: { stickerMessage: { mimetype: "image/webp", ...dentro } } });
+  const avisos = () => globalThis.enviados.map((e) => e.msg?.text || "");
+  const enMemoria = (quien) => (contextoChat.get(G) || []).filter((e) => e.usuario === quien).map((e) => e.texto);
+  let m = sticker("721@lid");
+  await correrHooks(m);
+  assert.deepEqual([m.borrado, m.moderado, avisos()], [undefined, undefined, []], "apagado, como viene");
+  assert.deepEqual(enMemoria("721@lid"), ["💟 (sticker con sonido)"]);
+
+  const prendido = { chat: { antiStickerSonido: 1 } };
+  m = sticker("722@lid");
+  await correrHooks(m, prendido);
+  assert.deepEqual([m.borrado, m.moderado, avisos()], [true, true, ["🔇 @722, en este grupo no se mandan stickers con sonido: lo borré. Los mudos, sí."]]);
+  assert.deepEqual(globalThis.enviados[0].msg.mentions, ["722@lid"]);
+  m = sticker("722@lid");
+  await correrHooks(m, prendido);
+  assert.deepEqual([m.borrado, avisos()], [true, []], "otro enseguida: se borra igual, sin repetir el aviso");
+  assert.deepEqual(enMemoria("722@lid"), [], "y Claudia no lo guarda");
+
+  for (const rango of [{ isMod: true }, { isOwner: true }, { isBotAdmin: false }]) {
+    m = sticker("723@lid");
+    await correrHooks(m, { ...prendido, rango });
+    assert.deepEqual([m.borrado, m.moderado, avisos()], [undefined, undefined, []], JSON.stringify(rango));
+  }
+  m = sticker("724@lid");
+  await correrHooks(m, { chat: { antiStickerSonido: 1, antiDelete: 1 } });
+  assert.deepEqual([m.borrado, avisos().length], [true, 1], "con el anti-eliminar prendido también");
+  // still in its wrappers, as in a group with disappearing messages
+  m = mensaje("725@lid", "", { mtype: "ephemeralMessage", message: { ephemeralMessage: { message: { audioStickerMessage: { message: { stickerMessage: suena } } } } } });
+  await correrHooks(m, prendido);
+  assert.equal(m.borrado, true);
+
+  const queQuedan = {
+    "uno mudo": sticker("726@lid", {}),
+    "uno mudo, con los campos vacíos que trae un protobuf": sticker("726@lid", { audioMessage: null }),
+    "un texto que contesta uno con sonido": mensaje("726@lid", "jaja", { mtype: "extendedTextMessage", message: { extendedTextMessage: { text: "jaja", contextInfo: { quotedMessage: { stickerMessage: suena } } } } }),
+    "uno mudo que contesta uno con sonido": sticker("726@lid", { contextInfo: { quotedMessage: { stickerMessage: suena } } }),
+    "una nota de voz": mensaje("726@lid", "", { mtype: "audioMessage", message: suena }),
+  };
+  for (const [cual, queda] of Object.entries(queQuedan)) {
+    await correrHooks(queda, prendido);
+    assert.deepEqual([queda.borrado, queda.moderado, avisos()], [undefined, undefined, []], cual);
+  }
+  // the view-once's notice and this one don't hide each other
+  m = mensaje("722@lid", "", { mtype: "", message: null, key: { id: "vu-sonido", participant: "722@lid", isViewOnce: true } });
+  await correrHooks(m, { chat: { antiViewOnce: 1 } });
+  assert.equal(avisos().length, 1);
+});
+
 // A hashtag repeated in a message counts once, and the message gets one answer for all its hashtags: "#recomendado"
 // written a thousand times was a thousand entries and a thousand answers, hours of the bot's messages in the group.
 test("hashtags: uno repetido cuenta una vez, y el mensaje tiene una sola respuesta", async () => {

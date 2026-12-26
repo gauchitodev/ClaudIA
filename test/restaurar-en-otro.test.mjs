@@ -224,7 +224,7 @@ const SE_SUMAN = ["pendientes", "novedades_vistas", "alertas_compraventa"];
 const PARTES = ["stats", "pueblo", "antecedentes", "config", "memoria", "preferencias"];
 // Of the group's own row (chats): what comes as it is, what's set as its command sets it, and what stays.
 const VIENEN_DE_LA_FILA = [
-  ...["adminMode", "adultMode", "antiStatus", "antiGroups", "antiChannels", "antiInstagram", "antiTiktok", "antiTelegram", "allAntiLinks", "antiLiveLocation", "antiViewOnce", "antiFlood", "detect", "antiDelete", "welcome"],
+  ...["adminMode", "adultMode", "antiStatus", "antiGroups", "antiChannels", "antiInstagram", "antiTiktok", "antiTelegram", "allAntiLinks", "antiLiveLocation", "antiViewOnce", "antiStickerSonido", "antiFlood", "detect", "antiDelete", "welcome"],
   ...["mostrarCanal", "canalReenviado", "games", "casino", "diversion", "convertidores", "reactions", "preguntaDia", "triviaRelampago", "recapSemanal", "charla", "saludos", "saludoCumple", "monedas", "ascensos", "changas"],
   ...["espias", "encargos", "eco", "compraventa", "tags", "tagsSoloAdmins", "tagsSacarse", "catalogoAuto", "mercadosSolos", "mercadosEnHorario", "stickersAuto", "playCorto", "reglas", "plantilla", "redes", "voz", "horarioJuegos", "juegosApagados", "canalVeces", "canalCada", "canalEtiqueta"],
 ];

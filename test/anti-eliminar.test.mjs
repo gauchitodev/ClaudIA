@@ -29,11 +29,12 @@ function cliente() {
   c.parseMention = () => [];
   return c;
 }
-async function borrar(id, quien, { isWaAdmin = false } = {}) {
+async function borrar(id, quien, { isWaAdmin = false, chat = {}, mensajes = {} } = {}) {
   const c = cliente();
+  Object.assign(c.chats[G].messages, mensajes);
   const m = { chat: G, sender: quien, message: { protocolMessage: { type: 0, key: { id } } } };
-  await A.before(m, { client: c, chat: { antiDelete: 1 }, isWaAdmin });
-  return c.mensajes.map((x) => x.text);
+  await A.before(m, { client: c, chat: { antiDelete: 1, ...chat }, isWaAdmin });
+  return c.mensajes.map((x) => x.text ?? Object.keys(x)[0]);
 }
 
 test("mensajeGuardado: con chat busca solo entre los de ese chat", () => {
@@ -60,6 +61,21 @@ test("un borrado de otra persona solo vale si es admin del grupo", async () => {
   assert.deepEqual(await borrar("G1", "caro@lid"), [], "Caro no puede borrar lo de Beto: el borrado es falso");
   const textos = await borrar("G1", "caro@lid", { isWaAdmin: true });
   assert.match(textos[0], /lo que dijo Beto/, "un admin de WhatsApp sí puede borrar lo de otro");
+});
+
+// Where the group wants no stickers with sound (.antistickersonido), one sent and taken back at once would come out
+// again with its sound, and from the bot. A mute one is shown again as ever, and so is one with sound where they're
+// allowed.
+test("con .antistickersonido, un sticker con sonido borrado no se repostea", async () => {
+  const sticker = (extra = {}) => ({ S1: { ...guardado(G, "S1", "beto@lid"), message: { stickerMessage: { mimetype: "image/webp", ...extra } } } });
+  const suena = { audioMessage: { mimetype: "audio/ogg; codecs=opus", seconds: 2 } };
+  const prendido = { antiStickerSonido: 1 };
+  assert.deepEqual(await borrar("S1", "beto@lid", { chat: prendido, mensajes: sticker(suena) }), []);
+  for (const caso of [{ chat: prendido, mensajes: sticker() }, { mensajes: sticker(suena) }]) {
+    const salio = await borrar("S1", "beto@lid", caso);
+    assert.match(salio[0], /Reenviando sticker/);
+    assert.deepEqual(salio.slice(1), ["forward"]);
+  }
 });
 
 // A group that lists people by number keys Claudia's own messages by her number: deleted by an admin, she posted them

@@ -1,5 +1,6 @@
 import { estadoDe } from "../lib/estado-de-plugins.js";
 import { esVistaUnicaRecibida } from "../lib/vista-unica.js";
+import { esStickerConSonido } from "../lib/adjuntos.js";
 
 const plugin = (m) => m;
 plugin.moderacion = true; // runs before the other hooks (hooksEnOrden, load-functions.js)
@@ -12,8 +13,8 @@ plugin.moderacion = true; // runs before the other hooks (hooksEnOrden, load-fun
 // (lib/estado-de-plugins.js): in a variable of the plugin, saving the file (load-functions.js imports it as a new
 // module) brought the notice again.
 const AVISO_UBICACION_MS = 10 * 60 * 1000;
-// `${chat} ${sender}` -> when they were last told about a live location; the view-once notice below keeps its own
-// count under `${chat} ${sender} vista-unica`
+// `${chat} ${sender}` -> when they were last told about a live location; the notices below about a view-once and about
+// a sticker with sound keep their own count, under the same with "vista-unica" and "sticker-sonido" after it
 const avisadosUbicacion = estadoDe("_chatbot-events", () => new Map());
 function hayQueAvisar(chat, sender, de = "", ahora = Date.now()) {
   const avisados = avisadosUbicacion;
@@ -49,6 +50,17 @@ plugin.before = async (m, { client, isOwner, isMod, isBotAdmin, user, chat }) =>
     m.moderado = true;
     await m.delete();
     if (hayQueAvisar(m.chat, m.sender, "vista-unica")) client.sendText(m.chat, `👁️ @${m.sender.split("@")[0]}, en este grupo no se mandan mensajes de ver una vez: lo borré.`, null, { mentions: [m.sender] }).catch(console.error);
+    return;
+  }
+
+  // A sticker with sound in a group with .antistickersonido on. Off unless the group turns it on; a mute one stays, and
+  // so does any from a mod or above. Claudia's own go out mute there (lib/stickers-grupo.js, plugins/sticker.js). The
+  // anti-delete is no reason to leave it: it doesn't re-post one there (plugins/_anti-delete-messages.js). One notice
+  // per person every AVISO_UBICACION_MS, as above.
+  if (chat.antiStickerSonido && isBotAdmin && !isMod && !isOwner && esStickerConSonido(m.message)) {
+    m.moderado = true;
+    await m.delete();
+    if (hayQueAvisar(m.chat, m.sender, "sticker-sonido")) client.sendText(m.chat, `🔇 @${m.sender.split("@")[0]}, en este grupo no se mandan stickers con sonido: lo borré. Los mudos, sí.`, null, { mentions: [m.sender] }).catch(console.error);
     return;
   }
 

@@ -753,6 +753,43 @@ test("lo que manda sale con el sonido con que vino al grupo, y en su memoria que
   assert.deepEqual(enMemoria(mudo), [["💟 (sticker)", S.shaDe(webp("sonoro")), undefined, false]]);
 });
 
+// In a group with .antistickersonido on, people's are deleted, and hers can't be the only ones that sound. She has to
+// pick them by what they show, then: by a sound nobody will hear, it'd be an odd choice. What's kept stays as it was.
+test("con .antistickersonido, los que manda salen mudos y los elige por lo que muestran; apagado, vuelven a sonar", async () => {
+  const chat = nuevoGrupo();
+  F.initDataDB({ chat, sender: "x@lid", senderJid: "", pushName: "X" });
+  for (const cual of ["gato", "perro"]) {
+    S.guardarSticker(chat, "x", webp(`filtro-${cual}`), 1000, ogg(`filtro-${cual}`));
+    describir(webp(`filtro-${cual}`), `un ${cual}`);
+    F.db.prepare(`INSERT INTO stickers_sonido (sha, descripcion, intentos, ultimo_intento) VALUES (?, ?, 1, 0)`).run(S.shaDe(ogg(`filtro-${cual}`)), `una bocina para el ${cual}`);
+  }
+  const client = clienteFalso();
+  const gato = S.shaDe(webp("filtro-gato"));
+  const loQuePasa = async () => {
+    globalThis.enviados = [];
+    C.contextoChat.delete(chat);
+    await S.mandarSticker(client, chat, gato, null, { suyo: true });
+    await S.mandarStickerAlAzar(client, chat);
+    return {
+      salen: globalThis.enviados.map((e) => Object.keys(e.msg).join(" ")),
+      enMemoria: C.contextoChat.get(chat).map((e) => [e.texto, e.sonido]),
+      menu: S.menuDeStickers(chat).map((s) => s.descripcion).sort(),
+      buscados: [S.buscarSticker(chat, "gato"), Boolean(S.buscarSticker(chat, "bocina"))],
+    };
+  };
+  const suenan = {
+    salen: ["sticker sound", "sticker sound"],
+    enMemoria: [["💟 (sticker con sonido)", S.shaDe(ogg("filtro-gato"))]],
+    menu: ["un gato. Se escucha: una bocina para el gato", "un perro. Se escucha: una bocina para el perro"],
+    buscados: [gato, true],
+  };
+  assert.deepEqual(await loQuePasa(), suenan);
+  F.updateChat(chat, { antiStickerSonido: 1 });
+  assert.deepEqual(await loQuePasa(), { salen: ["sticker", "sticker"], enMemoria: [["💟 (sticker)", undefined]], menu: ["un gato", "un perro"], buscados: [gato, false] });
+  F.updateChat(chat, { antiStickerSonido: 0 });
+  assert.deepEqual(await loQuePasa(), suenan);
+});
+
 test("si Baileys no puede con el sonido, el sticker sale igual, mudo; si falla por otra cosa, no se manda dos veces", async () => {
   const chat = nuevoGrupo();
   S.guardarSticker(chat, "x", webp("larguísimo"), 1000, ogg("de un minuto"));

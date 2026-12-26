@@ -359,6 +359,7 @@ _Para moderadores y admins. Se abre con `.menu config`, `.menu configuracion`, `
 | `.antitelegram on\|off` 🔗 | Elimina links de Telegram. |
 | `.antiubicacion on\|off` 📍 | Borra la ubicación en tiempo real que comparte quien no es admin ni moderador. |
 | `.antivistaunica / .avu on\|off` 👁️ | Borra las fotos, los videos y los audios de ver una vez que manda quien no es admin ni moderador. |
+| `.antistickersonido on\|off` 🔇 | Borra los stickers con sonido que manda quien no es admin ni moderador (los mudos, no) y hace que los de Claudia salgan mudos. |
 | `.antiflood on\|off` 🌊 | A quien manda 8 mensajes en 10 segundos sin ser admin ni moderador le pide que afloje y, si sigue, le pone una advertencia (a la tercera, afuera). No borra nada. |
 | `.antiestados on\|off` 📵 | Avisa y expulsa a quien menciona al grupo en un estado (si Claudia es admin; a mods y admins no). |
 | `.welcome on\|off` 👋 | Da la bienvenida a nuevos participantes. |

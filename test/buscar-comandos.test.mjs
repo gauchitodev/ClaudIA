@@ -85,6 +85,14 @@ test("buscar: lo que no se parece a nada no trae los cinco menos distintos, y un
   for (const buscado of ["asdsadsa", "xyz", "grupo", "echar a alguien", "uru"]) assert.deepEqual(encontrados(buscado), [], buscado);
 });
 
+// The menu grew by one line about stickers, an admins' one, and "stickers" stopped finding what makes them for
+// everybody else: a word a whole topic is about still has to find it.
+test("buscar: la palabra de todo un tema lo encuentra, también en plural y para quien no es admin", () => {
+  for (const buscado of ["sticker", "stickers"]) assert.deepEqual(encontrados(buscado), ["s", "stickerazar", "ttp", "ttp2", "img"], buscado);
+  assert.deepEqual(encontrados("antistickerssonido", { ...GRUPO, ...ADMIN }), ["antistickersonido"], "en plural, como sale escribirlo");
+  assert.deepEqual(encontrados("antistickerssonido"), [], "a quien no lo puede usar no se lo ofrece");
+});
+
 test("buscar: el nombre escrito entero va primero, aunque otra línea lo nombre, y un nombre mal escrito antes que la palabra en otra línea", () => {
   assert.equal(encontrados("vln", { ...GRUPO, ...ADMIN })[0], "vln", ".ln2 nombra .vln en su línea");
   assert.equal(encontrados("tagall", { ...GRUPO, ...ADMIN })[0], "tagall");

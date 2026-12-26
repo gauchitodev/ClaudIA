@@ -4,13 +4,14 @@ import { excedeTope, TOPES_MEDIA } from "../lib/tamano-media.js";
 import txt from "../lib/strings.js";
 
 // .s, on a photo, a GIF or a video: its sticker, with the video's sound when it has any (sonidoDe, lib/sticker.js). One
-// command for both, on purpose: WhatsApp plays the sound when someone taps the sticker, never on its own.
+// command for both, on purpose: WhatsApp plays the sound when someone taps the sticker, never on its own. In a group
+// with .antistickersonido on, the sticker goes out mute, as every one the bot sends there does.
 const plugin = {};
 plugin.cmd = ["s", "sticker", "stiker"];
 plugin.convertidores = true;
 plugin.botAdmin = true;
 
-plugin.run = async (m, { client, isAdmin, isOwner }) => {
+plugin.run = async (m, { client, isAdmin, isOwner, chat }) => {
   // The same rule as .r: a sticker of someone else's view-once would get around it.
   if (!puedeRecuperarCitado(m, { isAdmin, isOwner })) return client.sendText(m.chat, txt.recoveryOnceRestrict, m);
   const q = m.quoted ? m.quoted : m;
@@ -35,7 +36,7 @@ plugin.run = async (m, { client, isAdmin, isOwner }) => {
     return;
   }
   // The original file (img itself) goes out as the video it is, with its own sound.
-  const sound = stiker === img ? null : await sonidoDe(img);
+  const sound = stiker === img || chat?.antiStickerSonido ? null : await sonidoDe(img);
   try {
     await client.sendFile(m.chat, stiker, null, null, m, false, sound ? { sound } : {});
   } catch (e) {

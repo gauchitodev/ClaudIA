@@ -1,6 +1,7 @@
 import { downloadContentFromMessage } from "@whiskeysockets/baileys";
 import { nombreDeGrupo } from "../lib/cache-grupos.js";
 import { esVistaUnica } from "../lib/vista-unica.js";
+import { esStickerConSonido } from "../lib/adjuntos.js";
 import { esElBot } from "../lib/identidad.js";
 import { sinRecordar } from "../lib/envios.js";
 
@@ -23,6 +24,9 @@ async function mostrarDeNuevo(m, { client, chat, isWaAdmin }) {
       // deleted. The bot only holds one when someone had quoted it (pushMessage keeps the quoted messages), and it
       // used to post it for everyone, V2 as "ViewOnce (eliminado)" and the other formats as a plain photo.
       if (esVistaUnica(msg.message)) return;
+      // Nor a sticker with sound where the group wants none (.antistickersonido): sent and taken back at once, it would
+      // come out again with its sound, and from the bot.
+      if (chat.antiStickerSonido && esStickerConSonido(msg.message)) return;
       // Only the group's name is needed here, and the cache already has it: asking for the whole metadata on
       // every deleted message was a query to WhatsApp, and one without a catch, so a timeout killed the notice.
       const nombreGrupo = await nombreDeGrupo(client, msg.key.remoteJid);

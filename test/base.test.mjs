@@ -31,12 +31,13 @@ test("migra una base con el esquema viejo (sin apodo, sin interruptores, lista n
   globalThis.db = F.loadDatabase();
   const cols = (t) => db.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name);
   assert.ok(cols("users").includes("memoria") && cols("users").includes("apodo") && cols("users").includes("genero"));
-  assert.ok(["preguntaDia", "triviaRelampago", "recapSemanal", "horarioJuegos", "charla", "saludos", "monedas", "ascensos", "reglas", "plantilla", "horarioGrupo", "grupoCerradoPorHorario", "iniciativa", "horarioGrupoFalla", "antiLiveLocation", "antiViewOnce", "antiFlood", "redes", "voz", "juegosApagados", "catalogoAuto", "catalogoMostrado", "catalogoMensaje", "mercadosSolos", "mercadosEnHorario"].every((c) => cols("chats").includes(c)));
+  assert.ok(["preguntaDia", "triviaRelampago", "recapSemanal", "horarioJuegos", "charla", "saludos", "monedas", "ascensos", "reglas", "plantilla", "horarioGrupo", "grupoCerradoPorHorario", "iniciativa", "horarioGrupoFalla", "antiLiveLocation", "antiViewOnce", "antiStickerSonido", "antiFlood", "redes", "voz", "juegosApagados", "catalogoAuto", "catalogoMostrado", "catalogoMensaje", "mercadosSolos", "mercadosEnHorario"].every((c) => cols("chats").includes(c)));
   assert.equal(db.prepare(`SELECT mercadosSolos FROM chats WHERE remoteJid = ?`).get(G).mercadosSolos, 0, "los mercados solos, apagados al migrar");
   assert.equal(db.prepare(`SELECT mercadosEnHorario FROM chats WHERE remoteJid = ?`).get(G).mercadosEnHorario, 0, "los mercados, a cualquier hora al migrar");
   assert.deepEqual(db.prepare(`SELECT catalogoAuto, catalogoMostrado, catalogoMensaje FROM chats WHERE remoteJid = ?`).get(G), { catalogoAuto: 1, catalogoMostrado: 0, catalogoMensaje: "" }, "el catálogo automático, prendido y sin mostrar al migrar");
   assert.equal(db.prepare(`SELECT antiLiveLocation FROM chats WHERE remoteJid = ?`).get(G).antiLiveLocation, 0, "la ubicación en tiempo real, sin borrar al migrar");
   assert.equal(db.prepare(`SELECT antiFlood FROM chats WHERE remoteJid = ?`).get(G).antiFlood, 0, "el anti-flood, apagado al migrar");
+  assert.equal(db.prepare(`SELECT antiStickerSonido FROM chats WHERE remoteJid = ?`).get(G).antiStickerSonido, 0, "los stickers con sonido, sin borrar al migrar");
   assert.equal(db.prepare(`SELECT diversion FROM chats WHERE remoteJid = ?`).get(G).diversion, 1, "la diversión, prendida al migrar en un grupo que no es de compraventa");
   assert.equal(db.prepare(`SELECT convertidores FROM chats WHERE remoteJid = ?`).get(G).convertidores, 1, "y los convertidores");
   assert.equal(db.prepare(`SELECT saludoCumple FROM chats WHERE remoteJid = ?`).get(G).saludoCumple, 1, "y el saludo de cumpleaños, como sus saludos");

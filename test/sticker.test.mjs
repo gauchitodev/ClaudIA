@@ -88,13 +88,13 @@ afterEach(() => {
 after(() => (WS._dep.crearSocket = crearReal));
 
 // .s answering a message with that file; returns what the log said.
-async function pedirS(archivo, mimetype, conCliente = client) {
+async function pedirS(archivo, mimetype, conCliente = client, chat = {}) {
   const m = { chat: G, sender: ANA, key: { remoteJid: G, id: "PIDE", fromMe: false, participant: ANA }, message: { conversation: ".s" }, quoted: { mimetype, download: async () => archivo } };
   const dicho = [];
   const errorReal = console.error;
   console.error = (...a) => dicho.push(a.join(" "));
   try {
-    await plugin.run(m, { client: conCliente, isAdmin: true, isOwner: false });
+    await plugin.run(m, { client: conCliente, isAdmin: true, isOwner: false, chat });
   } finally {
     console.error = errorReal;
   }
@@ -149,6 +149,15 @@ test(".s: si no se puede sacar el sonido, el sticker sale igual, mudo, y el log 
   sonido = { codigo: 1, dice: "Unknown encoder 'libopus'\n" };
   const log = await pedirS(VIDEO, "video/mp4");
   assert.match(log, /no se pudo sacar el sonido del video \(video\/mp4\), el sticker sale mudo: ffmpeg salió con código 1\. ffmpeg dijo: Unknown encoder 'libopus'/);
+  assert.equal(salidos.length, 1);
+  assert.ok(salidos[0].stickerMessage && !salidos[0].stickerMessage.audioMessage);
+});
+
+// Where people's stickers with sound are deleted, the bot's don't sound either, whoever asks for them.
+test(".s en un grupo con .antistickersonido: del video con sonido sale el sticker mudo, sin buscarle el sonido", async () => {
+  sonido = { ogg: OGG, dice: "max_volume: -20.7 dB" };
+  assert.equal(await pedirS(VIDEO, "video/mp4", client, { antiStickerSonido: 1 }), "");
+  assert.equal(pedidoDelSonido(), undefined);
   assert.equal(salidos.length, 1);
   assert.ok(salidos[0].stickerMessage && !salidos[0].stickerMessage.audioMessage);
 });
