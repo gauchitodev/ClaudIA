@@ -442,7 +442,6 @@ test("varias: .colmena las muestra todas, cada una con cómo le va", async () =>
   );
   await enLasDos();
   await C.latir(client(), OTRA);
-  C.fijarDebug("read", OTRA);
   reloj.ahora += 2 * MIN;
   assert.equal(
     await colmena(),
@@ -452,12 +451,10 @@ test("varias: .colmena las muestra todas, cada una con cómo le va", async () =>
       "*principal* · colmena.example.org",
       "Conectada como «Tablet en la principal», desde el 1/12.",
       "Todavía no le mandé ningún aviso desde que arranqué: el primero sale al minuto.",
-      "Quien lleva la colmena no me puede pedir diagnósticos ni acciones (.colmena debug principal).",
       "",
       "*trabajo* · otra.example.net",
       "Conectada como «Tablet en el trabajo», desde el 1/12.",
       "Último aviso: hace 2 min, llegó bien. Mando uno cada 5 min.",
-      "🔎 Quien lleva la colmena me puede pedir diagnósticos (.colmena debug trabajo).",
       "",
       `A cada una le mando ${QUE_MANDA}. A ninguna le cuento nada de las otras.`,
       "Sus apps: .colmena apps · Para salir de una: .colmena salir <colmena>",
@@ -576,7 +573,7 @@ test("varias: leer los chats se le deja a una por su nombre, y la otra no los le
   assert.deepEqual(viajes(), [`POST ${OTRA}/v1/nodes/heartbeat token-b1`], "y se entera esa sola");
   assert.equal(colmenas.trabajo.nodos.values().next().value.estado.chat, true);
   assert.equal(await colmena("chats"), "🐝 Quién puede leer los mensajes de mis grupos:\n• *principal*: no\n• *trabajo*: 💬 sí\n\nPara ver una o cambiarla: .colmena chats <colmena> on|off");
-  assert.match(await colmena(), /\nQuien lleva la colmena no me puede pedir diagnósticos ni acciones \(\.colmena debug principal\)\.\n\n\*trabajo\*[^]*\nQuien lleva la colmena no me puede pedir diagnósticos ni acciones \(\.colmena debug trabajo\)\.\n💬 Me puede pedir los últimos mensajes de mis grupos \(\.colmena chats trabajo\)\.\n/);
+  assert.doesNotMatch(await colmena(), /no me puede pedir diagnósticos|Me puede pedir los últimos mensajes/, ".colmena a secas no dice lo que les dejo pedir a cada una");
   // The one that may not asks: what it brings isn't even looked at. The other's is checked, and its owner told.
   const chat = { id: "pedido-1", name: "chat", group: "120363000000000001@g.us" };
   assert.deepEqual(await llegan("principal", chat), []);
@@ -597,7 +594,7 @@ test("varias: los avisos de una colmena se callan sin callar los de la otra, y n
   assert.equal(C.fijarAvisos(false, OTRA), true);
   assert.deepEqual([C.avisosPrendidos(UNA), C.avisosPrendidos(OTRA)], [true, false]);
   assert.deepEqual(pedidos, [], "y a ninguna se le dice nada");
-  assert.match(await colmena(), /\n🔎 Quien lleva la colmena me puede pedir diagnósticos \(\.colmena debug principal\)\.\n\n\*trabajo\*[^]*\n🔎 Quien lleva la colmena me puede pedir diagnósticos \(\.colmena debug trabajo\)\.\n🔕 No te aviso lo que me pide\.\n/);
+  assert.doesNotMatch(await colmena(), /me puede pedir diagnósticos|🔕 No te aviso/, ".colmena a secas no dice lo que les dejo pedir ni que no aviso");
   // Both ask: each is done, and only the one with its notices on is told.
   await llegan("principal", "log");
   await llegan("trabajo", "log");

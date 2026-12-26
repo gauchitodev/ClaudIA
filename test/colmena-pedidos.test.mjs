@@ -159,7 +159,7 @@ test("pedidos: .colmena debug dice cómo está, lo cambia el owner y la colmena 
   assert.deepEqual(servidor.pedidos.map((p) => p.cuerpo.debug), ["read"], "un aviso, con el nivel nuevo");
   assert.match(await colmena("debug todo"), /^🔧 Quien lleva la colmena me puede pedir diagnósticos \(.*\) y también reiniciarme y actualizar mi código \(git pull, y npm ci si cambian los paquetes o los míos no son los que pide el código\)\./);
   assert.equal(C.nivelDeDebug(), "all");
-  assert.match(await colmena(), /\n🔧 Quien lleva la colmena me puede pedir diagnósticos, reiniciarme y actualizarme \(\.colmena debug\)\.\n/);
+  assert.doesNotMatch(await colmena(), /me puede pedir diagnósticos, reiniciarme y actualizarme/, ".colmena a secas no dice lo que le dejo pedir");
   assert.equal(await colmena("debug cualquiera"), "🐝 No entendí «cualquiera». Va así: .colmena debug diagnosticos · .colmena debug todo · .colmena debug off");
   assert.equal(C.nivelDeDebug(), "all", "lo que no se entiende no cambia nada");
   assert.match(await colmena("debug off"), /^🐝 Quien lleva la colmena no me puede pedir diagnósticos ni acciones/);
@@ -174,7 +174,7 @@ test("pedidos: .colmena trust es .colmena debug todo y .colmena chats on, con lo
   assert.deepEqual([C.nivelDeDebug(), credenciales().debug], ["all", "all"]);
   assert.deepEqual([C.chatPermitido(), credenciales().chat], [true, true]);
   assert.deepEqual(servidor.pedidos.map((p) => [p.cuerpo.debug, p.cuerpo.chat]), [["all", true]], "la colmena se entera en el momento");
-  assert.match(await colmena(), /\n🔧 Quien lleva la colmena me puede pedir diagnósticos, reiniciarme y actualizarme \(\.colmena debug\)\.\n💬 Me puede pedir los últimos mensajes de mis grupos \(\.colmena chats\)\.\n/);
+  assert.doesNotMatch(await colmena(), /me puede pedir diagnósticos, reiniciarme y actualizarme|Me puede pedir los últimos mensajes/, ".colmena a secas no dice lo que le dejo pedir");
   assert.equal(await colmena("Trust"), "Trusted.", "otra vez, lo mismo");
   C.fijarDebug("off");
   C.fijarChat(false);
@@ -535,7 +535,7 @@ test("pedidos: .colmena chats viene apagado, lo prende y lo apaga el owner, la c
   // Read again from the file, as when the bot starts.
   C._olvidar();
   assert.equal(C.chatPermitido(), true);
-  assert.match(await colmena(""), /\n🔧 Quien lleva la colmena me puede pedir diagnósticos, reiniciarme y actualizarme \(\.colmena debug\)\.\n💬 Me puede pedir los últimos mensajes de mis grupos \(\.colmena chats\)\.\n/);
+  assert.doesNotMatch(await colmena(""), /me puede pedir diagnósticos, reiniciarme y actualizarme|Me puede pedir los últimos mensajes/, ".colmena a secas no dice lo que le dejo pedir");
 
   assert.match(await colmena("chats prender"), /^💬 /);
   assert.equal(await colmena("chats capaz"), "🐝 No entendí «capaz». Va así: .colmena chats on|off");
@@ -682,10 +682,10 @@ test("pedidos: sin avisos lo que pide la colmena se hace y se anota pero no se a
   assert.equal(servidor.resultados[1].text, CON_NOMBRES);
   assert.deepEqual(avisos, []);
   assert.deepEqual(credenciales().pedidos.map((p) => [p.nombre, p.ok]), [["log", true], ["chat", true], ["cualquiera", false]]);
-  // Where it's seen: .colmena debug and .colmena chats, and .colmena says they're off.
+  // Where it's seen: .colmena debug and .colmena chats; .colmena on its own no longer says it.
   assert.match(await colmena("debug"), /\n🔕 No te aviso lo que me pide\.\n\nLo último que pidió:\n• 01\/12\/2026 12:00 · «cualquiera» \(no se pudo\)\n• 01\/12\/2026 12:00 · los últimos 10 mensajes de «Los del barrio», con nombres\n• 01\/12\/2026 12:00 · el registro\n\n/);
   assert.match(await colmena("chats"), / ahí no guardo lo que se dice\. No te aviso cuando lee un grupo\.\n\nLo último que pidió:\n• 01\/12\/2026 12:00 · los últimos 10 mensajes de «Los del barrio», con nombres\n\n/);
-  assert.match(await colmena(), /\n💬 Me puede pedir los últimos mensajes de mis grupos \(\.colmena chats\)\.\n🔕 No te aviso lo que me pide\.\nSus apps/);
+  assert.doesNotMatch(await colmena(), /Me puede pedir los últimos mensajes|🔕 No te aviso/, ".colmena a secas no dice lo que le dejo pedir ni que no aviso");
   C.fijarChat(false);
   assert.match(await colmena("chats"), /\nSi lo prendés, me puede pedir los últimos mensajes .* si los pide así\. No te aviso cuando lee un grupo\. También lo prende \.colmena trust; \.colmena debug, no\./);
   C.fijarChat(true);

@@ -389,8 +389,8 @@ test("main.js le da a Baileys, como getMessage, el que cuenta los reenvíos", as
   assert.equal((await nodosQue('ImportDeclaration[source.value="./lib/reenvios.js"] > ImportSpecifier[imported.name="mensajeParaReenviar"]', main)).length, 1);
 });
 
-// Since 7.2 Baileys keeps 256 of what the bot sends, with no time limit, and one asked for by someone's phone goes
-// again to the whole group: main.js keeps it to what it was, which is also what causaDe reckons with.
+// Since 7.2 Baileys keeps 256 of what the bot sends, with no time limit: main.js keeps it to what it was, which is also
+// what causaDe reckons with.
 test("main.js le pide a Baileys que guarde lo que manda como antes: los últimos 512, cinco minutos", async () => {
   const main = fs.readFileSync(new URL("../main.js", import.meta.url), "utf8");
   const [cache, ...otro] = await nodosQue('FunctionDeclaration[id.name="startBot"] VariableDeclarator[id.name="connectionOptions"] > ObjectExpression > Property[key.name="recentMessageCache"] > ObjectExpression', main);

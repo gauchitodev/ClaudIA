@@ -58,7 +58,7 @@ function respuestaA(nodo) {
   if (nodo.attrs.xmlns === "usync") {
     visto.consultas++;
     // Each one's phone and linked device, and their LID: whether asked about by number or by LID, which is when
-    // Baileys forces a session with every phone in a group.
+    // Baileys forced a session with every phone in a group, up to 7.2.4.
     const lista = hijo(hijo(nodo, "usync"), "list").content.map(({ attrs: { jid } }) => ({
       tag: "user",
       attrs: { jid },

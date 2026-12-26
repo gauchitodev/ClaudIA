@@ -74,17 +74,6 @@ function conNombre(palabras) {
 // The owner doesn't hear of what that hive's operator asks, in a line.
 const lineaSinAvisos = () => `\n🔕 No te aviso lo que me pide.`;
 
-// How far the operator may go, in a line of .colmena; a second one when they may read the groups too, and another when
-// the owner doesn't hear of what they ask.
-const lineaDeDebug = (nivel, nombre, chat = false, avisos = true) =>
-  `${
-    {
-      [DEBUG.NO]: `Quien lleva la colmena no me puede pedir diagnósticos ni acciones (.colmena debug${sufijo(nombre)}).`,
-      [DEBUG.LEER]: `🔎 Quien lleva la colmena me puede pedir diagnósticos (.colmena debug${sufijo(nombre)}).`,
-      [DEBUG.TODO]: `🔧 Quien lleva la colmena me puede pedir diagnósticos, reiniciarme y actualizarme (.colmena debug${sufijo(nombre)}).`,
-    }[nivel]
-  }${chat ? `\n💬 Me puede pedir los últimos mensajes de mis grupos (.colmena chats${sufijo(nombre)}).` : ""}${avisos ? "" : lineaSinAvisos()}`;
-
 // The last heartbeat to a hive, in a line.
 function lineaDelUltimo({ ultimo, ritmoMs, nombre }, ahora) {
   if (!ultimo) return "Todavía no le mandé ningún aviso desde que arranqué: el primero sale al minuto.";
@@ -109,7 +98,7 @@ function textoDeUna() {
   const [k] = estadoDeLasColmenas().colmenas;
   const colmena = e.servidor ? `la colmena de *${nombreDelServidor(e.servidor)}*` : "";
   if (e.vigente) {
-    return `🐝 Conectada a ${colmena} como «${e.alta.nombre}», desde el ${fechaCorta(e.alta.desde)}.\n${lineaDelUltimo(e, e.ahora)}\nLe mando ${QUE_MANDA}.\n${lineaDeDebug(e.debug, null, e.chat, e.avisos)}\nSus apps: .colmena apps\nPara salir: .colmena salir${sinCifrar(e.servidor)}`;
+    return `🐝 Conectada a ${colmena} como «${e.alta.nombre}», desde el ${fechaCorta(e.alta.desde)}.\n${lineaDelUltimo(e, e.ahora)}\nLe mando ${QUE_MANDA}.\nSus apps: .colmena apps\nPara salir: .colmena salir${sinCifrar(e.servidor)}`;
   }
   // Connected to one, and config.toml names another now, or none: nothing goes to either.
   if (e.alta) {
@@ -128,7 +117,7 @@ function bloqueDeColmena(k, ahora) {
   const titulo = `*${k.nombre}*${k.servidor && !k.agregada ? ` · ${nombreDelServidor(k.servidor)}` : ""}`;
   if (!k.servidor) return `${titulo}\n⚠️ Su dirección en config.toml (${seccion(k.nombre)}) no es una dirección web: tiene que empezar con https://`;
   if (!k.alta) return `${titulo}\nSin conectar. Pedile un código a quien la lleva y mandámelo por privado: .colmena conectar ${k.nombre} CÓDIGO`;
-  return `${titulo}\nConectada como «${k.alta.nombre}», desde el ${fechaCorta(k.alta.desde)}.\n${lineaDelUltimo(k, ahora)}\n${lineaDeDebug(k.debug, k.nombre, k.chat, k.avisos)}${sinCifrar(k.servidor)}`;
+  return `${titulo}\nConectada como «${k.alta.nombre}», desde el ${fechaCorta(k.alta.desde)}.\n${lineaDelUltimo(k, ahora)}${sinCifrar(k.servidor)}`;
 }
 
 function textoEstado() {

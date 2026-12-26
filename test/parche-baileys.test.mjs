@@ -26,8 +26,8 @@ function paquete(t, texto) {
   return { carpeta, ruta, leer: () => fs.readFileSync(ruta, "utf8"), vecinos: () => fs.readdirSync(path.dirname(ruta)) };
 }
 
-// What the whole thing is for. With the line as Baileys 7.2.4 publishes it, the first request by number forces one,
-// and in the group every message forces a request for each phone: 9 of them, and 4, 3 and 3 sessions on the phones.
+// What the whole thing is for. With the line as Baileys 7.3.1 publishes it, the first request by number forces one. Up to
+// 7.2.4 the group did too, a request for each phone with every message: 9 of them, and 4, 3 and 3 sessions on the phones.
 test("el Baileys instalado no le abre otra sesión al teléfono de alguien cada vez que vuelve a pedir sus dispositivos", async (t) => {
   // The script ends on its own, in a minute and a half at the most. Where the runner cuts a test that ran out of time
   // (Node 24 and 26), it's cut with it; on Node 22 the file is, and the script is left to end by itself.
@@ -54,7 +54,7 @@ test("el Baileys instalado tiene puesto el arreglo de las sesiones", () => {
   assert.match(versionDeBaileys(), /^\d+\.\d+\.\d+/);
 });
 
-// The line as Baileys 7.2.4 publishes it, where it forces for the LIDs it takes as new, and as the fix leaves it: the
+// The line as Baileys 7.3.1 publishes it, where it forces for the LIDs it takes as new, and as the fix leaves it: the
 // same line without the true, with its indentation and nothing else.
 test("la línea que cambia es la que Baileys publica, y queda entera sin el true", () => {
   assert.equal(PARCHE.ARCHIVO, "lib/Socket/messages-send.js");
