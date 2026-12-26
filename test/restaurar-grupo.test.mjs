@@ -45,6 +45,7 @@ import {
   sinNumeros,
   todoLleno,
   webp,
+  ogg,
 } from "./helpers-backup-grupo.mjs";
 
 before(() => preparar("restaurar-grupo"));
@@ -62,7 +63,7 @@ test("cada tabla de un grupo viene con el archivo o queda como está, y la que q
   // The rest come, each one once: the ones with a column for the group, then the ones that hang from those.
   assert.deepEqual([...R.tablasDelGrupo(), "chats", ...QUEDAN].sort(), [...delGrupo].sort());
   assert.deepEqual([...R.tablasPorSusFilas(), ...R.DEL_BOT_POR_REFERENCIA].sort(), Object.keys(RESPALDO.POR_SUS_FILAS).sort());
-  assert.deepEqual(R.DEL_BOT_POR_REFERENCIA, ["stickers_descripcion", "partidos"]);
+  assert.deepEqual(R.DEL_BOT_POR_REFERENCIA, ["stickers_descripcion", "stickers_sonido", "partidos"]);
   // And what the reader is told is those, with the matches a market names, which are only read.
   const o = R.opcionesDeLectura();
   assert.deepEqual([...o.delGrupo.chat, ...o.delGrupo.remoteJid].sort(), [...R.tablasDelGrupo(), "chats"].sort());
@@ -720,13 +721,15 @@ test("restaurar: el horario del grupo, la iniciativa y el diario se ponen como l
   assert.equal(fila_().horarioGrupo, "08:00-22:00");
 });
 
-// A sticker as the bot keeps it (lib/stickers-grupo.js): its row, and its file under the name its bytes add up to.
-function sticker(chat, n, { conArchivo = true } = {}) {
+// A sticker as the bot keeps it (lib/stickers-grupo.js): its row, and its file under the name its bytes add up to, and
+// its sound's too, if it has one.
+function sticker(chat, n, { conArchivo = true, sonido = null } = {}) {
   const bytes = webp(n);
-  F.db.prepare(`INSERT INTO stickers_grupo (chat, sha, autor, veces, primero, ultimo, sacado) VALUES (?, ?, ?, 1, 1, 1, 0)`).run(chat, shaDe(bytes), ANA);
+  F.db.prepare(`INSERT INTO stickers_grupo (chat, sha, autor, veces, primero, ultimo, sacado, sonido) VALUES (?, ?, ?, 1, 1, 1, 0, ?)`).run(chat, shaDe(bytes), ANA, sonido && shaDe(sonido));
   if (conArchivo) {
     fs.mkdirSync("database/stickers", { recursive: true });
     fs.writeFileSync(`database/stickers/${shaDe(bytes)}.webp`, bytes);
+    if (sonido) fs.writeFileSync(`database/stickers/${shaDe(sonido)}.sonido`, sonido);
   }
   return shaDe(bytes);
 }
@@ -759,20 +762,39 @@ test("restaurar: los archivos de los stickers del backup vuelven a su carpeta, y
   assert.deepEqual(F.db.prepare(`SELECT sha, descripcion FROM stickers_descripcion`).all(), [{ sha: suyo, descripcion: "un gato" }]);
 });
 
+test("restaurar: los sonidos de los stickers vuelven con ellos, y se van los que ya ningún grupo tiene", (t) => {
+  F.db.prepare(`INSERT INTO chats (remoteJid) VALUES (?)`).run(A);
+  const suyo = sticker(A, 1, { sonido: ogg(1) });
+  const mudo = sticker(A, 2);
+  F.db.prepare(`INSERT INTO stickers_sonido (sha, descripcion) VALUES (?, 'un maullido')`).run(shaDe(ogg(1)));
+  const recibido = archivoDe(t);
+  // Since the file: the one with sound was lost, and the other came with one of its own.
+  F.db.prepare(`DELETE FROM stickers_grupo WHERE chat = ? AND sha = ?`).run(A, suyo);
+  for (const f of enDisco()) fs.rmSync(`database/stickers/${f}`);
+  F.db.prepare(`UPDATE stickers_grupo SET sonido = ? WHERE sha = ?`).run(shaDe(ogg(2)), mudo);
+  sticker(B, 3, { sonido: ogg(3) });
+  fs.writeFileSync(`database/stickers/${shaDe(ogg(2))}.sonido`, ogg(2));
+  cargar(t, recibido);
+  assert.deepEqual(F.db.prepare(`SELECT sha, sonido FROM stickers_grupo WHERE chat = ? ORDER BY veces, sha`).all(A), [suyo, mudo].sort().map((sha) => ({ sha, sonido: sha === suyo ? shaDe(ogg(1)) : null })));
+  assert.deepEqual(enDisco(), [`${suyo}.webp`, `${mudo}.webp`, `${shaDe(ogg(1))}.sonido`, `${shaDe(webp(3))}.webp`, `${shaDe(ogg(3))}.sonido`].sort());
+  assert.deepEqual(fs.readFileSync(`database/stickers/${shaDe(ogg(1))}.sonido`), ogg(1));
+  assert.deepEqual(F.db.prepare(`SELECT sha, descripcion FROM stickers_sonido`).all(), [{ sha: shaDe(ogg(1)), descripcion: "un maullido" }], "lo que la IA escuchó es del bot, y queda");
+});
+
 test("restaurar: si algo falla no cambia nada: ni una fila, ni un archivo de más, ni nada enganchado a la base", (t) => {
   todoLleno();
-  const perdido = sticker(A, 7);
+  const perdido = sticker(A, 7, { sonido: ogg(7) });
   const recibido = archivoDe(t);
   F.db.prepare(`UPDATE urucoins SET saldo = saldo + 1000 WHERE chat = ?`).run(A);
   F.db.prepare(`DELETE FROM stickers_grupo WHERE sha = ?`).run(perdido);
-  fs.rmSync(`database/stickers/${perdido}.webp`);
+  for (const f of enDisco()) fs.rmSync(`database/stickers/${f}`);
   // Something that fails near the end, with almost everything already written.
   F.db.exec(`CREATE TRIGGER falla BEFORE INSERT ON urucoins_log BEGIN SELECT RAISE(ABORT, 'se rompió'); END`);
   t.after(() => F.db.exec(`DROP TRIGGER IF EXISTS falla`));
   const antes = foto();
   assert.throws(() => cargar(t, recibido), /se rompió/);
   assert.deepEqual(foto(), antes);
-  assert.deepEqual(enDisco().filter((f) => f.startsWith(perdido)), []);
+  assert.deepEqual(enDisco(), []);
   assert.deepEqual(enganchadas(), ["main"]);
   // And once it doesn't fail, it loads.
   F.db.exec(`DROP TRIGGER falla`);
@@ -843,7 +865,7 @@ test("queTrae: cuántos datos, de cuánta gente y cuántos stickers trae un arch
   const mercado = fila("mercados", { chat: A });
   fila("apuestas_mercado", { mercado_id: mercado.id });
   persona(ANA, NUMERO_ANA, "Ana", { [A]: { warn: 1 } });
-  sticker(A, 1);
+  sticker(A, 1, { sonido: ogg(1) });
   const { archivo } = leer(t, archivoDe(t, null, { nombre: "Ventas del barrio" }));
   // The group's row, two balances, a market with a bet and the sticker's row.
   assert.deepEqual(R.queTrae(archivo), { info: { formato: "1", version: "v9.9.9", grupo: A, nombre: "Ventas del barrio", fecha: AHORA, pidio: ANA }, personas: 1, datos: 6, stickers: 1 });

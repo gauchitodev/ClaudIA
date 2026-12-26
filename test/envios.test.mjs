@@ -587,13 +587,16 @@ test("envíos: lo que manda el bot queda en la memoria corta de Claudia, como su
   await client.sendMessage(chat, { audio: { url: "tema.mp3" }, ptt: false, caption: null });
   await client.sendMessage(chat, { document: { url: "b.db" }, fileName: "backup.db" });
   await client.sendMessage(chat, { poll: { name: "¿Asado el sábado?", values: ["sí", "no"] } });
+  await client.sendMessage(chat, { sticker: { url: "hecho-con-s.webp" }, sound: Buffer.from("su sonido") });
 
   const guardadas = CC.contextoChat.get(chat);
-  assert.deepEqual(guardadas.map((e) => e.texto), ["🎡 salió el 14, @Ana gana 200", "bien ahí @Ana", "📷 (foto) el catálogo de hoy", "💟 (sticker)", "🎤 (audio)", "📎 (archivo: backup.db)", "📊 (encuesta: ¿Asado el sábado?)"], "con las menciones como nombres, y lo que no es texto por su marca");
-  assert.deepEqual(guardadas.map((e) => e.id), ["MSG1", "MSG2", "MSG3", "MSG4", "MSG5", "MSG6", "MSG7"]);
+  assert.deepEqual(guardadas.map((e) => e.texto), ["🎡 salió el 14, @Ana gana 200", "bien ahí @Ana", "📷 (foto) el catálogo de hoy", "💟 (sticker)", "🎤 (audio)", "📎 (archivo: backup.db)", "📊 (encuesta: ¿Asado el sábado?)", "💟 (sticker con sonido)"], "con las menciones como nombres, y lo que no es texto por su marca");
+  assert.deepEqual(guardadas.map((e) => e.id), ["MSG1", "MSG2", "MSG3", "MSG4", "MSG5", "MSG6", "MSG7", "MSG8"]);
   assert.ok(guardadas.every((e) => e.esBot && e.nombre === "Claudia" && e.comando === true && CC.fueComando(e)), "como lo que hace el bot, no como su charla");
   assert.deepEqual([guardadas[0].citaId, guardadas[1].citaId], ["CMD1", undefined], "con el comando al que contesta");
-  assert.equal(guardadas[3].sha, createHash("sha256").update("un sticker").digest("hex"), "un sticker, con el nombre de su archivo");
+  const shaDe = (texto) => createHash("sha256").update(texto).digest("hex");
+  assert.deepEqual([guardadas[3].sha, guardadas[3].sonido], [shaDe("un sticker"), undefined], "un sticker, con el nombre de su archivo");
+  assert.deepEqual([guardadas[7].sha, guardadas[7].sonido], [undefined, shaDe("su sonido")], "y con el de su sonido");
 
   // What isn't something the bot said to the chat stays out: a reaction, a forward (somebody else's message), an edit,
   // an empty text, and what goes to a status or a channel.
@@ -604,7 +607,7 @@ test("envíos: lo que manda el bot queda en la memoria corta de Claudia, como su
   await client.sendMessage(chat, { text: "" });
   await client.sendMessage("status@broadcast", { text: "un estado" });
   await client.sendMessage("120363000000000000@newsletter", { text: "al canal" });
-  assert.equal(CC.contextoChat.get(chat).length, 7);
+  assert.equal(CC.contextoChat.get(chat).length, 8);
   assert.equal(CC.contextoChat.get("status@broadcast"), undefined);
   assert.equal(CC.contextoChat.get("120363000000000000@newsletter"), undefined);
 

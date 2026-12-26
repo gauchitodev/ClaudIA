@@ -85,11 +85,13 @@ test("adjuntos: la marca de cada cosa, y lo que se lee de vuelta de un texto gua
   assert.equal(Adj.conMarca("audio", "cuenta que se le rompió el auto"), "🎤 (audio) cuenta que se le rompió el auto", "como la charla guarda lo que escuchó");
   assert.equal(Adj.variasDe("foto", 4), "📷 (4 fotos)");
   assert.equal(Adj.variasDe("ubicacion", 2), "📍 (2 ubicaciones)");
+  assert.equal(Adj.variasDe("sticker", 2, Adj.CON_SONIDO), "💟 (2 stickers con sonido)");
 
   assert.deepEqual(Adj.adjuntoDe("📷 (foto) mirá esto"), { tipo: "foto", detalle: "", resto: "mirá esto" });
   assert.deepEqual(Adj.adjuntoDe("📎 (archivo: apuntes.pdf)"), { tipo: "archivo", detalle: ": apuntes.pdf", resto: "" });
   assert.deepEqual(Adj.adjuntoDe("🎤 (audio de 0:35)"), { tipo: "audio", detalle: " de 0:35", resto: "" });
   assert.deepEqual(Adj.adjuntoDe("📷 (foto) dos\nlíneas"), { tipo: "foto", detalle: "", resto: "dos\nlíneas" });
+  assert.deepEqual(Adj.adjuntoDe("💟 (sticker con sonido)"), { tipo: "sticker", detalle: Adj.CON_SONIDO, resto: "" });
   for (const texto of ["hola", "(foto) sin el emoji", "📷 foto", "mirá 📷 (foto)", "📷 (fotografía)", "", null, undefined]) assert.equal(Adj.adjuntoDe(texto), null, String(texto));
 
   // Every kind is read back from its own mark, and none of them hides a variation selector: the mark is matched as text.
@@ -101,6 +103,7 @@ test("adjuntos: la marca de cada cosa, y lo que se lee de vuelta de un texto gua
   }
 
   assert.equal(Adj.esAdjuntoMudo("💟 (sticker)"), true);
+  assert.equal(Adj.esAdjuntoMudo("💟 (sticker con sonido)"), true, "que suene no es que se sepa qué dice");
   assert.equal(Adj.esAdjuntoMudo("🎤 (audio de 0:35)"), true);
   assert.equal(Adj.esAdjuntoMudo("📷 (foto) algo"), false);
   assert.equal(Adj.esAdjuntoMudo("hola"), false);
@@ -124,6 +127,7 @@ test("adjuntos: qué es lo que llegó, por adentro de los envoltorios y nunca po
   assert.deepEqual(de({ audioMessage: { seconds: 95, ptt: true } }), ["audio", "🎤 (audio de 1:35)"]);
   assert.deepEqual(de({ audioMessage: {} }), ["audio", "🎤 (audio)"]);
   assert.deepEqual(de({ stickerMessage: {} }), ["sticker", "💟 (sticker)"]);
+  assert.deepEqual(de({ stickerMessage: { audioMessage: { seconds: 5 } } }), ["sticker", "💟 (sticker con sonido)"]);
   assert.deepEqual(de({ documentMessage: { fileName: "apuntes (final).pdf" } }), ["archivo", "📎 (archivo: apuntes final .pdf)"], "un nombre no cierra el paréntesis de la marca");
   assert.deepEqual(de({ documentMessage: { fileName: "x".repeat(200) } })[1].length, "📎 (archivo: )".length + 60, "ni la alarga sin fin");
   assert.deepEqual(de({ documentWithCaptionMessage: { message: { documentMessage: { fileName: "a.pdf", caption: "leé esto" } } } }), ["archivo", "📎 (archivo: a.pdf)"]);
@@ -156,6 +160,8 @@ test("adjuntos: qué es lo que llegó, por adentro de los envoltorios y nunca po
   assert.equal(Adj.marcaDeEnvio({ video: Buffer.alloc(1), gifPlayback: true }), "🎬 (gif)");
   assert.equal(Adj.marcaDeEnvio({ audio: { url: "x.mp3" }, ptt: true }), "🎤 (audio)");
   assert.equal(Adj.marcaDeEnvio({ sticker: Buffer.alloc(1) }), "💟 (sticker)");
+  assert.equal(Adj.marcaDeEnvio({ sticker: { url: "x.webp" }, sound: Buffer.alloc(1) }), "💟 (sticker con sonido)");
+  assert.equal(Adj.marcaDeEnvio({ sticker: { url: "x.webp" }, sound: undefined }), "💟 (sticker)");
   assert.equal(Adj.marcaDeEnvio({ document: { url: "x" }, fileName: "backup.db" }), "📎 (archivo: backup.db)");
   assert.equal(Adj.marcaDeEnvio({ poll: { name: "¿Sale asado?", values: ["sí", "no"] } }), "📊 (encuesta: ¿Sale asado?)");
 });
@@ -176,7 +182,11 @@ test("memoria corta: una foto, un sticker, un audio o un archivo quedan por su m
 
   const hash = createHash("sha256").update("un sticker").digest();
   const sticker = await llega({ message: { stickerMessage: { fileSha256: hash } }, mtype: "stickerMessage" });
-  assert.deepEqual([sticker.texto, sticker.sha, sticker.comando], ["💟 (sticker)", hash.toString("hex"), false], "con el nombre de su archivo, sin bajarlo");
+  assert.deepEqual([sticker.texto, sticker.sha, sticker.sonido, sticker.comando], ["💟 (sticker)", hash.toString("hex"), undefined, false], "con el nombre de su archivo, sin bajarlo");
+
+  const suSonido = createHash("sha256").update("su sonido").digest();
+  const sonoro = await llega({ message: { stickerMessage: { fileSha256: hash, audioMessage: { seconds: 3, fileSha256: suSonido } } }, mtype: "stickerMessage" });
+  assert.deepEqual([sonoro.texto, sonoro.sha, sonoro.sonido, sonoro.esAudio], ["💟 (sticker con sonido)", hash.toString("hex"), suSonido.toString("hex"), undefined], "y el de su sonido");
 
   const audio = await llega({ message: { audioMessage: { seconds: 35, ptt: true } }, mtype: "audioMessage" });
   assert.deepEqual([audio.texto, audio.esAudio], ["🎤 (audio de 0:35)", true], "un audio de otro: sabe que está, no qué dice");
@@ -280,13 +290,15 @@ test("memoria: lo nuevo de cada mensaje pasa a la copia, y una copia de antes se
     CC.recordarMensaje(chat, "Ana", "💟 (sticker)", false, { id: "K1", usuario: ANA, fecha: ahora - 3000, comando: false, sha: SHA(1), citaId: "K0", citaA: "Beto" });
     CC.recordarMensaje(chat, "Claudia", "🎡 Salió el 14", true, { id: "K2", fecha: ahora - 2000, comando: true, citaId: "K1" });
     CC.recordarMensaje(chat, "Ana", "📷 (foto) mirá", false, { id: "K3", usuario: ANA, fecha: ahora - 1000, comando: false });
+    CC.recordarMensaje(chat, "Ana", "💟 (sticker con sonido)", false, { id: "K5", usuario: ANA, fecha: ahora - 500, comando: false, sha: SHA(1), sonido: SHA(2) });
     assert.deepEqual(copia.chats.get(chat), CC.contextoChat.get(chat));
     assert.deepEqual(
-      CC.contextoChat.get(chat).map((e) => [e.id, e.sha, e.citaId, e.citaA, e.comando]),
+      CC.contextoChat.get(chat).map((e) => [e.id, e.sha, e.sonido, e.citaId, e.citaA, e.comando]),
       [
-        ["K1", SHA(1), "K0", "Beto", false],
-        ["K2", undefined, "K1", undefined, true],
-        ["K3", undefined, undefined, undefined, false],
+        ["K1", SHA(1), undefined, "K0", "Beto", false],
+        ["K2", undefined, undefined, "K1", undefined, true],
+        ["K3", undefined, undefined, undefined, undefined, false],
+        ["K5", SHA(1), SHA(2), undefined, undefined, false],
       ],
     );
   } finally {
@@ -298,7 +310,7 @@ test("memoria: lo nuevo de cada mensaje pasa a la copia, y una copia de antes se
 
   // What doesn't fit isn't kept: a sha that isn't one, a reply to nothing.
   const otro = chatNuevo();
-  CC.recordarMensaje(otro, "Ana", "💟 (sticker)", false, { id: "K4", sha: "no-es-un-sha", citaId: "", citaA: "" });
+  CC.recordarMensaje(otro, "Ana", "💟 (sticker)", false, { id: "K4", sha: "no-es-un-sha", sonido: "tampoco", citaId: "", citaA: "" });
   assert.deepEqual(Object.keys(CC.mensajeEnMemoria(otro, "K4")).sort(), ["esBot", "fecha", "id", "nombre", "participant", "texto", "usuario"]);
 
   // The supervisor may still be the one from before this (lib/relevo-memoria.js): it keeps the fields it knew. Back
@@ -420,13 +432,34 @@ test("hilo: un sticker se lee por lo que la IA vio en él, y una tanda de fotos 
   }
 });
 
-test("hilo: lo que la IA vio en un sticker sale de la base, por el archivo", () => {
+test("hilo: un sticker con sonido lo dice, y los que todavía no miró van en una tanda aparte de los mudos", () => {
+  const chat = chatNuevo();
+  const ahora = Date.now();
+  descripciones.set(SHA(21), "gato llorando");
+  guardar(chat, "Ana", "💟 (sticker con sonido)", 30, { sha: SHA(21), sonido: SHA(31) }, ahora);
+  for (const [i, haceMin] of [20, 19.9].entries()) guardar(chat, "Beto", "💟 (sticker con sonido)", haceMin, { sha: SHA(22 + i), sonido: SHA(32) }, ahora);
+  for (const [i, haceMin] of [19.8, 19.7].entries()) guardar(chat, "Beto", "💟 (sticker)", haceMin, { sha: SHA(24 + i) }, ahora);
+  guardar(chat, "Beto", "💟 (sticker con sonido)", 19.6, { sha: SHA(26) }, ahora);
+  assert.deepEqual(lineas(chat, ahora), [
+    "- Ana (hace 30 min): 💟 (sticker con sonido: gato llorando)",
+    "- Beto (hace 20 min): 💟 (2 stickers con sonido)",
+    "- Beto (hace 19 min): 💟 (2 stickers)",
+    "- Beto (hace 19 min): 💟 (sticker con sonido)",
+  ]);
+});
+
+test("hilo: lo que la IA vio en un sticker, y lo que escuchó en su sonido, sale de la base, por el archivo", () => {
   const real = H._dep.descripcion;
-  H._dep.descripcion = (sha) => S.descripcionDe(sha);
+  H._dep.descripcion = (sha, sonido) => S.descripcionDe(sha, sonido);
   try {
     db.prepare("INSERT INTO stickers_descripcion (sha, descripcion, intentos, ultimo_intento) VALUES (?, ?, 1, 0)").run(SHA(9), "perro con anteojos, para hacerse el canchero");
     assert.equal(H.textoDe({ texto: "💟 (sticker)", sha: SHA(9) }), "💟 (sticker: perro con anteojos, para hacerse el canchero)");
     assert.equal(H.textoDe({ texto: "💟 (sticker)", sha: SHA(8) }), "💟 (sticker)", "uno que todavía no miró");
+    const conSonido = { texto: "💟 (sticker con sonido)", sha: SHA(9), sonido: SHA(10) };
+    assert.equal(H.textoDe(conSonido), "💟 (sticker con sonido: perro con anteojos, para hacerse el canchero)", "uno que todavía no escuchó");
+    db.prepare("INSERT INTO stickers_sonido (sha, descripcion, intentos, ultimo_intento) VALUES (?, ?, 1, 0)").run(SHA(10), "una voz que dice «qué hacés, fiera»");
+    assert.equal(H.textoDe(conSonido), "💟 (sticker con sonido: perro con anteojos, para hacerse el canchero. Se escucha: una voz que dice «qué hacés, fiera»)");
+    assert.equal(H.textoDe({ texto: "💟 (sticker)", sha: SHA(9) }), "💟 (sticker: perro con anteojos, para hacerse el canchero)", "y el mismo, mudo, sin eso");
     assert.equal(H.textoDe({ texto: "hola", sha: SHA(9) }), "hola", "y solo de un sticker");
   } finally {
     H._dep.descripcion = real;

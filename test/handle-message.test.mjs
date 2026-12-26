@@ -279,13 +279,14 @@ test("memoria corta: una foto que responde a alguien, un sticker y un audio lleg
       ["Beto", "📷 (foto) acá va", pregunta, "Ana"],
       ["Beto", "📷 (foto)", undefined, undefined],
       ["Ana", "💟 (sticker)", undefined, undefined],
-      ["Beto", "💟 (sticker)", pregunta, "Ana"],
+      ["Beto", "💟 (sticker con sonido)", pregunta, "Ana"],
       ["Ana", "🎤 (audio de 1:12)", undefined, undefined],
       ["Beto", "📎 (archivo: lista.pdf) lo que falta comprar", undefined, undefined],
     ],
   );
   assert.equal(contextoChat.get(grupo)[3].sha, "09".repeat(32));
   assert.equal(contextoChat.get(grupo)[4].sha, "08".repeat(32), "el del sticker, no el de su sonido");
+  assert.deepEqual([3, 4].map((i) => contextoChat.get(grupo)[i].sonido), [undefined, "07".repeat(32)], "que va aparte");
 
   prompts.length = 0;
   await entra(ANA, { conversation: "claudia, ¿viste todo lo que mandaron?" });
@@ -295,7 +296,7 @@ test("memoria corta: una foto que responde a alguien, un sticker y un audio lleg
     "- Beto (recién, respondiendo a Ana): 📷 (foto) acá va",
     "- Beto (recién): 📷 (foto)",
     "- Ana (recién): 💟 (sticker)",
-    "- Beto (recién, respondiendo a Ana: «¿alguien tiene una foto del asado?»): 💟 (sticker)",
+    "- Beto (recién, respondiendo a Ana: «¿alguien tiene una foto del asado?»): 💟 (sticker con sonido)",
     "- Ana (recién): 🎤 (audio de 1:12)",
     "- Beto (recién): 📎 (archivo: lista.pdf) lo que falta comprar",
   ]);

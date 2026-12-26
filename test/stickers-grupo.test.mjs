@@ -57,6 +57,7 @@ beforeEach(() => {
   S._dep.preguntar = async (texto, opciones) => {
     pedidosIA.push({ texto, opciones });
     const r = opciones?.schema?.properties?.numero ? elecciones.shift() : respuestasIA.shift();
+    if (r === SE_NIEGA) return r;
     return r === undefined ? { ok: false, sinCuota: true } : { ok: true, texto: JSON.stringify(r) };
   };
   Object.assign(S.STICKERS, { MAX_POR_GRUPO: 200, RESPUESTA_PROBABILIDAD: 0.6, DESCRIPCIONES_DIA: 40 });
@@ -71,6 +72,21 @@ const webp = (cual) => {
   return Buffer.concat([Buffer.from("RIFF"), tam, Buffer.from("WEBP"), cuerpo]);
 };
 const archivo = (buffer) => path.join("database", "stickers", `${S.shaDe(buffer)}.webp`);
+// And a minimal sound for one, as WhatsApp sends it: Opus in Ogg, or M4A.
+const ogg = (cual) => Buffer.concat([Buffer.from("OggS"), Buffer.alloc(24), Buffer.from(`OpusHead ${cual}`)]);
+const m4a = (cual) => Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from(`ftypM4A ${cual}`)]);
+const archivoDelSonido = (buffer) => path.join("database", "stickers", `${S.shaDe(buffer)}.sonido`);
+const sonidoEn = (chat, buffer) => F.db.prepare(`SELECT sonido FROM stickers_grupo WHERE chat = ? AND sha = ?`).pluck().get(chat, S.shaDe(buffer));
+// Nothing left over from another test: no run going on, no sticker kept and none tried today.
+const sinStickers = async () => {
+  await S.describirPendientes();
+  F.db.exec(`DELETE FROM stickers_grupo; DELETE FROM stickers_descripcion; DELETE FROM stickers_sonido`);
+  pedidosIA.length = 0;
+};
+// A turn of the event loop: what the hook left going in the background, with nothing real to wait for, is done.
+const vuelta = () => new Promise((r) => setImmediate(r));
+// The AI failing for something other than its quota, as it does with an answer Gemini stops.
+const SE_NIEGA = { ok: false, sinCuota: false };
 let grupos = 0;
 const nuevoGrupo = () => `stickers${++grupos}@g.us`;
 const stickerDe = (chat, buffer, extra = {}) => ({ isGroup: true, chat, sender: "ana@lid", mtype: "stickerMessage", msg: { fileLength: buffer.length }, download: async () => buffer, ...extra });
@@ -525,16 +541,17 @@ test("un sticker que llega con la clave del que lo manda se guarda igual, sin ro
 // A sticker with sound comes wrapped (Baileys 7.2.1 on): { messageContextInfo, audioStickerMessage: { message: {
 // stickerMessage } } }, its sound being the sticker's audioMessage. Its type was the wrapper's, so this hook let every
 // one go by, and m.quoted was null: none was kept, described or answered. handle-message.js takes it out first.
-test("un sticker con sonido es un sticker más: se guarda el webp, sin el sonido, y se sabe a quién le contesta", async () => {
+test("un sticker con sonido es un sticker más: se guarda el webp, y aparte el sonido, y se sabe a quién le contesta", async () => {
   const { proto } = await import("@whiskeysockets/baileys");
   const { smsg, desenvolverStickerConSonido } = await elSerializador();
   const { contestaConSticker } = await import("../plugins/_stickers-grupo.js");
+  await sinStickers();
   const chat = nuevoGrupo();
   const buffer = webp("con-sonido");
+  const sonido = ogg("con-sonido");
   const bajados = [];
-  // The sound is no webp: downloaded instead of the sticker, guardarSticker would turn it down.
-  const client = { ...clienteFalso(), downloadM: async (media) => (bajados.push(media?.url), media?.url?.endsWith("/sticker") ? buffer : Buffer.from("OggS")) };
-  const audioMessage = { url: "https://127.0.0.1:9/sonido", mediaKey: Buffer.from("s"), mimetype: "audio/ogg; codecs=opus", seconds: 5 };
+  const client = { ...clienteFalso(), downloadM: async (media, tipo) => (bajados.push([media?.url, tipo]), media?.url?.endsWith("/sticker") ? buffer : sonido) };
+  const audioMessage = { url: "https://127.0.0.1:9/sonido", mediaKey: Buffer.from("s"), mimetype: "audio/ogg; codecs=opus", seconds: 5, fileSha256: Buffer.from(S.shaDe(sonido), "hex"), fileLength: sonido.length };
   const contextInfo = { stanzaId: "BOT-SONIDO", participant: "bot@lid", quotedMessage: { conversation: "¿y eso?" } };
   const stickerMessage = { url: "https://127.0.0.1:9/sticker", mediaKey: Buffer.from("k"), mimetype: "image/webp", fileLength: buffer.length, contextInfo, audioMessage };
   const message = proto.Message.decode(proto.Message.encode({ messageContextInfo: { deviceListMetadataVersion: 2 }, audioStickerMessage: { message: { stickerMessage } } }).finish());
@@ -546,9 +563,269 @@ test("un sticker con sonido es un sticker más: se guarda el webp, sin el sonido
   assert.equal(contestaConSticker(m, { chat: {}, user: {}, isMod: false, isOwner: false }), true, "a ella le puede contestar");
 
   // With .respuestastickers off, so that it's only kept.
-  await Hook.before(m, { client, chat: { stickersAuto: 0 }, user: {}, isMod: false, isOwner: false });
+  const callada = { client, chat: { stickersAuto: 0 }, user: {}, isMod: false, isOwner: false };
+  respuestasIA = [{ descripcion: "un gato", sonido: "un maullido" }];
+  await Hook.before(m, callada);
   await Hook.enCurso;
-  assert.deepEqual(bajados, ["https://127.0.0.1:9/sticker"], "se baja el sticker, no el sonido");
+  await vuelta();
+  assert.equal(pedidosIA.length, 1, "la IA lo mira y lo escucha enseguida");
+  assert.deepEqual(bajados, [["https://127.0.0.1:9/sticker", "sticker"], ["https://127.0.0.1:9/sonido", "audio"]]);
   assert.equal(S.cuantosStickers(chat), 1);
-  assert.ok(fs.existsSync(archivo(buffer)));
+  assert.deepEqual(fs.readFileSync(archivo(buffer)), buffer);
+  assert.deepEqual(fs.readFileSync(archivoDelSonido(sonido)), sonido);
+  assert.equal(sonidoEn(chat, buffer), S.shaDe(sonido));
+  assert.equal(S.descripcionDe(S.shaDe(buffer), S.shaDe(sonido)), "un gato. Se escucha: un maullido");
+
+  // Sent again, there or in another group, the sound the bot already has isn't downloaded again.
+  bajados.length = 0;
+  const otro = nuevoGrupo();
+  await Hook.before(smsg(client, { key: { remoteJid: otro, fromMe: false, id: "SONIDO2", participant: "ana@lid" }, message }), callada);
+  await Hook.enCurso;
+  assert.deepEqual(bajados, [["https://127.0.0.1:9/sticker", "sticker"]]);
+  assert.equal(sonidoEn(otro, buffer), S.shaDe(sonido));
+  assert.equal(pedidosIA.length, 1, "ni se le pregunta de nuevo a la IA");
+});
+
+// ---------- the sound a sticker comes with ----------
+
+test("el sonido queda con el sticker en ese grupo: el primero que trajo, y el que vino mudo lo gana cuando viene con uno", () => {
+  const [uno, otro] = [nuevoGrupo(), nuevoGrupo()];
+  const gato = webp("gato-sonoro");
+  assert.equal(S.guardarSticker(uno, "x", gato), "nuevo");
+  assert.equal(sonidoEn(uno, gato), null, "mudo");
+  assert.equal(S.guardarSticker(uno, "x", gato, 2000, ogg("miau")), "con sonido");
+  assert.equal(sonidoEn(uno, gato), S.shaDe(ogg("miau")));
+  assert.equal(S.guardarSticker(uno, "x", gato, 3000), "repetido");
+  assert.equal(S.guardarSticker(uno, "x", gato, 4000, ogg("guau")), "repetido");
+  assert.equal(sonidoEn(uno, gato), S.shaDe(ogg("miau")), "ni uno mudo ni uno con otro sonido se lo cambian");
+  assert.ok(!fs.existsSync(archivoDelSonido(ogg("guau"))));
+  assert.equal(F.db.prepare(`SELECT veces FROM stickers_grupo WHERE chat = ?`).pluck().get(uno), 4);
+
+  // The other group's is its own: the same image, mute there, or with something else to say.
+  assert.equal(S.guardarSticker(otro, "x", gato), "nuevo");
+  assert.equal(sonidoEn(otro, gato), null, "lo que suena en un grupo no pasa a otro");
+  assert.equal(S.guardarSticker(otro, "x", gato, 2000, m4a("guau")), "con sonido", "M4A también");
+  assert.deepEqual([sonidoEn(uno, gato), sonidoEn(otro, gato)], [ogg("miau"), m4a("guau")].map(S.shaDe));
+
+  // Its file gone by hand, the next one that comes is the one it keeps.
+  fs.rmSync(archivoDelSonido(m4a("guau")));
+  assert.equal(S.guardarSticker(otro, "x", gato, 3000, ogg("otra vez")), "con sonido");
+  assert.equal(sonidoEn(otro, gato), S.shaDe(ogg("otra vez")));
+
+  // What isn't a sound Baileys would send stays out, and the sticker is kept all the same.
+  const enorme = Buffer.concat([ogg("largo"), Buffer.alloc(S.STICKERS.SONIDO_BYTES)]);
+  for (const [i, malo] of [Buffer.from("<html>error</html>"), Buffer.from("OggS y nada de Opus"), Buffer.alloc(0), enorme, null].entries()) {
+    assert.equal(S.guardarSticker(uno, "x", webp(`mal-sonido-${i}`), 5000, malo), "nuevo");
+    assert.equal(sonidoEn(uno, webp(`mal-sonido-${i}`)), null, `caso ${i}`);
+  }
+});
+
+test("sacado el sticker, o pasado el tope, se va también su sonido, si ningún otro grupo lo tiene", () => {
+  const [uno, otro] = [nuevoGrupo(), nuevoGrupo()];
+  for (const chat of [uno, otro]) S.guardarSticker(chat, "x", webp("ruidoso"), 1000, ogg("ruido"));
+  assert.equal(S.sacarSticker(uno, webp("ruidoso")), true);
+  assert.ok(fs.existsSync(archivoDelSonido(ogg("ruido"))), "el otro grupo lo sigue teniendo");
+  assert.equal(S.sacarSticker(otro, webp("ruidoso")), true);
+  assert.ok(!fs.existsSync(archivoDelSonido(ogg("ruido"))));
+  assert.equal(sonidoEn(otro, webp("ruidoso")), null);
+  assert.equal(S.guardarSticker(otro, "x", webp("ruidoso"), 2000, ogg("ruido")), "sacado");
+  assert.ok(!fs.existsSync(archivoDelSonido(ogg("ruido"))), "y no vuelve");
+
+  S.STICKERS.MAX_POR_GRUPO = 1;
+  const lleno = nuevoGrupo();
+  S.guardarSticker(lleno, "x", webp("viejo"), 1000, ogg("viejo"));
+  S.guardarSticker(lleno, "x", webp("nuevo"), 2000, ogg("nuevo"));
+  assert.ok(!fs.existsSync(archivoDelSonido(ogg("viejo"))));
+  assert.ok(fs.existsSync(archivoDelSonido(ogg("nuevo"))));
+});
+
+test("la IA mira el sticker y escucha su sonido en un solo pedido, y de lo que suena solo se entera el grupo que lo tiene", async () => {
+  await sinStickers();
+  const [uno, mudo] = [nuevoGrupo(), nuevoGrupo()];
+  S.guardarSticker(uno, "x", webp("perro"), 1000, ogg("ladrido"));
+  S.guardarSticker(mudo, "x", webp("perro"), 1000);
+  respuestasIA = [{ descripcion: "Un perro con lentes, para hacerse el canchero.", sonido: "una voz que dice \"qué hacés, fiera\"" }];
+  await S.describirPendientes();
+  assert.equal(pedidosIA.length, 1);
+  const [{ texto, opciones }] = pedidosIA;
+  assert.deepEqual(opciones.adjuntos, [
+    { mimeType: "image/webp", datos: webp("perro").toString("base64") },
+    { mimeType: "audio/ogg", datos: ogg("ladrido").toString("base64") },
+  ]);
+  assert.deepEqual(opciones.schema.required, ["descripcion", "sonido"]);
+  assert.match(texto, /de la imagen sola/);
+  assert.match(texto, /sin copiar la letra/);
+
+  // What it shows is one text for every group; what it says, only where it's said.
+  const conSonido = 'Un perro con lentes, para hacerse el canchero. Se escucha: una voz que dice "qué hacés, fiera"';
+  assert.deepEqual(S.menuDeStickers(uno), [{ sha: S.shaDe(webp("perro")), descripcion: conSonido }]);
+  assert.deepEqual(S.menuDeStickers(mudo), [{ sha: S.shaDe(webp("perro")), descripcion: "Un perro con lentes, para hacerse el canchero." }]);
+  assert.equal(S.descripcionDe(S.shaDe(webp("perro")), S.shaDe(ogg("ladrido"))), conSonido);
+  assert.equal(S.descripcionDe(S.shaDe(webp("perro"))), "Un perro con lentes, para hacerse el canchero.");
+  assert.equal(S.descripcionDe(S.shaDe(webp("otro")), S.shaDe(ogg("ladrido"))), null, "sin haberlo mirado, nada");
+
+  // And .stickerazar finds it by what's heard, too.
+  assert.equal(S.buscarSticker(uno, "FIERA"), S.shaDe(webp("perro")));
+  assert.equal(S.buscarSticker(mudo, "fiera"), null);
+  assert.equal(S.buscarSticker(mudo, "perro"), S.shaDe(webp("perro")));
+});
+
+test("si la IA no quiere saber nada con el sonido, mira la imagen sola en el momento, y al sonido le da una vuelta más", async () => {
+  await sinStickers();
+  const chat = nuevoGrupo();
+  const [imagen, cancion] = [webp("cantante"), ogg("un tema conocido")];
+  S.guardarSticker(chat, "x", imagen, 1000, cancion);
+  const adjuntos = () => pedidosIA.splice(0).map((p) => p.opciones.adjuntos.length);
+  const horasDespues = () => {
+    F.db.prepare(`UPDATE stickers_sonido SET ultimo_intento = ultimo_intento - ?`).run(S.STICKERS.REINTENTO_MS);
+    return S.describirPendientes();
+  };
+  respuestasIA = [SE_NIEGA, { descripcion: "una cantante" }];
+  await S.describirPendientes();
+  assert.deepEqual(adjuntos(), [2, 1], "con el sonido, y enseguida sin él");
+  assert.equal(S.descripcionDe(S.shaDe(imagen), S.shaDe(cancion)), "una cantante");
+
+  await S.describirPendientes();
+  assert.deepEqual(adjuntos(), [], "recién probado: espera");
+  // Hours later, the sound once more. The image is known: it isn't asked about again on its own.
+  respuestasIA = [SE_NIEGA];
+  await horasDespues();
+  assert.deepEqual(adjuntos(), [2]);
+  await horasDespues();
+  assert.deepEqual(adjuntos(), [], "y ya no insiste");
+  assert.equal(S.descripcionDe(S.shaDe(imagen), S.shaDe(cancion)), "una cantante", "sigue sirviendo por lo que muestra");
+
+  // For want of quota there's no second request: there'd be none for the image either.
+  await sinStickers();
+  S.guardarSticker(chat, "x", webp("sin-cuota"), 1000, ogg("sin-cuota"));
+  respuestasIA = [];
+  await S.describirPendientes();
+  assert.deepEqual(adjuntos(), [2]);
+  assert.equal(S.descripcionDe(S.shaDe(webp("sin-cuota"))), null);
+});
+
+test("uno que la IA ya había mirado mudo, cuando trae sonido lo escucha, y lo que muestra queda como estaba", async () => {
+  await sinStickers();
+  const chat = nuevoGrupo();
+  S.guardarSticker(chat, "x", webp("ya-visto"));
+  describir(webp("ya-visto"), "un pato de goma");
+  await S.describirPendientes();
+  assert.equal(pedidosIA.length, 0, "no queda nada por mirar");
+  // M4A goes through ffmpeg first, which here is a fake one: Gemini takes Ogg.
+  const convertidos = [];
+  const real = S._dep.convertir;
+  S._dep.convertir = async (buffer, ext) => (convertidos.push([buffer, ext]), { data: ogg("convertido") });
+  try {
+    respuestasIA = [{ descripcion: "otra cosa", sonido: "un cuac" }];
+    const msg = { fileLength: 100, audioMessage: { url: "https://127.0.0.1:9/cuac", fileLength: 100 } };
+    await Hook.before(stickerDe(chat, webp("ya-visto"), { msg }), { client: { ...clienteFalso(), downloadM: async () => m4a("cuac") }, chat: {}, user: {}, isMod: false, isOwner: false });
+    await Hook.enCurso;
+    await vuelta();
+    assert.equal(pedidosIA.length, 1, "enseguida, sin esperar a que llegue otro sticker");
+  } finally {
+    S._dep.convertir = real;
+  }
+  assert.deepEqual(convertidos, [[m4a("cuac"), "m4a"]]);
+  assert.deepEqual(pedidosIA[0].opciones.adjuntos[1], { mimeType: "audio/ogg", datos: ogg("convertido").toString("base64") });
+  assert.equal(S.descripcionDe(S.shaDe(webp("ya-visto")), S.shaDe(m4a("cuac"))), "un pato de goma. Se escucha: un cuac");
+
+  // A sound with no file, or one ffmpeg can't read, costs no request when the image is known.
+  pedidosIA.length = 0;
+  S.guardarSticker(chat, "x", webp("roto"), 3000, ogg("roto"));
+  describir(webp("roto"), "un reloj");
+  fs.rmSync(archivoDelSonido(ogg("roto")));
+  await S.describirPendientes();
+  assert.equal(pedidosIA.length, 0);
+});
+
+test("lo que manda sale con el sonido con que vino al grupo, y en su memoria queda que lo tiene", async () => {
+  const [chat, mudo] = [nuevoGrupo(), nuevoGrupo()];
+  S.guardarSticker(chat, "x", webp("sonoro"), 1000, ogg("sonoro"));
+  S.guardarSticker(mudo, "x", webp("sonoro"), 1000);
+  const client = clienteFalso();
+  globalThis.enviados = [];
+  await S.mandarStickerAlAzar(client, chat, null, { suyo: true });
+  await S.mandarSticker(client, chat, S.shaDe(webp("sonoro")), null, { suyo: true });
+  await S.mandarSticker(client, mudo, S.shaDe(webp("sonoro")), null, { suyo: true });
+  assert.deepEqual(globalThis.enviados.map((e) => e.msg), [{ sticker: webp("sonoro"), sound: ogg("sonoro") }, { sticker: webp("sonoro"), sound: ogg("sonoro") }, { sticker: webp("sonoro") }]);
+  const enMemoria = (donde) => C.contextoChat.get(donde).map((e) => [e.texto, e.sha, e.sonido, e.comando]);
+  assert.deepEqual(enMemoria(chat), Array(2).fill(["💟 (sticker con sonido)", S.shaDe(webp("sonoro")), S.shaDe(ogg("sonoro")), false]));
+  assert.deepEqual(enMemoria(mudo), [["💟 (sticker)", S.shaDe(webp("sonoro")), undefined, false]]);
+});
+
+test("si Baileys no puede con el sonido, el sticker sale igual, mudo; si falla por otra cosa, no se manda dos veces", async () => {
+  const chat = nuevoGrupo();
+  S.guardarSticker(chat, "x", webp("larguísimo"), 1000, ogg("de un minuto"));
+  // An error as Baileys throws them, with its status inside.
+  const deBaileys = (texto, statusCode) => Object.assign(new Error(texto), { output: { statusCode } });
+  let falla = deBaileys("Sticker sound is too long", 400);
+  const intentos = [];
+  const client = {
+    ...clienteFalso(),
+    sendMessage: async (jid, msg) => {
+      intentos.push(Object.keys(msg));
+      if (msg.sound) throw falla;
+      return { key: { id: "MUDO1" } };
+    },
+  };
+  const enviado = await S.mandarStickerAlAzar(client, chat, null, { suyo: true });
+  assert.equal(enviado.key.id, "MUDO1");
+  assert.deepEqual(intentos, [["sticker", "sound"], ["sticker"]]);
+  assert.deepEqual(C.contextoChat.get(chat).map((e) => [e.texto, e.sonido]), [["💟 (sticker)", undefined]], "como salió");
+
+  intentos.length = 0;
+  falla = deBaileys("Connection Closed", 428);
+  await assert.rejects(S.mandarStickerAlAzar(client, chat, null, { suyo: true }), /Connection Closed/);
+  assert.deepEqual(intentos, [["sticker", "sound"]]);
+});
+
+test("cuando le contestan con un sticker con sonido, elige con qué responder escuchándolo; si no se puede bajar, por la imagen", async () => {
+  await sinStickers();
+  const client = { ...clienteFalso(), downloadM: async () => ogg("jaja") };
+  S._dep.random = () => 0.1;
+  const errores = [];
+  const real = console.error;
+  console.error = (...a) => errores.push(a.map(String).join(" "));
+  const eleccion = async (client, id) => {
+    const chat = nuevoGrupo();
+    for (const c of ["r1", "r2", "r3"]) {
+      S.guardarSticker(chat, "x", webp(c));
+      describir(webp(c), `sticker ${c}`);
+    }
+    elecciones = [{ numero: 1 }];
+    globalThis.enviados = [];
+    pedidosIA.length = 0;
+    const recibido = webp(`risa-${id}`);
+    const msg = { fileLength: recibido.length, audioMessage: { url: "https://127.0.0.1:9/risa", fileLength: 100 } };
+    await Hook.before(stickerDe(chat, recibido, { msg, quoted: { fromMe: true, id, text: "se me cayó el café" } }), { client, chat: {}, user: {}, isMod: false, isOwner: false });
+    await Hook.enCurso;
+    assert.equal(globalThis.enviados.length, 1);
+    return { chat, recibido, pedido: pedidosIA.find((p) => p.opciones.schema?.properties?.numero) };
+  };
+  try {
+    const oido = await eleccion(client, "RISA1");
+    assert.match(oido.pedido.texto, /que tiene sonido: es el audio/);
+    assert.deepEqual(oido.pedido.opciones.adjuntos.map((a) => a.mimeType), ["image/webp", "audio/ogg"]);
+    assert.equal(sonidoEn(oido.chat, oido.recibido), S.shaDe(ogg("jaja")));
+    assert.deepEqual(errores, []);
+
+    const sinBajar = await eleccion({ ...client, downloadM: async () => Promise.reject(new Error("se cortó")) }, "RISA2");
+    assert.doesNotMatch(sinBajar.pedido.texto, /sonido/);
+    assert.deepEqual(sinBajar.pedido.opciones.adjuntos.map((a) => a.mimeType), ["image/webp"]);
+    assert.equal(S.cuantosStickers(sinBajar.chat), 4, "guardado, sin su sonido");
+    assert.equal(sonidoEn(sinBajar.chat, sinBajar.recibido), null);
+    assert.equal(errores.length, 1);
+    assert.match(errores[0], /no se pudo bajar el sonido de un sticker: se cortó/);
+  } finally {
+    console.error = real;
+  }
+});
+
+test("limpiarDescripcion saca las comillas que envuelven todo, no las de lo que dice el sticker", () => {
+  assert.equal(S.limpiarDescripcion('  "un perro   riendo"  '), "un perro riendo");
+  assert.equal(S.limpiarDescripcion("“un perro riendo”"), "un perro riendo");
+  assert.equal(S.limpiarDescripcion('un perro que dice "chau"'), 'un perro que dice "chau"');
+  assert.equal(S.limpiarDescripcion('"hola" y después "chau"'), '"hola" y después "chau"');
+  assert.equal(S.limpiarDescripcion(undefined), "");
+  assert.equal(S.limpiarDescripcion("x".repeat(500)).length, S.STICKERS.MAX_LARGO_DESCRIPCION);
 });

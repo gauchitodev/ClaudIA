@@ -37,6 +37,7 @@ const POR_SUS_FILAS = {
   espias_denuncias: ["mision", "espias_misiones", "id"],
   tienda_pistas: ["mision", "espias_misiones", "id"],
   stickers_descripcion: ["sha", "stickers_grupo", "sha"],
+  stickers_sonido: ["sha", "stickers_grupo", "sonido"],
   partidos: ["id", "mercados", "partido"],
 };
 // and the ones that are nobody's group.
@@ -254,6 +255,30 @@ test("armarBackup: los archivos de los stickers que el grupo tiene van adentro, 
   // The rows, all of the group's: the one taken out is how it's known not to keep it again.
   assert.deepEqual(base.prepare(`SELECT sha, sacado FROM stickers_grupo ORDER BY sha`).all(), ["../../fuera", suyo, compartido, sacado, sinArchivo].map((sha) => ({ sha, sacado: sha === sacado ? 1 : 0 })));
   assert.deepEqual(base.prepare(`SELECT sha, descripcion FROM stickers_descripcion ORDER BY sha`).all(), [suyo, compartido, sacado, sinArchivo].map((sha) => ({ sha, descripcion: `lo que muestra ${sha.slice(0, 2)}` })));
+});
+
+test("armarBackup: con cada sticker va su sonido, el que tiene en ese grupo, y lo que la IA escuchó en él", (t) => {
+  const [uno, dos, mudo, sinArchivo, raro] = ["a1", "b2", "c3", "d4", "e5"].map((x) => x.repeat(32));
+  const [suyo, ajeno, perdido] = ["0a", "0b", "0c"].map((x) => x.repeat(32));
+  const suena = (chat, sha, sonido) => F.db.prepare(`UPDATE stickers_grupo SET sonido = ? WHERE chat = ? AND sha = ?`).run(sonido, chat, sha);
+  for (const sha of [uno, dos, mudo, sinArchivo, raro]) sticker(A, sha);
+  sticker(B, mudo);
+  // Two of them with the same sound: its file goes once.
+  suena(A, uno, suyo);
+  suena(A, dos, suyo);
+  suena(B, mudo, ajeno); // the same image, with a sound the other group gave it
+  suena(A, sinArchivo, perdido);
+  suena(A, raro, "../../fuera"); // a name that isn't one names no file
+  for (const sonido of [suyo, ajeno, "../../fuera"]) fs.writeFileSync(`database/stickers/${sonido}.sonido`, `OggS de ${sonido.slice(0, 2)}`);
+  t.after(() => fs.rmSync("fuera.sonido", { force: true }));
+  for (const sonido of [suyo, ajeno]) F.db.prepare(`INSERT INTO stickers_sonido (sha, descripcion) VALUES (?, ?)`).run(sonido, `lo que suena en ${sonido.slice(0, 2)}`);
+  const { base } = abrir(t, A);
+  assert.deepEqual(
+    base.prepare(`SELECT sha, CAST(webp AS TEXT) AS archivo FROM backup_stickers ORDER BY sha`).all(),
+    [{ sha: suyo, archivo: "OggS de 0a" }, ...[uno, dos, mudo, sinArchivo, raro].map((sha) => ({ sha, archivo: `RIFF....WEBP de ${sha.slice(0, 2)}` }))],
+  );
+  assert.deepEqual(base.prepare(`SELECT sonido FROM stickers_grupo ORDER BY sha`).pluck().all(), [suyo, suyo, null, perdido, "../../fuera"]);
+  assert.deepEqual(base.prepare(`SELECT sha, descripcion FROM stickers_sonido`).all(), [{ sha: suyo, descripcion: "lo que suena en 0a" }]);
 });
 
 test("armarBackup: el archivo dice de qué grupo es, de cuándo, quién lo pidió y con qué versión, y es una base sana y sin índices que ponerAlDia completa sin tocarle una fila", (t) => {

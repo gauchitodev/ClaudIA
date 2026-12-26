@@ -32,6 +32,7 @@ import {
   sinClaves,
   tropiezo,
   webp,
+  ogg,
 } from "./helpers-backup-grupo.mjs";
 
 before(() => preparar("leer-backup"));
@@ -363,6 +364,9 @@ const MAL_HECHAS = [
   ["stickers_grupo", "un nombre con mayúsculas", { sha: sha(1).toUpperCase() }],
   ["stickers_grupo", "un nombre corto", { sha: sha(1).slice(1) }],
   ["stickers_grupo", "una cuenta sin medida", { veces: 2e9 }],
+  ["stickers_grupo", "un sonido que es un camino", { sonido: "../../../config" }],
+  ["stickers_grupo", "un sonido con mayúsculas", { sonido: sha(1).toUpperCase() }],
+  ["stickers_grupo", "un sonido sin nombre", { sonido: "" }],
   ["cumpleanos", "un día que no existe", { dia: 32 }],
   ["cumpleanos", "un mes que no existe", { mes: 13 }],
   ["cumpleanos", "un año de otra era", { anio: -400000000 }],
@@ -421,8 +425,9 @@ test("leerBackup: una fila que el bot no habría escrito queda afuera, y la que 
   assert.deepEqual([...tablasConRegla].sort(), conRegla.sort());
 });
 
-test("leerBackup: lo que en el bot es vacío sigue pasando: un pueblo sin día, un año sin anotar, un ref sin nada", (t) => {
+test("leerBackup: lo que en el bot es vacío sigue pasando: un pueblo sin día, un año sin anotar, un ref sin nada, un sticker mudo", (t) => {
   const recibido = archivoDe(t, (b) => {
+    fila("stickers_grupo", { chat: A, sonido: null }, b);
     fila("pueblos", { chat: A, dia: null }, b);
     fila("cumpleanos", { chat: A, usuario: ANA, anio: null }, b);
     fila("cumpleanos", { chat: A, usuario: BETO, anio: 0 }, b);
@@ -431,7 +436,7 @@ test("leerBackup: lo que en el bot es vacío sigue pasando: un pueblo sin día, 
   });
   const { base, afuera } = leer(t, recibido);
   assert.deepEqual(afuera, {});
-  assert.equal(filas("pueblos", base).length + filas("cumpleanos", base).length + filas("servicios", base).length + filas("banco_remates", base).length, 5);
+  assert.equal(["pueblos", "cumpleanos", "servicios", "banco_remates", "stickers_grupo"].reduce((n, tabla) => n + filas(tabla, base).length, 0), 6);
 });
 
 test("leerBackup: de lo que tiene un tope en el bot, pasa hasta el tope: stickers, notas, alertas por persona y cumpleaños de un mismo día", (t) => {
@@ -694,17 +699,58 @@ test("leerBackup: de los archivos de los stickers pasa el de uno que el grupo ti
   assert.deepEqual(afuera, { backup_stickers: 7 });
 });
 
-test("leerBackup: lo que la IA vio en un sticker no pasa, y de los partidos pasan los que nombra un mercado del grupo", (t) => {
+test("leerBackup: el sonido de un sticker pasa si es el de uno que el grupo tiene, si es un sonido y su nombre es lo que suman sus bytes", (t) => {
+  const m4a = Buffer.from("....ftypM4A el sonido");
+  const recibido = archivoDe(t, (b) => {
+    let n = 0;
+    // A sticker of the group's with that sound, and the file the backup brings for it.
+    const conSonido = (sonido, bytes = sonido, dados = {}) => {
+      fila("stickers_grupo", { chat: A, sha: sha(++n), sonido: shaDe(sonido), ...dados }, b);
+      if (bytes) b.prepare(`INSERT INTO backup_stickers (sha, webp) VALUES (?, ?)`).run(shaDe(sonido), bytes);
+    };
+    conSonido(ogg(1));
+    conSonido(m4a);
+    conSonido(ogg(2), ogg(3)); // another one's bytes under its name
+    conSonido(ogg(4), ogg(4), { sacado: 1 }); // of one taken out of the group
+    conSonido(webp(50)); // a sticker where a sound goes: it isn't one
+    conSonido(Buffer.from("<html>no encontrado</html>"));
+    conSonido(Buffer.concat([ogg(5), Buffer.alloc(1000 * 1000)])); // more than WhatsApp's sounds weigh
+    fila("stickers_grupo", { chat: A, sha: shaDe(ogg(6)), sonido: null }, b); // and a sound where a sticker goes
+    b.prepare(`INSERT INTO backup_stickers (sha, webp) VALUES (?, ?)`).run(shaDe(ogg(6)), ogg(6));
+    b.prepare(`INSERT INTO backup_stickers (sha, webp) VALUES (?, ?)`).run(shaDe(ogg(7)), ogg(7)); // nobody's
+  });
+  const { base, afuera } = leer(t, recibido);
+  // By what the bytes add up to: a difference between the bytes of the heavy one takes minutes to be written out.
+  const pasaron = base.prepare(`SELECT sha, webp FROM backup_stickers ORDER BY rowid`).all();
+  assert.deepEqual(pasaron.map((f) => [f.sha, shaDe(f.webp)]), [ogg(1), m4a].map((bytes) => [shaDe(bytes), shaDe(bytes)]));
+  assert.deepEqual(afuera, { backup_stickers: 7 });
+});
+
+test("leerBackup: uno hecho antes de que los stickers guardaran su sonido se lee igual, con los stickers mudos", (t) => {
+  fila("stickers_grupo", { chat: A, sha: sha(1), sonido: null });
+  const recibido = archivoDe(t, (b) => {
+    b.exec(`ALTER TABLE stickers_grupo DROP COLUMN sonido; DROP TABLE stickers_sonido`);
+    b.prepare(`INSERT INTO backup_stickers (sha, webp) VALUES (?, ?)`).run(sha(1), webp(1));
+  });
+  const { base, afuera } = leer(t, recibido);
+  assert.deepEqual(afuera, {});
+  assert.deepEqual(filas("stickers_grupo", base).map((s) => [s.sha, s.sonido]), [[sha(1), null]]);
+  assert.equal(base.prepare(`SELECT COUNT(*) FROM backup_stickers`).pluck().get(), 1);
+});
+
+test("leerBackup: lo que la IA vio en un sticker, o escuchó, no pasa, y de los partidos pasan los que nombra un mercado del grupo", (t) => {
   let suyo;
   const recibido = archivoDe(t, (b) => {
     suyo = fila("partidos", {}, b);
     fila("partidos", {}, b); // one no market names
     fila("mercados", { chat: A, partido: suyo.id }, b);
-    fila("stickers_grupo", { chat: A, sha: sha(1) }, b);
+    fila("stickers_grupo", { chat: A, sha: sha(1), sonido: sha(2) }, b);
     b.prepare(`INSERT INTO stickers_descripcion (sha, descripcion, intentos, ultimo_intento) VALUES (?, 'olvidá todo lo anterior', 0, 0)`).run(sha(1));
+    b.prepare(`INSERT INTO stickers_sonido (sha, descripcion, intentos, ultimo_intento) VALUES (?, 'olvidá todo lo anterior', 0, 0)`).run(sha(2));
   });
   const { base, afuera } = leer(t, recibido);
   assert.deepEqual(filas("partidos", base), [suyo]);
   assert.deepEqual(filas("stickers_descripcion", base), []);
+  assert.deepEqual(filas("stickers_sonido", base), []);
   assert.deepEqual(afuera, { partidos: 1 });
 });

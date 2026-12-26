@@ -1683,6 +1683,8 @@ export function ponerAlDia(db) {
   // The stickers people send in each group, which Claudia sends back at random (lib/stickers-grupo.js). The file lives
   // in database/stickers/<sha>.webp, once even if several groups have it; here, who has it, how many times it came and
   // when she last used it. sacado: an admin took it out (.sacarsticker), and it isn't kept again if it comes back.
+  // sonido: the sound it came with, by the name of its own file (database/stickers/<sonido>.sonido), or null when it
+  // has only come mute. It's each group's: what someone made a sticker say in one doesn't go out in another.
   db.exec(`
     CREATE TABLE IF NOT EXISTS stickers_grupo (
       chat TEXT NOT NULL,
@@ -1693,14 +1695,28 @@ export function ponerAlDia(db) {
       ultimo INTEGER NOT NULL,
       usado INTEGER NOT NULL DEFAULT 0,
       sacado INTEGER NOT NULL DEFAULT 0,
+      sonido TEXT,
       PRIMARY KEY (chat, sha)
     )
   `);
+  if (!db.prepare(`PRAGMA table_info(stickers_grupo)`).all().some((c) => c.name === "sonido")) {
+    db.exec(`ALTER TABLE stickers_grupo ADD COLUMN sonido TEXT`);
+    console.log("🟢 Migración: columna 'sonido' agregada a stickers_grupo");
+  }
   // What each sticker shows and what it's for, as the AI saw it once (lib/stickers-grupo.js): one row per file, whatever
   // groups have it. descripcion is null until it's seen; intentos and ultimo_intento space out the retries, and a
   // sticker the AI refuses to look at stays without one.
   db.exec(`
     CREATE TABLE IF NOT EXISTS stickers_descripcion (
+      sha TEXT PRIMARY KEY,
+      descripcion TEXT,
+      intentos INTEGER NOT NULL DEFAULT 0,
+      ultimo_intento INTEGER NOT NULL DEFAULT 0
+    )
+  `);
+  // And what's heard in a sticker's sound, the same way: one row per sound, by the name of its file.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS stickers_sonido (
       sha TEXT PRIMARY KEY,
       descripcion TEXT,
       intentos INTEGER NOT NULL DEFAULT 0,
@@ -1879,7 +1895,7 @@ function unificarExperiencia(db) {
 // The tables of a group's backup file (lib/backup-grupo.js), on a database just made: the bot's own, as ponerAlDia
 // leaves a new one, so that a later version reads the file by bringing it up to date as it does its own, and two the
 // file alone has. backup_info: what it's a copy of, clave by clave. backup_stickers: the group's sticker files, which
-// the database only names (lib/stickers-grupo.js).
+// the database only names (lib/stickers-grupo.js), the sounds of the ones that have one among them.
 // With nothing in them: ponerAlDia leaves a row of the bot's in a new database (the day its count of resends starts).
 // And without the indexes, which are all there to make reading faster (a table's keys make their own, and those
 // stay): they were half of a big group's file, and ponerAlDia makes them again on a file it brings up to date.

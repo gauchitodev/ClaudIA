@@ -1019,6 +1019,29 @@ test("las columnas de .audios y .anticall se borran al poner al día una base vi
   }
 });
 
+// The sound a sticker came with (stickers_grupo.sonido, lib/stickers-grupo.js). The ones a file from before has stay as
+// they were, mute, and what the AI saw in them too.
+test("los stickers de una base vieja quedan como estaban, mudos, al ponerla al día", async () => {
+  const { ponerAlDia } = await import("../database-schema.js");
+  const db = new Database(":memory:");
+  const logReal = console.log;
+  console.log = () => {};
+  try {
+    ponerAlDia(db);
+    db.exec(`ALTER TABLE stickers_grupo DROP COLUMN sonido; DROP TABLE stickers_sonido`);
+    db.prepare(`INSERT INTO stickers_grupo (chat, sha, autor, veces, primero, ultimo) VALUES (?, 'aa', 'x', 3, 1, 2)`).run(G);
+    db.prepare(`INSERT INTO stickers_descripcion (sha, descripcion) VALUES ('aa', 'un gato')`).run();
+    ponerAlDia(db);
+    assert.deepEqual({ ...db.prepare(`SELECT * FROM stickers_grupo`).get() }, { chat: G, sha: "aa", autor: "x", veces: 3, primero: 1, ultimo: 2, usado: 0, sacado: 0, sonido: null });
+    assert.equal(db.prepare(`SELECT descripcion FROM stickers_descripcion`).pluck().get(), "un gato");
+    assert.equal(db.prepare(`SELECT COUNT(*) FROM stickers_sonido`).pluck().get(), 0);
+    ponerAlDia(db); // a second time finds nothing to do
+  } finally {
+    console.log = logReal;
+    db.close();
+  }
+});
+
 // The markets the bot opens on its own came on everywhere (chats.mercadosAuto, DEFAULT 1). A file from before has that
 // column, with groups that had them on: the column goes, and every group is left with mercadosSolos off, the ones that
 // had them on too, until an admin turns them on with .mercadosauto on.

@@ -79,14 +79,15 @@ export async function* enPiezas(bytes, de = 64 * 1024) {
   for (let i = 0; i < bytes.length; i += de) yield bytes.subarray(i, i + de);
 }
 
-// A sticker as the bot keeps one: its bytes, and the name they add up to.
+// A sticker as the bot keeps one, and a sound for it: its bytes, and the name they add up to.
 export const webp = (n) => Buffer.from(`RIFF....WEBP el sticker ${n}`);
+export const ogg = (n) => Buffer.from(`OggS.......................OpusHead el sonido ${n}`);
 export const shaDe = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
 // What the generic filler below can't make up: the columns a file's rows are checked on (reglasDeLectura).
 let cuenta = 0;
 export const A_MEDIDA = {
-  stickers_grupo: () => ({ sha: shaDe(webp(cuenta)), sacado: 0 }),
+  stickers_grupo: () => ({ sha: shaDe(webp(cuenta)), sacado: 0, sonido: shaDe(ogg(cuenta)) }),
   cumpleanos: () => ({ dia: 1 + (cuenta % 28), mes: 1 + (cuenta % 12), anio: 1990 }),
   pueblos: () => ({ prosperidad: 50.5, seguridad: 40, humor: 60, dia: "2026-12-10" }),
   banco: () => ({ tasa: 50, tasa_anunciada: 48.5 }),
