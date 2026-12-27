@@ -62,7 +62,7 @@ test(".estado dice qué Baileys tiene el bot", async () => {
 });
 
 // The queue is lib/cola-descargas.js's, and .estado reads it from there.
-test(".estado dice cuántas descargas hay en curso y en cola", async () => {
+test(".estado dice cuántas descargas hay en curso y en espera", async () => {
   const { colaDescargas } = await import("../lib/cola-descargas.js");
   const client = conexion.client;
   client.groupFetchAllParticipating = async () => ({});
@@ -70,7 +70,7 @@ test(".estado dice cuántas descargas hay en curso y en cola", async () => {
   colaDescargas.tareas.push(async () => {}, async () => {});
   try {
     await P.run({ chat: "x@g.us", sender: "a@lid" }, { client });
-    assert.match(ultimoEnviado().msg.text, /1 en curso, 2 en cola/);
+    assert.match(ultimoEnviado().msg.text, /1 en curso, 2 en espera/);
   } finally {
     colaDescargas.procesando = false;
     colaDescargas.tareas.length = 0;

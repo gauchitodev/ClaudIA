@@ -19,7 +19,7 @@ plugin.run = async (m, { client }) => {
   const enPausa = e.ia.enPausa.map((p) => `${p.modelo} (vuelve en ${duracion(p.faltaMs)})`);
   const ia = `${e.ia.modelo || "todavía no respondió ninguno"}${enPausa.length ? ` · en pausa por cuota: ${enPausa.join(", ")}` : ""}`;
 
-  const descargas = `${e.descargas.enCurso ? "1 en curso" : "ninguna en curso"}, ${e.descargas.enCola} en cola`;
+  const descargas = `${e.descargas.enCurso ? "1 en curso" : "ninguna en curso"}, ${e.descargas.enCola} en espera`;
 
   const nombres = { recordatorio: "recordatorios", reintento_descarga: "reintentos de descarga", cerrar_mercado: "cierres de mercado", anular_mercado: "anulaciones de mercado" };
   const pendientes = e.pendientes.map((p) => `${p.total} ${nombres[p.tipo] || p.tipo}`).join(", ") || "ninguno";
