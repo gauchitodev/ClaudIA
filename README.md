@@ -324,11 +324,11 @@ Otra opción de foto de perfil, por si la querés usar en tu instalación. Es la
 
 <p align="center"><sub>Imagen por <a href="https://github.com/Cristian-Sarazola">@Cristian-Sarazola</a>.</sub></p>
 
-Esta versión tiene nombre propio: **Claudia Onichan**. Se lo puso Agustina Finocchietti ([@iN1cB4rb](https://github.com/iN1cB4rb)) cuando entró al grupo de la Claudia de staging y se la encontró con esta foto:
-
 <p align="center">
   <img src="assets/claudia-onichan.png" width="250" alt="Mensaje de WhatsApp de Agustina Finocchietti, a las 02:13: «ay mira una claudia onichan»">
 </p>
+
+<p align="center"><sub>Agustina Finocchietti (<a href="https://github.com/iN1cB4rb">@iN1cB4rb</a>)</sub></p>
 
 ## Nota
 
