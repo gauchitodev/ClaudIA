@@ -309,18 +309,20 @@ Esta es la foto de perfil que usamos para Claudia en WhatsApp:
   <img src="assets/profile_picture_claudia.jpg" height="250" alt="Retrato de una mujer de pelo corto hecha de código verde brillante, estilo Matrix, dentro de un círculo sobre un fondo de caracteres que caen">
 </p>
 
-Y esta es otra opción, por si la querés usar en tu instalación. Es la que lleva la Claudia de staging, donde probamos las funciones nuevas:
-
-<p align="center">
-  <img src="assets/profile_picture_claudia_anime.jpg" height="250" alt="Claudia en versión anime, con cuernos, vincha con moño y las manos en los cachetes, hecha de luz y código verde brillante, dentro de un círculo sobre un fondo de caracteres que caen">
-</p>
-
-<p align="center"><sub>Imagen por <a href="https://github.com/Cristian-Sarazola">@Cristian-Sarazola</a>.</sub></p>
-
 ## Related Projects
 
 - [ClaudIA-CS1.6](https://github.com/NicolasBentancur/ClaudIA-CS1.6), de [@NicolasBentancur](https://github.com/NicolasBentancur): plugin de Counter-Strike 1.6 (AMX Mod X) basado conceptualmente en este proyecto. Lleva a Claudia al chat del juego, con IA, economía en URU Coins, casino y ajedrez en la ventana MOTD.
 - [ClaudIA-Minecraft](https://github.com/gauchitodev/ClaudIA-Minecraft), de [@gauchitodev](https://github.com/gauchitodev): plugin de Paper más un servicio en Node que importa la personalidad, la IA, la trivia, el clima y la RAE de este repo. Lleva a Claudia al chat de un server de Minecraft Java, con música de YouTube que suena para todos sin mods, UruCoins propias y un lobby para elegir mapas.
+
+## Foto de perfil alternativa
+
+Otra opción de foto de perfil, por si la querés usar en tu instalación. Es la que lleva la Claudia de staging, donde probamos las funciones nuevas:
+
+<p align="center">
+  <img src="assets/profile_picture_claudia_anime.jpg" height="120" alt="Claudia en versión anime, con cuernos, vincha con moño y las manos en los cachetes, hecha de luz y código verde brillante, dentro de un círculo sobre un fondo de caracteres que caen">
+</p>
+
+<p align="center"><sub>Imagen por <a href="https://github.com/Cristian-Sarazola">@Cristian-Sarazola</a>.</sub></p>
 
 ## Nota
 
