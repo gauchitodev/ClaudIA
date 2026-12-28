@@ -6,6 +6,8 @@ botSession
 
 # Configuración con la API key de Gemini y datos del bot
 config.toml
+# y las copias que deja npm run restaurar-config
+config.toml.*
 
 # Base de datos (tiene datos de usuarios y grupos)
 database/

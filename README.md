@@ -141,6 +141,14 @@ Lo mínimo:
 
 Las de Groq, OpenRouter, NVIDIA y Cerebras son el respaldo de la IA, y cada proveedor se usa solo si tiene su key. El resto es opcional y está explicado en el mismo archivo. `config.toml` está en `.gitignore` y nunca se sube.
 
+Para dejarlo otra vez como viene, desde la consola (no hay un comando de WhatsApp que lo haga):
+
+```sh
+npm run restaurar-config
+```
+
+Conserva el número, los owners y las claves de IA, y vuelve al default todo lo demás: los modelos, la voz, el canal, la tarjeta del grupo, las colmenas, `mensajes` y el texto de `.faggi`. Antes dice qué cambia y pregunta (con `npm run restaurar-config -- --si`, no pregunta). El archivo anterior queda al lado, como `config.toml.anterior-<fecha>`, con las claves adentro: no lo compartas. También sirve si `config.toml` quedó con un error y no se puede leer: rescata lo que puede y dice qué falta. No toca lo que cada grupo tiene en `.config`. Si el bot está corriendo, hay que reiniciarlo para que la tome.
+
 Los horarios del bot (la trivia, la pregunta del día, los cumpleaños, los cierres) van con la hora de Uruguay (`America/Montevideo`). Para usar otra zona, definí `TZ` en el entorno antes de arrancarlo; `.estado` muestra la que está usando.
 
 ### 4. Primer arranque y vinculación
