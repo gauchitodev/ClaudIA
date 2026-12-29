@@ -160,7 +160,7 @@ npm start
 - **Con `numberBot` completo**, a los pocos segundos aparece `🔑 CÓDIGO DE VINCULACIÓN: XXXX-XXXX`. En el teléfono del bot: WhatsApp → Dispositivos vinculados → Vincular un dispositivo → *Vincular con el número de teléfono* y escribís el código.
 - **Con `numberBot` vacío**, aparece un QR en la terminal y se escanea desde el mismo menú. El primero dura un minuto y después va cambiando cada 20 segundos: se escanea el que esté en pantalla.
 
-La sesión queda guardada en `botSession/sesion.db` y no hay que volver a vincular. Si se cierra la sesión desde el teléfono, el bot borra esa carpeta y en el próximo arranque pide vincular de nuevo. **`botSession/` da acceso completo a la cuenta de WhatsApp: no la compartas ni la subas.** Por eso no va en los backups de la base. Para llevar el bot a otro lado se copia la carpeta entera, con el bot apagado: sus claves cambian con cada mensaje, y una copia de hace días ya no es la sesión que conoce WhatsApp.
+La sesión queda guardada en `botSession/sesion.db` y no hay que volver a vincular. Si se cierra la sesión desde el teléfono, el bot vacía esa carpeta y en el próximo arranque pide vincular de nuevo. **`botSession/` da acceso completo a la cuenta de WhatsApp: no la compartas ni la subas.** Por eso no va en los backups de la base. Para llevar el bot a otro lado se copia la carpeta entera, con el bot apagado: sus claves cambian con cada mensaje, y una copia de hace días ya no es la sesión que conoce WhatsApp.
 
 La base de datos se crea sola en `database/database.db`.
 
