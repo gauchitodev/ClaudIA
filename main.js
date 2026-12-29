@@ -24,7 +24,7 @@ import { confirmarOwnersCadaTanto } from "./lib/identidad.js";
 import { alCambiarParticipantes } from "./lib/participantes.js";
 import { recuperarMemoria } from "./lib/relevo-memoria.js";
 import { mensajeParaReenviar, REENVIOS } from "./lib/reenvios.js";
-import { abrirSesion, borrarSesion } from "./lib/sesion.js";
+import { abrirSesion, borrarSesion, faltaVincular } from "./lib/sesion.js";
 import qrcode from "qrcode-terminal";
 import txt from "./lib/strings.js";
 import { conexion } from "./lib/conexion.js";
@@ -39,8 +39,11 @@ callarRuidoSignal();
 
 // One bot per folder (lib/instancia.js): with another one running here on the same session, they'd take it from each
 // other for ever (440). This one doesn't connect, and start-process.js tries again later (exit 1), so it takes over by
-// itself once the other one is gone.
-const candado = await tomarCandado(join(import.meta.dirname, ".instancia.sock"));
+// itself once the other one is gone. In database/, which the bot can always write to: in Docker its own folder is
+// root's. It's made here because loadDatabase, which makes it on a first start, comes later.
+const carpetaDelCandado = join(import.meta.dirname, "database");
+mkdirSync(carpetaDelCandado, { recursive: true });
+const candado = await tomarCandado(join(carpetaDelCandado, ".instancia.sock"));
 if (!candado.ok) {
   console.error(`🔒 Ya hay otra Claudia corriendo en esta carpeta${candado.pid ? ` (pid ${candado.pid})` : ""}: no me conecto, porque dos con la misma sesión se echan entre sí. Pruebo de nuevo en un rato.`);
   process.exit(1);
@@ -117,8 +120,12 @@ async function startBot() {
 
   conexion.client.ev.on("creds.update", saveCreds);
 
-  if (!conexion.client.authState.creds.registered && configuracion.numberBot) {
+  // Only for a session that isn't paired: asking for a code writes over who the bot is in the credentials (creds.me),
+  // and WhatsApp closes a paired session that comes back with that. Looked at again when the time comes, since the
+  // pairing may have gone through in between.
+  if (configuracion.numberBot && faltaVincular(conexion.client.authState.creds)) {
     setTimeout(async () => {
+      if (!faltaVincular(conexion.client.authState.creds)) return;
       try {
         let pairingCode = await conexion.client.requestPairingCode(configuracion.numberBot);
         pairingCode = pairingCode?.match(/.{1,4}/g)?.join("-");
@@ -144,7 +151,12 @@ async function startBot() {
 
     if (connection === "close" && lastDisconnect?.error?.output?.statusCode === DisconnectReason.loggedOut) {
       console.log('❌ La sesión fue cerrada desde WhatsApp. Se borrarán las credenciales.');
-      borrarSesion();
+      // Whatever happens to the files, the process ends: one that stayed up here would never connect again.
+      try {
+        borrarSesion();
+      } catch (e) {
+        console.error("⚠️ No pude borrar la sesión cerrada: si al volver no pide vincular, hay que vaciar botSession/ a mano.", e?.message || e);
+      }
       setTimeout(() => process.exit(0), 2000);
       return;
     }

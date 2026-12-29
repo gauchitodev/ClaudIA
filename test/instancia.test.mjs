@@ -59,4 +59,7 @@ test("consistencia: main.js toma el candado antes de conectarse, y sin él no ar
   const [candado, conexion] = [main.indexOf("await tomarCandado("), main.indexOf("\nstartBot();")];
   assert.ok(candado > 0 && candado < conexion, "tomarCandado va antes que startBot()");
   assert.match(main.slice(candado, conexion), /if \(!candado\.ok\) \{[\s\S]*?process\.exit\(1\);/);
+  // In database/, made before: in Docker the bot can't write to its own folder, and the lock was never taken.
+  assert.match(main.slice(0, candado), /const carpetaDelCandado = join\(import\.meta\.dirname, "database"\);\s*mkdirSync\(carpetaDelCandado, \{ recursive: true \}\);/);
+  assert.match(main.slice(candado), /^await tomarCandado\(join\(carpetaDelCandado, "\.instancia\.sock"\)\)/);
 });

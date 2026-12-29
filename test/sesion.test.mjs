@@ -7,7 +7,7 @@ import Database from "better-sqlite3";
 import pino from "pino";
 import { DEFAULT_CONNECTION_CONFIG, useMultiFileAuthState, makeCacheableSignalKeyStore, addTransactionCapability, initAuthCreds, generateSignalPubKey, getNextPreKeys, Curve, proto, BufferJSON } from "@whiskeysockets/baileys";
 import { nodosQue, prepararBase } from "./helpers.mjs";
-import { abrirSesion, cerrarSesion, borrarSesion, SESION } from "../lib/sesion.js";
+import { abrirSesion, cerrarSesion, borrarSesion, faltaVincular, SESION } from "../lib/sesion.js";
 
 // WhatsApp's session in its own database (lib/sesion.js), checked against what it replaces: Baileys's
 // useMultiFileAuthState, which kept it as files and is here both what the answers are compared with and what leaves the
@@ -651,13 +651,14 @@ test("los archivos apartados se borran solos a la semana, no antes, y la sesión
   assert.deepEqual(abrir(dir, apartados + 30 * DIA).dicho, [], "y sin carpeta no hay nada que borrar");
 });
 
-test("cuando WhatsApp cierra la sesión se va la carpeta entera, y lo que el socket viejo todavía guarda no deja nada", async () => {
+test("cuando WhatsApp cierra la sesión se va todo lo de la carpeta, y lo que el socket viejo todavía guarda no deja nada", async () => {
   const dir = carpeta();
   await enArchivos(dir);
   const cerrada = abrir(dir);
   assert.ok(fs.existsSync(path.join(dir, SESION.VIEJOS)));
+  // The folder stays: in Docker it's a mount point, and removing it fails (EACCES or EBUSY).
   borrarSesion(dir);
-  assert.equal(fs.existsSync(dir), false, "la base y los archivos apartados");
+  assert.deepEqual(fs.readdirSync(dir), [], "la base y los archivos apartados");
 
   // main.js gives the process two seconds before it exits: a message still being decrypted saves its keys in them.
   await cerrada.state.keys.set({ session: { [SESION_DE_ANA]: Buffer.from("tarde") } });
@@ -666,7 +667,7 @@ test("cuando WhatsApp cierra la sesión se va la carpeta entera, y lo que el soc
   const ids = [];
   for await (const id of cerrada.state.keys.listIds("session")) ids.push(id);
   assert.deepEqual(ids, [], "ni tiene ids que dar");
-  assert.equal(fs.existsSync(dir), false, "ni vuelve a aparecer");
+  assert.deepEqual(fs.readdirSync(dir), [], "ni vuelve a aparecer");
 
   const nueva = abrir(dir);
   assert.equal(nueva.state.creds.registered, false, "el próximo arranque pide vincular");
@@ -674,6 +675,19 @@ test("cuando WhatsApp cierra la sesión se va la carpeta entera, y lo que el soc
   assert.deepEqual(filas(dir), {});
   borrarSesion(dir);
   borrarSesion(dir); // and with nothing there, nothing happens
+  fs.rmdirSync(dir);
+  borrarSesion(dir); // nor without the folder
+});
+
+// After a QR "registered" stays false: with numberBot in the config, the bot asked for a code on a session that was
+// already paired, and asking writes over creds.me, so WhatsApp closed it.
+test("el código de vinculación se pide solo si la sesión no está vinculada, por QR o por código", () => {
+  const creds = initAuthCreds();
+  assert.equal(faltaVincular(creds), true, "recién creada");
+  assert.equal(faltaVincular({ ...creds, me: { id: "59899000000@s.whatsapp.net", name: "~" }, pairingCode: "ABCD1234" }), true, "con un código pedido que nadie usó");
+  assert.equal(faltaVincular({ ...creds, account: {} }), false, "vinculada por QR");
+  assert.equal(faltaVincular({ ...creds, registered: true }), false, "con el código recién puesto en el teléfono");
+  assert.equal(faltaVincular({ ...creds, registered: true, account: {} }), false, "vinculada por código");
 });
 
 // --- For real: Baileys's Signal repository, as the socket uses it, between the bot and whoever writes to it ---
@@ -819,6 +833,11 @@ test("main.js tiene la sesión en lib/sesion.js: la abre al arrancar y en cada c
   const CERRADA = 'CallExpression[callee.property.name="on"][arguments.0.value="connection.update"] IfStatement[test.right.operator="==="][test.right.right.object.name="DisconnectReason"][test.right.right.property.name="loggedOut"] > BlockStatement.consequent';
   assert.equal(await cuantos(`${CERRADA} CallExpression[callee.name="borrarSesion"]`), 1, "si WhatsApp cierra la sesión, se borra");
   assert.equal(await cuantos('CallExpression[callee.name="borrarSesion"]'), 1, "y solo entonces");
+  assert.equal(await cuantos(`${CERRADA} > TryStatement > BlockStatement.block CallExpression[callee.name="borrarSesion"]`), 1, "si no la puede borrar, sigue");
+  assert.equal(await cuantos(`${CERRADA} > TryStatement ~ ExpressionStatement > CallExpression[callee.name="setTimeout"] CallExpression[callee.object.name="process"][callee.property.name="exit"]`), 1, "y termina igual");
+  const PIDE = 'IfStatement[test.right.callee.name="faltaVincular"]';
+  assert.equal(await cuantos(`${EN_STARTBOT} ${PIDE} CallExpression[callee.name="setTimeout"] CallExpression[callee.property.name="requestPairingCode"]`), 1, "el código, solo si falta vincular");
+  assert.equal(await cuantos(`${PIDE} CallExpression[callee.name="setTimeout"] IfStatement[test.operator="!"][test.argument.callee.name="faltaVincular"] > ReturnStatement`), 1, "y lo mira de nuevo antes de pedirlo");
   assert.equal(await cuantos('ImportSpecifier[imported.name="useMultiFileAuthState"], CallExpression[callee.name="useMultiFileAuthState"]'), 0, "ya no usa los archivos");
 });
 
@@ -843,5 +862,5 @@ test("la sesión va a botSession/, en su propio archivo: los backups de la base 
   base.close();
   assert.equal(fs.readdirSync("database").some((archivo) => archivo.includes("sesion")), false, "ni está al lado de la base");
   borrarSesion();
-  assert.equal(fs.existsSync("botSession"), false);
+  assert.deepEqual(fs.readdirSync("botSession"), []);
 });
