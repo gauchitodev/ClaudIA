@@ -27,7 +27,8 @@ plugin.before = async (m, { client, chat, user, isOwner, isMod }) => {
     if (!texto) return;
     // Deleted by the moderation (an anti-link, the blacklist): it used to be published anyway, link included, and
     // .avisame passed it on. The moderation doesn't read an edit: one that it would have deleted as a message (a link
-    // of any kind, someone muted or on the blacklist) is left alone here, or editing would be the way around it.
+    // the group doesn't allow, someone muted or on the blacklist) is left alone here, or editing would be the way
+    // around it.
     if (m.moderado) return;
     if (edicion && loHabriaBorrado({ chat: m.chat, sender: m.sender, senderJid: m.senderJid, key: m.key, text: texto })) return;
     // A command is the command's (.vendo), told the dispatcher's way (lib/comandos.js).

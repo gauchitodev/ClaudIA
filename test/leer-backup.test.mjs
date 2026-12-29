@@ -492,7 +492,7 @@ test("leerBackup: lo que cuelga de una fila que quedó afuera queda afuera con e
   assert.deepEqual(afuera, { mercados: 2, apuestas_mercado: 3 });
 });
 
-test("leerBackup: de la fila del grupo, un valor que no es de su columna queda como la columna empieza y el resto de la fila pasa", (t) => {
+test("leerBackup: de la fila del grupo, un valor que no es de su columna queda como la columna empieza y el resto de la fila pasa", async (t) => {
   let suya;
   const recibido = archivoDe(t, (b) => {
     b.exec(`DELETE FROM chats`);
@@ -512,13 +512,18 @@ test("leerBackup: de la fila del grupo, un valor que no es de su columna queda c
   // What the bot left empty stays empty: it isn't a value that doesn't pass.
   assert.equal(leida.eco, null);
   assert.deepEqual(afuera, { chats: 1 });
-  // What its commands take, it takes: the channel always, and a tag and rules as long as they let them be.
+  // What its commands take, it takes: the channel always, a tag and rules as long as they let them be, and the lists
+  // of .antilink full, with letters of four bytes.
+  const { ANTILINK } = await import("../lib/antilink.js");
+  const llena = Array(ANTILINK.MAX_POR_LISTA).fill("𝒶".repeat(ANTILINK.MAX_LARGO));
+  const linksReglas = JSON.stringify({ permitidos: llena, prohibidos: llena, personas: llena });
   F.db.prepare(`INSERT INTO chats (remoteJid) VALUES (?)`).run(A);
   const otra = leer(
     t,
-    archivoDe(t, (b) => b.prepare(`UPDATE chats SET canalVeces = -1, canalCada = 1000, canalEtiqueta = ?, reglas = ? WHERE remoteJid = ?`).run("y".repeat(100), "x".repeat(1500), A)),
+    archivoDe(t, (b) => b.prepare(`UPDATE chats SET canalVeces = -1, canalCada = 1000, canalEtiqueta = ?, reglas = ?, linksReglas = ? WHERE remoteJid = ?`).run("y".repeat(100), "x".repeat(1500), linksReglas, A)),
   );
   assert.deepEqual(otra.base.prepare(`SELECT canalVeces, canalCada, length(canalEtiqueta) AS etiqueta, length(reglas) AS reglas FROM chats`).all(), [{ canalVeces: -1, canalCada: 1000, etiqueta: 100, reglas: 1500 }]);
+  assert.equal(otra.base.prepare(`SELECT linksReglas FROM chats`).get().linksReglas, linksReglas);
 });
 
 test("leerBackup: de la gente pasa quien tiene un id de persona y algo suyo en el grupo que sea lo que guarda el bot", (t) => {

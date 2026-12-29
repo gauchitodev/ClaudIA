@@ -4,11 +4,11 @@ import { leerInterruptor, limpiarPalabra, agruparPor } from "../lib/comandos.js"
 import { cambiarJuego } from "../lib/juegos-apagados.js";
 
 const plugin = {};
-plugin.cmd = ["antiestados", "antistatus", "modoadmin", "adminmode", "welcome", "detect", "delete", "antieliminar", "modoadulto", "18", "adultmode", "mentions", "menciones", "bc", "banchat", "autoread", "antiprivate", "antiprivado", "anticanales", "antigrupos", "allantilink", "antilink2", "antitiktok", "antitt", "antitelegram", "antitg", "antiinstagram", "antiig", "antiubicacion", "antivistaunica", "antiviewonce", "avu", "antistickersonido", "antiflood", "reactions", "reacciones", "juegos", "games", "preguntadeldia", "triviarelampago", "recapsemanal", "charla", "saludos", "saludocumple", "monedas", "ascensos", "casino", "diversion", "convertidores", "compraventa", "respuestastickers", "playcorto", "catalogoauto", "mercadosauto"];
+plugin.cmd = ["antiestados", "antistatus", "modoadmin", "adminmode", "welcome", "detect", "delete", "antieliminar", "modoadulto", "18", "adultmode", "mentions", "menciones", "bc", "banchat", "autoread", "antiprivate", "antiprivado", "anticanales", "antigrupos", "antitiktok", "antitt", "antitelegram", "antitg", "antiinstagram", "antiig", "antiubicacion", "antivistaunica", "antiviewonce", "avu", "antistickersonido", "antiflood", "reactions", "reacciones", "juegos", "games", "preguntadeldia", "triviarelampago", "recapsemanal", "charla", "saludos", "saludocumple", "monedas", "ascensos", "casino", "diversion", "convertidores", "compraventa", "respuestastickers", "playcorto", "catalogoauto", "mercadosauto"];
 plugin.botAdmin = true;
 
 // Each command's switch, with its field in the database: the names of one switch are one command (lib/comandos.js), so
-// blocking .antilink2 holds .allantilink (.bladd), and .welcome doesn't take the others with it.
+// blocking .antitiktok holds .antitt (.bladd), and .welcome doesn't take the others with it.
 const OPCIONES = {
   antiestados: { key: "antiStatus", from: "chat" },
   antistatus: { key: "antiStatus", from: "chat" },
@@ -30,8 +30,6 @@ const OPCIONES = {
   antiprivado: { key: "antiPrivate", from: "bot" },
   anticanales: { key: "antiChannels", from: "chat" },
   antigrupos: { key: "antiGroups", from: "chat" },
-  allantilink: { key: "allAntiLinks", from: "chat" },
-  antilink2: { key: "allAntiLinks", from: "chat" },
   antitiktok: { key: "antiTiktok", from: "chat" },
   antitt: { key: "antiTiktok", from: "chat" },
   antitelegram: { key: "antiTelegram", from: "chat" },

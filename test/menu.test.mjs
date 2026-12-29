@@ -95,8 +95,8 @@ test("menú: .menu todo trae todo lo que esa persona puede ver, sin repetir", ()
   assert.deepEqual(repetidos(miembro), []);
   assert.deepEqual(
     repetidos(menu({ pedido: "todo", ...OWNER })),
-    ["antecedentes", "reglas", "redes", "cumple", "tags", "enviados"],
-    "solo .antecedentes, .reglas, .redes, .cumple y .tags, que están para todos y como .antecedentes @mención, .reglas set, .redes instagram <link> .cumple @mención y .tags on|off para admins, y .enviados, que está para admins y como .enviados todo para el owner",
+    ["antecedentes", "reglas", "redes", "cumple", "antilink", "tags", "enviados"],
+    "solo .antecedentes, .reglas, .redes, .cumple, .antilink y .tags, que están para todos y como .antecedentes @mención, .reglas set, .redes instagram <link> .cumple @mención, .antilink on|off y .tags on|off para admins, y .enviados, que está para admins y como .enviados todo para el owner",
   );
 });
 
@@ -114,7 +114,7 @@ test("menú: cada interruptor dice cómo se usa, con on|off pegado al comando, y
   );
   assert.ok(lineas.some((e) => e.seccion.clave === "owner"), "los del owner también");
   const { nota } = M.seccionesDelMenu(".").find((s) => s.clave === "config");
-  assert.match(nota, /^_Las de on\|off se prenden con on y se apagan con off: \.charla on, \.charla off\. Sin nada, se invierten; \.claudia, \.juego, \.iniciativa, \.diario, \.voz, \.horariojuegos y \.modo, solos, muestran cómo están\. \.config muestra cómo está cada una\._$/);
+  assert.match(nota, /^_Las de on\|off se prenden con on y se apagan con off: \.charla on, \.charla off\. Sin nada, se invierten; \.claudia, \.antilink, \.juego, \.iniciativa, \.diario, \.voz, \.horariojuegos y \.modo, solos, muestran cómo están\. \.config muestra cómo está cada una\._$/);
 });
 
 // The economy and the casino were .menuuru, a menu apart written by hand for one group: .menu todo didn't show them,

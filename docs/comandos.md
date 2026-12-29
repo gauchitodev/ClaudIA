@@ -266,6 +266,7 @@ _Para todos. Se abre con `.menu extras`, `.menu varios`, `.menu herramientas`._
 | `.reportar` 🛑 | Respondé al mensaje que querés reportar a los admins. |
 | `.redes` 🔗 | Las redes y links del grupo (Instagram, Discord, el canal…); .redes instagram muestra una sola. .links y .discord siguen andando. |
 | `.link` 🔗 | El link de invitación del grupo (también .enlace). |
+| `.antilink` 🔗 | Qué links se pueden mandar en el grupo, cuáles se borran y quién puede mandar cualquiera. |
 | `.encuesta pregunta - opción - opción` 📊 | Arma una encuesta: la pregunta y de 2 a 12 opciones, separadas con guiones. |
 | `.calc <cuenta>` 🧮 | Calculadora: + - x ÷, ^ para potencias, porcentajes (1500 + 10%, 20% de 1500) y paréntesis; los decimales van con punto. |
 | `.serie [género]` 🎬 | Recomienda una serie (o una película, con .pelicula) del género que digas, o una cualquiera con random. |
@@ -346,15 +347,15 @@ _Para moderadores y admins. Se abre con `.menu admins`, `.menu admin`, `.menu mo
 
 _Para moderadores y admins. Se abre con `.menu config`, `.menu configuracion`, `.menu ajustes`._
 
-> _Las de on|off se prenden con on y se apagan con off: .charla on, .charla off. Sin nada, se invierten; .claudia, .juego, .iniciativa, .diario, .voz, .horariojuegos y .modo, solos, muestran cómo están. .config muestra cómo está cada una._
+> _Las de on|off se prenden con on y se apagan con off: .charla on, .charla off. Sin nada, se invierten; .claudia, .antilink, .juego, .iniciativa, .diario, .voz, .horariojuegos y .modo, solos, muestran cómo están. .config muestra cómo está cada una._
 
 | Comando | Qué hace |
 |---|---|
 | `.claudia on\|off` 💤 | Solo los admins del grupo y el dueño: con off apaga el bot del todo en el grupo, sin leer, contestar ni moderar (la lista negra no saca a nadie), hasta .claudia on, que saca a quien haya entrado de la lista negra. Mientras tanto solo andan .claudia, .estado y .enviados. Con .claudia mensajes off queda silenciosa en el grupo: lee y guarda todo, pero no manda nada, no modera ni corre comandos, hasta .claudia mensajes on. Prender y apagar sus mensajes es solo del dueño del bot; con mensajes = "off" en config.toml todos los grupos nacen silenciosos. |
 | `.modoadmin on\|off` 🛡️ | Bot únicamente para admins y moderadores, menos .notagall, .sitagall, .noaura y .siaura. |
-| `.antigrupos on\|off` 🔗 | Elimina links de grupos de WhatsApp. |
+| `.antigrupos on\|off` 🔗 | Elimina links de otros grupos de WhatsApp y saca del grupo a quien los manda. |
 | `.anticanales on\|off` 🔗 | Elimina links de canales de WhatsApp. |
-| `.antilink2 on\|off` 🔗 | Elimina todos los links que envian al chat. |
+| `.antilink on\|off` 🔗 | Elimina cualquier link que no esté permitido, de quien no es admin ni moderador. .antilink permitir youtube.com deja pasar los links de un sitio, o de una página (instagram.com/mitienda), con cualquier filtro prendido; con @mención, esa persona puede mandar cualquiera, también de otros grupos. .antilink prohibir spam.com los elimina siempre, y .antilink quitar los saca de las listas. Viene apagado, y sin nada dice cómo está todo. |
 | `.antitiktok on\|off` 🔗 | Elimina links de TikTok. |
 | `.antiinstagram on\|off` 🔗 | Elimina links de Instagram. |
 | `.antitelegram on\|off` 🔗 | Elimina links de Telegram. |

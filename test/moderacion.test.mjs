@@ -759,8 +759,6 @@ test("enlaces: tieneEnlace ve todo lo que borran los anti-links, y no las palabr
   }
   for (const texto of ["no.se", "si.no", "bueno.al", "hablemos de tiktok", "time tome tame", "", null]) assert.equal(E.tieneEnlace(texto), false, String(texto));
   // The same patterns the anti-links use: each one they'd take, tieneEnlace takes.
-  assert.equal(E.detectarLink("www.ejemplo.com"), "ejemplo");
-  assert.equal(E.detectarLink("no.se"), null);
   for (const [patron, texto] of [[E.LINK_GRUPO, "chat.whatsapp.com/ABCDEFGH12"], [E.LINK_CANAL, "whatsapp.com/channel/ABCDEFGH12"], [E.LINK_TIKTOK, "tiktok.com/@x"], [E.LINK_TELEGRAM, "telegram.dog/x"], [E.LINK_INSTAGRAM, "instagram.com/x"]]) {
     assert.ok(patron.test(texto) && patron.test(texto), `${texto}: sin la "g", test() da lo mismo dos veces`);
     assert.equal(E.tieneEnlace(texto), true);
