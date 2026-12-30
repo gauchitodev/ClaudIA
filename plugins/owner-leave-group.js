@@ -1,4 +1,4 @@
-import { copiaDeEstaConexion, metadataAlDia } from "../lib/cache-grupos.js";
+import { copiaDeEstaConexion, invalidar, metadataAlDia } from "../lib/cache-grupos.js";
 import { despedirse } from "../lib/copias-grupo.js";
 import { pausa } from "../lib/pausas.js";
 import txt from "../lib/strings.js";
@@ -19,6 +19,7 @@ plugin.run = async (m, { client }) => {
   await client.sendText(m.chat, txt.leaveGroup, null);
   await pausa(2000);
   await client.groupLeave(m.chat);
+  invalidar(client, m.chat);
 };
 
 export default plugin;

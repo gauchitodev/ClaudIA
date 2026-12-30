@@ -24,6 +24,9 @@ const depReal = {};
 const credenciales = () => JSON.parse(fs.readFileSync(C.COLMENA.ARCHIVO, "utf8"));
 // What WhatsApp gives the fake client besides what clienteFalso has: groupFetchAllParticipating, for the groups.
 let deWhatsApp = {};
+let consultasDeGrupo = 0;
+let consultasDeTodos = 0;
+let metaDelGrupo = null;
 const client = () => (conexion.client = Object.assign(clienteFalso(), deWhatsApp));
 
 // .colmena, as the owner types it by private. Returns what the bot answered.
@@ -86,6 +89,9 @@ beforeEach(async () => {
   conexion.botConectado = true;
   conexion.versionWA = [2, 3000, 1056643362];
   deWhatsApp = {};
+  consultasDeGrupo = 0;
+  consultasDeTodos = 0;
+  metaDelGrupo = null;
   servidor = servidorFalso();
   C._dep.fetch = (...a) => servidor.fetch(...a);
   C._dep.ahora = () => AHORA;
@@ -451,7 +457,20 @@ function unGrupo() {
     if (p.apodo) F.updateUser(p.id, { apodo: p.apodo });
   }
   const gente = [ANA, BETO, CARLA].map(({ id, phoneNumber }) => ({ id, phoneNumber, admin: null }));
-  deWhatsApp = { groupFetchAllParticipating: async () => ({ [GRUPO]: { id: GRUPO, subject: "Los del barrio", participants: [...gente, BOT] }, "120363000000000002@g.us": { id: "120363000000000002@g.us", subject: "Otro", participants: [BOT] } }) };
+  metaDelGrupo = { id: GRUPO, subject: "Los del barrio", participants: [...gente, BOT] };
+  const otroGrupo = { id: "120363000000000002@g.us", subject: "Otro", participants: [BOT] };
+  deWhatsApp = {
+    groupFetchAllParticipating: async () => {
+      consultasDeTodos++;
+      return { [GRUPO]: metaDelGrupo, "120363000000000002@g.us": otroGrupo };
+    },
+    groupMetadata: async (id) => {
+      consultasDeGrupo++;
+      if (id === GRUPO) return metaDelGrupo;
+      if (id === otroGrupo.id) return otroGrupo;
+      throw new Error("item-not-found");
+    },
+  };
   CC.reiniciarMemoria(AHORA - 2 * HORA);
   const por = (p, nombre = p.pushName) => [nombre, false, { usuario: p.id, participant: p.id }];
   const mensajes = [
@@ -649,6 +668,163 @@ test("pedidos: un chat que no se puede leer dice por qué: no es un grupo, no es
   conexion.botConectado = false;
   assert.deepEqual(await pedir(GRUPO), [false, "No estoy conectada a WhatsApp: ahora no puedo ver si estoy en ese grupo."]);
   assert.match(await colmena("chats"), /\n\nLo último que pidió:\n• 01\/12\/2026 12:00 · los últimos mensajes de un grupo \(no se pudo\)\n• 01\/12\/2026 12:00 · los mensajes de «Los del barrio», y no tenía ninguno\n• 01\/12\/2026 12:00 · los últimos mensajes de un grupo \(no se pudo\)\n/);
+});
+
+test("pedidos: chats repetidos en el mismo instante no vuelven a WhatsApp; pasado ese instante se pide el grupo una vez", async () => {
+  C.fijarChat(true);
+  unGrupo();
+  let ahoraSim = Date.now();
+  Q._dep.ahora = () => ahoraSim;
+  const pedir = async (id, extra = {}) => {
+    await llegan({ id, name: "chat", group: GRUPO, anonymous: false, ...extra });
+    return servidor.resultados.at(-1);
+  };
+  assert.deepEqual(await pedir("rep-1"), { ...servidor.resultados.at(-1), ok: true, text: CON_NOMBRES });
+  const conMil = await pedir("rep-2", { count: 1000 });
+  assert.equal(conMil.text.split("\n").length, 13);
+  assert.match(conMil.text, /hola, soy nueva/);
+  assert.equal((await pedir("rep-3", { numbers: true })).text, CON_NUMEROS);
+  assert.equal((await pedir("rep-4", { anonymous: true })).text, SIN_NOMBRES);
+  assert.deepEqual([consultasDeGrupo, consultasDeTodos], [1, 0]);
+  ahoraSim += 60 * 1000;
+  assert.equal((await pedir("rep-5")).text, CON_NOMBRES);
+  assert.equal(consultasDeGrupo, 2);
+  ahoraSim += Cache.CACHE_GRUPOS.VIDA_MS;
+  assert.equal((await pedir("rep-6")).text, CON_NOMBRES);
+  assert.deepEqual([consultasDeGrupo, consultasDeTodos], [3, 0]);
+  const metricas = Q.estadisticasDeChats(ahoraSim);
+  assert.deepEqual([metricas.solicitudes, metricas.desdeCache, metricas.rechazadas], [6, 3, 0]);
+  assert.equal(metricas.cache.pedidos, 3);
+  deWhatsApp = {};
+  assert.equal((await pedir("rep-7")).text, CON_NOMBRES);
+});
+
+test("pedidos: chats simultáneos del mismo grupo comparten una sola consulta de metadata", async () => {
+  C.fijarChat(true);
+  unGrupo();
+  let soltar;
+  const compuerta = new Promise((resolve) => (soltar = resolve));
+  deWhatsApp.groupMetadata = async () => {
+    consultasDeGrupo++;
+    await compuerta;
+    return metaDelGrupo;
+  };
+  const pedidos = ["sim-1", "sim-2", "sim-3"].map((id) => Q.atenderPedidos([{ id, name: "chat", group: GRUPO, anonymous: false }], client(), SERVIDOR));
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(consultasDeGrupo, 1);
+  } finally {
+    soltar();
+  }
+  await Promise.all(pedidos);
+  assert.deepEqual([consultasDeGrupo, consultasDeTodos], [1, 0]);
+  assert.deepEqual(
+    servidor.resultados.map((r) => [r.id, r.ok, r.text]).sort(),
+    [
+      ["sim-1", true, CON_NOMBRES],
+      ["sim-2", true, CON_NOMBRES],
+      ["sim-3", true, CON_NOMBRES],
+    ],
+  );
+  assert.ok(Cache.estadisticas().deduplicadas >= 2);
+});
+
+test("pedidos: pasada la frescura de la copia y sin respuesta de WhatsApp, no se entrega ningún mensaje", async () => {
+  C.fijarChat(true);
+  unGrupo();
+  let ahoraSim = Date.now();
+  Q._dep.ahora = () => ahoraSim;
+  await llegan({ id: "exp-1", name: "chat", group: GRUPO, anonymous: false });
+  assert.equal(servidor.resultados.at(-1).text, CON_NOMBRES);
+  ahoraSim += 60 * 1000;
+  deWhatsApp.groupMetadata = async () => {
+    consultasDeGrupo++;
+    throw Object.assign(new Error("forbidden"), { statusCode: 404 });
+  };
+  await llegan({ id: "exp-2", name: "chat", group: GRUPO, anonymous: false });
+  const ultimo = servidor.resultados.at(-1);
+  assert.deepEqual([ultimo.ok, ultimo.text], [false, `No estoy en el grupo ${GRUPO}: en los que estoy los da el pedido «grupos».`]);
+  assert.doesNotMatch(ultimo.text, /Ana|El Tano|jaja|Los últimos 10 mensajes de «Los del barrio», con el nombre que tengo de quien escribió cada uno:$/m);
+  assert.equal(consultasDeGrupo, 2);
+  await llegan({ id: "exp-3", name: "chat", group: GRUPO, anonymous: false });
+  assert.equal(servidor.resultados.at(-1).ok, false);
+  assert.equal(Q.estadisticasDeChats(ahoraSim).rechazadas, 2);
+  assert.ok(Cache.enCache(GRUPO, ahoraSim), "la copia sigue dentro de su vida útil");
+  ahoraSim += Cache.CACHE_GRUPOS.REFRESCO_MIN_MS + 1000;
+  deWhatsApp.groupMetadata = async () => {
+    consultasDeGrupo++;
+    return metaDelGrupo;
+  };
+  await llegan({ id: "exp-4", name: "chat", group: GRUPO, anonymous: false });
+  assert.equal(servidor.resultados.at(-1).text, CON_NOMBRES);
+  assert.equal(consultasDeGrupo, 3);
+});
+
+test("pedidos: una metadata sin el bot entre participantes no autoriza el chat", async () => {
+  C.fijarChat(true);
+  unGrupo();
+  deWhatsApp.groupMetadata = async () => {
+    consultasDeGrupo++;
+    return { ...metaDelGrupo, participants: metaDelGrupo.participants.filter((p) => p.id !== BOT.id) };
+  };
+  await llegan({ id: "sin-bot-1", name: "chat", group: GRUPO, anonymous: false });
+  const ultimo = servidor.resultados.at(-1);
+  assert.deepEqual([ultimo.ok, ultimo.text], [false, `No estoy en el grupo ${GRUPO}: en los que estoy los da el pedido «grupos».`]);
+  assert.doesNotMatch(ultimo.text, /jaja/);
+});
+
+test("pedidos: apagar o banear el grupo corta el chat con la copia vigente, sin preguntar a WhatsApp", async () => {
+  C.fijarChat(true);
+  unGrupo();
+  await llegan({ id: "rev-1", name: "chat", group: GRUPO, anonymous: false });
+  assert.equal(servidor.resultados.at(-1).text, CON_NOMBRES);
+  assert.equal(consultasDeGrupo, 1);
+  F.updateChat(GRUPO, { apagadoDesde: AHORA - HORA });
+  await llegan({ id: "rev-2", name: "chat", group: GRUPO, anonymous: false });
+  assert.deepEqual([servidor.resultados.at(-1).ok, servidor.resultados.at(-1).text], [false, "En «Los del barrio» me apagaron (.claudia off): de ahí no guardo lo que se dice."]);
+  F.updateChat(GRUPO, { apagadoDesde: 0, isBanned: 1 });
+  await llegan({ id: "rev-3", name: "chat", group: GRUPO, anonymous: false });
+  assert.deepEqual([servidor.resultados.at(-1).ok, servidor.resultados.at(-1).text], [false, "«Los del barrio» lo baneó mi dueño (.banchat): de ahí no guardo lo que se dice."]);
+  assert.equal(consultasDeGrupo, 1);
+  F.updateChat(GRUPO, { isBanned: 0 });
+  await llegan({ id: "rev-4", name: "chat", group: GRUPO, anonymous: false });
+  assert.equal(servidor.resultados.at(-1).text, CON_NOMBRES);
+  assert.equal(consultasDeGrupo, 1);
+});
+
+test("pedidos: un rate-overlimit frena nuevas consultas un rato y después se recupera, sin entregar mensajes en el medio", async () => {
+  C.fijarChat(true);
+  unGrupo();
+  let ahoraSim = Date.now();
+  Q._dep.ahora = () => ahoraSim;
+  deWhatsApp.groupMetadata = async () => {
+    consultasDeGrupo++;
+    throw new Error("rate-overlimit");
+  };
+  await llegan({ id: "rate-1", name: "chat", group: GRUPO, anonymous: false });
+  let ultimo = servidor.resultados.at(-1);
+  assert.equal(ultimo.ok, false);
+  assert.match(ultimo.text, /rate-overlimit/);
+  assert.doesNotMatch(ultimo.text, /Ana|jaja/);
+  assert.equal(consultasDeGrupo, 1);
+  assert.ok(Cache.enfriamientoRestante(ahoraSim) > 0);
+  await llegan({ id: "rate-2", name: "chat", group: GRUPO, anonymous: false });
+  ultimo = servidor.resultados.at(-1);
+  assert.equal(ultimo.ok, false);
+  assert.match(ultimo.text, /rate-overlimit/);
+  assert.equal(consultasDeGrupo, 1);
+  const metricas = Q.estadisticasDeChats(ahoraSim);
+  assert.deepEqual([metricas.solicitudes, metricas.rechazadas, metricas.cache.rateLimits], [2, 2, 1]);
+  assert.ok(metricas.cache.evitadasPorEnfriamiento >= 1);
+  ahoraSim += Cache.enfriamientoRestante(ahoraSim) + Cache.CACHE_GRUPOS.REFRESCO_MIN_MS + 1000;
+  deWhatsApp.groupMetadata = async () => {
+    consultasDeGrupo++;
+    return metaDelGrupo;
+  };
+  await llegan({ id: "rate-3", name: "chat", group: GRUPO, anonymous: false });
+  assert.equal(servidor.resultados.at(-1).text, CON_NOMBRES);
+  assert.equal(consultasDeGrupo, 2);
+  assert.equal(Cache.estadisticas({ ahora: ahoraSim }).ultimaConsultaExitosa, ahoraSim);
 });
 
 test("pedidos: con debug en todo y los chats apagados, un chat no se lee, y el owner se entera de que lo pidieron", async () => {

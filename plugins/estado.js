@@ -30,7 +30,7 @@ plugin.run = async (m, { client }) => {
   const grupos = e.grupos ?? "?";
 
   const c = e.cache;
-  const cache = `${c.grupos} ${c.grupos === 1 ? "grupo" : "grupos"} · ${c.aciertos} aciertos, ${c.pedidos} pedidos`;
+  const cache = `${c.grupos} ${c.grupos === 1 ? "grupo" : "grupos"} · ${c.aciertos} aciertos, ${c.pedidos} pedidos${c.enfriamientoMs > 0 ? ` · enfriamiento ${duracion(c.enfriamientoMs)}` : ""}`;
 
   // The messages of the bot's someone asked for again when Baileys no longer had them to send (lib/reenvios.js): for
   // whoever asked, that message stays as "Esperando el mensaje". The line is here to tell whether keeping what the bot

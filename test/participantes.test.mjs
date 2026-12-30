@@ -164,6 +164,17 @@ test("cuando el bot entra a un grupo, la cuenta de .inactivos empieza de nuevo, 
   assert.equal(avisado(chat), null, "al irse, también");
 });
 
+test("cuando sacan al bot de un grupo, la copia vigente se invalida y queda la última copia para saber quién es quién", async () => {
+  const chat = "participantes-bot-sale@g.us";
+  grupos[chat] = { participants: [{ id: unaLid(746), admin: "admin" }, yo()] };
+  await CG.metadataDe(cliente(), chat);
+  assert.equal(CG.enCache(chat)?.subject, "Grupo");
+  delete grupos[chat];
+  await callado(() => cambio(chat, "remove", [yo(null)]));
+  assert.equal(CG.enCache(chat), null);
+  assert.equal(CG.ultimaCopia(chat)?.subject, "Grupo");
+});
+
 // A promotion or a demotion asks for the group again: without it the admin list stays as the copy at hand has it, and
 // the bot doesn't find out it was made admin (or someone else was) until the copy runs out.
 test("un ascenso vuelve a pedir el grupo, y el bot se entera de quién es admin", async () => {

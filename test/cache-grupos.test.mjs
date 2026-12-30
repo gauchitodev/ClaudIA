@@ -40,7 +40,18 @@ test("cache de grupos: la segunda consulta sale del caché y pasada la vida úti
 
   await C.metadataDe(client, G, { ahora: T0 + C.CACHE_GRUPOS.VIDA_MS });
   assert.equal(consultas.length, 2, "pasada la vida útil se vuelve a preguntar");
-  assert.deepEqual(C.estadisticas(), { grupos: 1, aciertos: 1, pedidos: 2 });
+  assert.deepEqual(C.estadisticas({ ahora: T0 + C.CACHE_GRUPOS.VIDA_MS }), {
+    grupos: 1,
+    aciertos: 1,
+    pedidos: 2,
+    misses: 2,
+    deduplicadas: 0,
+    rateLimits: 0,
+    evitadasPorEnfriamiento: 0,
+    cargas: 0,
+    enfriamientoMs: 0,
+    ultimaConsultaExitosa: T0 + C.CACHE_GRUPOS.VIDA_MS,
+  });
 
   assert.equal(await C.metadataDe(client, "alguien@s.whatsapp.net"), null, "un privado no tiene metadata de grupo");
   assert.equal(consultas.length, 2, "y no se pregunta por él");
@@ -337,17 +348,12 @@ test("cache de grupos: gruposConocidos es cuántos trajo la última carga entera
   assert.equal(C.gruposConocidos(), 0);
 });
 
-test("cache de grupos: insertAllGroup le pasa a guardarVarios lo que contestó WhatsApp, y null si no contestó", async () => {
+test("cache de grupos: insertAllGroup pide todos los grupos por gruposParticipando y un fallo no cambia las copias", async () => {
   const fuente = fs.readFileSync(path.join(RAIZ, "lib", "wa-socket.js"), "utf8");
-  const [carga] = await nodosQue('Property[key.name="insertAllGroup"] VariableDeclarator[id.name="groups"]', fuente);
-  assert.ok(carga, "lib/wa-socket.js ya no guarda en groups lo que pide insertAllGroup");
-  // await client.groupFetchAllParticipating().catch(() => null), with no "|| {}" after it: that one is "no groups".
-  assert.equal(carga.init.type, "AwaitExpression");
-  assert.equal(carga.init.argument.callee.property.name, "catch");
-  assert.equal(carga.init.argument.callee.object.callee.property.name, "groupFetchAllParticipating");
-  const llamadas = await nodosQue('Property[key.name="insertAllGroup"] CallExpression[callee.name="guardarVarios"]', fuente);
-  assert.equal(llamadas.length, 1);
-  assert.equal(llamadas[0].arguments[1].name, "groups");
+  const cargas = await nodosQue('Property[key.name="insertAllGroup"] CallExpression[callee.property.name="catch"] CallExpression[callee.name="gruposParticipando"]', fuente);
+  assert.equal(cargas.length, 1, "lib/wa-socket.js ya no pide todos los grupos por su cuenta en insertAllGroup");
+  const directas = await nodosQue('CallExpression[callee.property.name="groupFetchAllParticipating"]', fuente);
+  assert.deepEqual(directas, [], "sin llamadas directas a groupFetchAllParticipating en lib/wa-socket.js");
 });
 
 test("cache de grupos: groups.update con la metadata entera la guarda, y un cambio de configuración solo invalida", () => {
@@ -530,6 +536,184 @@ test("cache de grupos: con un refresco por un cambio en camino, la copia de esta
     console.error = errorReal;
     responder = deSiempre;
   }
+});
+
+test("cache de grupos: un rate-overlimit abre un enfriamiento para ese grupo y una respuesta exitosa lo cierra", async () => {
+  const client = cliente();
+  const deSiempre = responder;
+  const errorReal = console.error;
+  console.error = () => {};
+  try {
+    responder = () => {
+      throw Object.assign(new Error("rate-overlimit"), { statusCode: 429, retryAfter: 120 });
+    };
+    assert.equal(await C.metadataDe(client, G, { ahora: T0 }), null);
+    assert.equal(consultas.length, 1);
+    const restante = C.enfriamientoRestante(T0);
+    assert.ok(restante >= 120 * 1000 && restante <= C.CACHE_GRUPOS.RATE_LIMIT_MAX_MS, `enfriamiento ${restante}`);
+    assert.equal(C.esRateLimit(Object.assign(new Error("sin detalle"), { statusCode: 429 })), true);
+    assert.equal(C.estadisticas({ ahora: T0 }).rateLimits, 1);
+    assert.equal(await C.metadataDe(client, "otro@g.us", { ahora: T0 + 1000 }), null);
+    assert.equal(consultas.length, 2, "otro grupo hace su primera pregunta");
+    assert.equal(await C.metadataDe(client, "otro@g.us", { ahora: T0 + 1000 + C.CACHE_GRUPOS.REFRESCO_MIN_MS + 1000 }), null);
+    assert.equal(consultas.length, 2, "ese grupo no se vuelve a preguntar durante su enfriamiento");
+    assert.ok(C.estadisticas({ ahora: T0 }).evitadasPorEnfriamiento >= 1);
+    responder = deSiempre;
+    const despues = T0 + restante + 1000;
+    assert.equal((await C.metadataDe(client, G, { ahora: despues }))?.subject, "grupo");
+    assert.equal(C.enfriamientoRestante(despues, G), 0);
+    assert.equal(C.estadisticas({ ahora: despues }).ultimaConsultaExitosa, despues);
+  } finally {
+    console.error = errorReal;
+    responder = deSiempre;
+    demora = 0;
+  }
+});
+
+test("cache de grupos: rate-overlimits seguidos duplican el enfriamiento hasta el tope, y un éxito vuelve al inicial", async () => {
+  const client = cliente();
+  const deSiempre = responder;
+  const errorReal = console.error;
+  console.error = () => {};
+  try {
+    responder = () => {
+      throw new Error("rate-overlimit");
+    };
+    let ahora = T0;
+    await C.metadataDe(client, G, { ahora });
+    const primero = C.enfriamientoRestante(ahora);
+    assert.ok(primero >= C.CACHE_GRUPOS.RATE_LIMIT_INICIAL_MS / 2 && primero <= C.CACHE_GRUPOS.RATE_LIMIT_INICIAL_MS, `primero ${primero}`);
+    ahora += primero + C.CACHE_GRUPOS.REFRESCO_MIN_MS + 1000;
+    await C.metadataDe(client, G, { ahora });
+    const segundo = C.enfriamientoRestante(ahora);
+    assert.ok(segundo >= C.CACHE_GRUPOS.RATE_LIMIT_INICIAL_MS && segundo <= C.CACHE_GRUPOS.RATE_LIMIT_INICIAL_MS * 2, `segundo ${segundo}`);
+    ahora += segundo + C.CACHE_GRUPOS.REFRESCO_MIN_MS + 1000;
+    await C.metadataDe(client, G, { ahora });
+    const tercero = C.enfriamientoRestante(ahora);
+    assert.ok(tercero >= C.CACHE_GRUPOS.RATE_LIMIT_INICIAL_MS * 2 && tercero <= C.CACHE_GRUPOS.RATE_LIMIT_INICIAL_MS * 4, `tercero ${tercero}`);
+    ahora += tercero + C.CACHE_GRUPOS.REFRESCO_MIN_MS + 1000;
+    responder = deSiempre;
+    assert.equal((await C.metadataDe(client, G, { ahora }))?.subject, "grupo");
+    responder = () => {
+      throw new Error("rate-overlimit");
+    };
+    ahora += C.CACHE_GRUPOS.REFRESCO_MIN_MS + 1000;
+    await C.metadataDe(client, G, { ahora, fresca: true });
+    const deNuevo = C.enfriamientoRestante(ahora);
+    assert.ok(deNuevo >= C.CACHE_GRUPOS.RATE_LIMIT_INICIAL_MS / 2 && deNuevo <= C.CACHE_GRUPOS.RATE_LIMIT_INICIAL_MS, `de nuevo ${deNuevo}`);
+  } finally {
+    console.error = errorReal;
+    responder = deSiempre;
+    demora = 0;
+  }
+});
+
+test("cache de grupos: cinco pedidos simultáneos que fallan comparten una consulta y la siguiente vuelve a preguntar", async () => {
+  const client = cliente();
+  const deSiempre = responder;
+  const errorReal = console.error;
+  console.error = () => {};
+  try {
+    demora = 20;
+    responder = () => {
+      throw new Error("timed out");
+    };
+    const todas = await Promise.all([1, 2, 3, 4, 5].map(() => C.metadataDe(client, G, { ahora: T0 })));
+    assert.deepEqual(todas, [null, null, null, null, null]);
+    assert.equal(consultas.length, 1);
+    assert.equal(C.estadisticas().deduplicadas, 4);
+    demora = 0;
+    responder = deSiempre;
+    assert.equal((await C.metadataDe(client, G, { ahora: T0 + C.CACHE_GRUPOS.REFRESCO_MIN_MS }))?.subject, "grupo");
+    assert.equal(consultas.length, 2, "la promesa en vuelo quedó limpia tras el error");
+  } finally {
+    console.error = errorReal;
+    demora = 0;
+    responder = deSiempre;
+  }
+});
+
+test("cache de grupos: gruposParticipando comparte una carga, guarda las copias y respeta el enfriamiento", async () => {
+  const client = cliente();
+  let cargas = 0;
+  client.groupFetchAllParticipating = async () => {
+    cargas++;
+    await esperar(20);
+    return { [G]: { id: G, subject: "grupo", participants: [] }, "otro@g.us": { id: "otro@g.us", subject: "otro", participants: [] } };
+  };
+  const todas = await Promise.all([C.gruposParticipando(client, { ahora: T0 }), C.gruposParticipando(client, { ahora: T0 }), C.gruposParticipando(client, { ahora: T0 })]);
+  assert.equal(cargas, 1);
+  assert.equal(todas[0], todas[1]);
+  assert.equal(todas[0], todas[2]);
+  assert.equal(C.enCache(G, T0)?.subject, "grupo");
+  assert.equal(C.estadisticas({ ahora: T0 }).cargas, 1);
+
+  C.vaciar();
+  cargas = 0;
+  client.groupFetchAllParticipating = async () => {
+    cargas++;
+    throw Object.assign(new Error("rate-overlimit"), { statusCode: 429 });
+  };
+  await assert.rejects(C.gruposParticipando(client, { ahora: T0 }), /rate-overlimit/);
+  assert.ok(C.enfriamientoRestante(T0) > 0);
+  await assert.rejects(C.gruposParticipando(client, { ahora: T0 + 1 }), /rate-overlimit/);
+  assert.equal(cargas, 1);
+  assert.equal(C.estadisticas({ ahora: T0 }).rateLimits, 1);
+  assert.equal(await C.metadataDe(client, G, { ahora: T0 + 1 }), null);
+  assert.equal(consultas.length, 0, "la metadata de un grupo tampoco se pregunta durante el enfriamiento de la carga masiva");
+  const despues = T0 + C.enfriamientoRestante(T0) + 1000;
+  client.groupFetchAllParticipating = async () => {
+    cargas++;
+    return {};
+  };
+  assert.deepEqual(await C.gruposParticipando(client, { ahora: despues }), {});
+  assert.equal(cargas, 2, "la promesa en vuelo quedó limpia tras el error");
+});
+
+test("cache de grupos: una consulta en vuelo al vaciar no guarda su copia en la conexión nueva", async () => {
+  const client = cliente();
+  const deSiempre = responder;
+  let soltar;
+  const compuerta = new Promise((resolve) => (soltar = resolve));
+  responder = (jid) => compuerta.then(() => ({ id: jid, subject: "antes de reconectar", participants: [{ id: "a@lid" }] }));
+  try {
+    const enCurso = C.metadataDe(client, G, { ahora: T0 });
+    await esperar(10);
+    assert.equal(consultas.length, 1);
+    C.vaciar();
+    soltar();
+    assert.equal((await enCurso)?.subject, "antes de reconectar");
+    assert.equal(C.enCache(G, T0), null);
+    responder = deSiempre;
+    assert.equal((await C.metadataDe(client, G, { ahora: T0 + 1000 }))?.subject, "grupo");
+    assert.equal(consultas.length, 2);
+  } finally {
+    soltar();
+    responder = deSiempre;
+    demora = 0;
+  }
+});
+
+test("cache de grupos: dos pedidos por minuto durante 24 horas resuelven del caché entre una consulta cada cinco minutos", async () => {
+  const client = cliente();
+  for (let minuto = 0; minuto < 24 * 60; minuto++) {
+    const ahora = T0 + minuto * 60 * 1000;
+    await C.metadataDe(client, G, { ahora });
+    await C.metadataDe(client, G, { ahora });
+  }
+  assert.equal(consultas.length, 288);
+  const estadisticas = C.estadisticas({ ahora: T0 + 24 * 60 * 60 * 1000 });
+  assert.deepEqual([estadisticas.pedidos, estadisticas.misses, estadisticas.aciertos], [288, 288, 2592]);
+});
+
+test("cache de grupos: un pedido por minuto durante 24 horas, con frescura de REFRESCO_MIN_MS, pregunta ese grupo en cada pedido", async () => {
+  const client = cliente();
+  for (let minuto = 0; minuto < 24 * 60; minuto++) {
+    const ahora = T0 + minuto * 60 * 1000;
+    if (!C.enCache(G, ahora, C.CACHE_GRUPOS.REFRESCO_MIN_MS)) await C.metadataDe(client, G, { ahora, fresca: true });
+    assert.ok(C.enCache(G, ahora, C.CACHE_GRUPOS.REFRESCO_MIN_MS), `copia fresca en el minuto ${minuto}`);
+  }
+  assert.equal(consultas.length, 24 * 60);
 });
 
 // ---------- consistency: scanning the source ----------
