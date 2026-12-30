@@ -89,6 +89,7 @@ let cuenta = 0;
 export const A_MEDIDA = {
   stickers_grupo: () => ({ sha: shaDe(webp(cuenta)), sacado: 0, sonido: shaDe(ogg(cuenta)) }),
   cumpleanos: () => ({ dia: 1 + (cuenta % 28), mes: 1 + (cuenta % 12), anio: 1990 }),
+  trivia_diaria: () => ({ fecha: "2026-12-10", respuestas: cuenta + 1, aciertos: cuenta }),
   pueblos: () => ({ prosperidad: 50.5, seguridad: 40, humor: 60, dia: "2026-12-10" }),
   banco: () => ({ tasa: 50, tasa_anunciada: 48.5 }),
   mercados: () => ({ opciones: '["sí","no"]', partido: null, tipo: null }),

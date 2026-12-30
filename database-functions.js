@@ -1719,8 +1719,8 @@ export function ultimasPreguntasDia(chat, n = 10) {
 }
 
 // ===================== Trivia (lib/trivia.js) =====================
-// The questions asked in each group, the latest "tope" of them, oldest first; and the AI's ration of the day: in the
-// database, so an update (which restarts main.js) doesn't forget them.
+// The questions asked in each group, the latest "tope" of them, oldest first; the AI's ration of the day; and what each
+// person answered. In the database, so an update (which restarts main.js) doesn't forget them.
 
 export function anotarPreguntaTrivia(chat, pregunta, tope) {
   db.prepare(`INSERT INTO trivia_hechas (chat, pregunta) VALUES (?, ?)`).run(chat, pregunta);
@@ -1746,6 +1746,26 @@ export function anotarUsoIaTrivia(chat, { dia, usadas, ultima }) {
 
 export function olvidarUsoIaTrivia(chat) {
   db.prepare(`DELETE FROM trivia_ia WHERE chat = ?`).run(chat);
+}
+
+// One more answer of someone's to a group's trivia, right or wrong, on that day ("YYYY-MM-DD").
+export function anotarRespuestaTrivia(chat, usuario, fecha, acerto) {
+  db.prepare(
+    `INSERT INTO trivia_diaria (chat, usuario, fecha, respuestas, aciertos) VALUES (?, ?, ?, 1, ?)
+     ON CONFLICT(chat, usuario, fecha) DO UPDATE SET respuestas = respuestas + 1, aciertos = aciertos + excluded.aciertos`,
+  ).run(chat, usuario, fecha, acerto ? 1 : 0);
+}
+
+// What each person answered of a group's trivias, [{ usuario, respuestas, aciertos }]: in a month ("YYYY-MM"), or ever.
+export function respuestasTrivia(chat, mes = null) {
+  return db
+    .prepare(`SELECT usuario, SUM(respuestas) AS respuestas, SUM(aciertos) AS aciertos FROM trivia_diaria WHERE chat = ?${mes ? " AND substr(fecha, 1, 7) = ?" : ""} GROUP BY usuario`)
+    .all(...(mes ? [chat, mes] : [chat]));
+}
+
+// The first day anyone answered one there, or null.
+export function primerDiaTrivia(chat) {
+  return db.prepare(`SELECT MIN(fecha) AS fecha FROM trivia_diaria WHERE chat = ?`).get(chat).fecha;
 }
 
 // ===================== Riddles (lib/acertijos.js) =====================

@@ -1330,6 +1330,18 @@ export function ponerAlDia(db) {
       ultima INTEGER NOT NULL
     )
   `);
+  // And what each person answered in a group's trivias (.toptrivia, lib/top-trivia.js), a row per person and day: how
+  // many, and how many right. By day, so a month's ranking and the whole one are both a sum of it.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS trivia_diaria (
+      chat TEXT NOT NULL,
+      usuario TEXT NOT NULL,
+      fecha TEXT NOT NULL,
+      respuestas INTEGER NOT NULL DEFAULT 0,
+      aciertos INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (chat, usuario, fecha)
+    )
+  `);
   // The riddles (lib/acertijos.js): the latest ones asked in each group, by their question, so they aren't repeated. In
   // memory, every update forgot them; and kept by their place in the bank, a riddle added or taken out with an update
   // would have moved them onto others.

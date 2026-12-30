@@ -117,7 +117,7 @@ const SOLO_STATS = (destino) =>
   [
     encabezado(`Backup de Ventas del barrio, para cargar en ${destino}`, "Trae 2 datos del grupo, lo de 0 personas y 0 stickers."),
     `*${destino}* es otro grupo, así que no vuelve todo: entra lo que se muda de un grupo a otro. Traería:`,
-    "📊 Las stats de 1 persona (mensajes, rango, UruCoins, aura, ranking del mes, rachas, laburos, inventario y cumpleaños), en lugar de las de ese grupo.",
+    "📊 Las stats de 1 persona (mensajes, rango, UruCoins, aura, ranking del mes, rachas, trivia, laburos, inventario y cumpleaños), en lugar de las de ese grupo.",
     `${NO_VIENE} En *${destino}* queda como está todo lo demás, y también si estoy prendida o apagada, si el pueblo está prendido, lo que el dueño del bot configuró ahí y quiénes pidieron ser espías.`,
     `Antes te mando un backup de cómo está *${destino}* ahora, por si querés volver. ${CONFIRMAR}`,
   ].join("\n\n");
@@ -207,7 +207,7 @@ test(".restaurargrupo en <número>: dice qué pasaría en ese grupo sin cambiar 
       [
         encabezado(`Backup de Ventas del barrio, para cargar en ${NUEVO}`, "Trae 65 datos del grupo, lo de 2 personas y 0 stickers."),
         `*${NUEVO}* es otro grupo, así que no vuelve todo: entra lo que se muda de un grupo a otro. Traería:`,
-        "📊 Las stats de 2 personas (mensajes, rango, UruCoins, aura, ranking del mes, rachas, laburos, inventario y cumpleaños), en lugar de las de ese grupo: 1 persona que tiene stats ahí y no en el backup queda en cero.",
+        "📊 Las stats de 2 personas (mensajes, rango, UruCoins, aura, ranking del mes, rachas, trivia, laburos, inventario y cumpleaños), en lugar de las de ese grupo: 1 persona que tiene stats ahí y no en el backup queda en cero.",
         "🏘️ El pueblo *Villa Vieja* (fundado en 1900), con su banco (1 plazo fijo y 2 préstamos), 2 empresas, sus elecciones y el número de *El Eco*. Reemplaza al pueblo de ese grupo, *Villa Nueva*, con su banco, 1 empresa y sus elecciones.",
         "📋 Los antecedentes: 2 advertencias anotadas, 1 persona con advertencias vigentes y 1 en la lista negra. Reemplazan a los de ese grupo: 1 advertencia anotada, 1 persona con advertencias vigentes y 1 en la lista negra. Quien esté en la lista negra no puede entrar ahí, y si ya está, sale cuando escriba.",
         [

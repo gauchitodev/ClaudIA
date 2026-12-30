@@ -16,7 +16,7 @@ const DANI = "dani@lid";
 const OWNER = { sender: "owner@lid", senderJid: "59899111222@s.whatsapp.net" };
 const DIA = 86400e3;
 // The tables with people's stats, written here and not taken from the module: one it stopped copying has to show.
-const STATS = ["urucoins", "urucoins_log", "aura_mensual", "interacciones_mensuales", "rachas", "laburos", "laburos_experiencia", "laburos_fama", "inventario", "cumpleanos"];
+const STATS = ["urucoins", "urucoins_log", "aura_mensual", "interacciones_mensuales", "rachas", "trivia_diaria", "laburos", "laburos_experiencia", "laburos_fama", "inventario", "cumpleanos"];
 
 let F, L, P, B, R, Lab, plugin;
 
@@ -51,6 +51,7 @@ function sembrar(chat, quien, n) {
   d.prepare(`INSERT INTO aura_mensual (mes, chat, usuario, aura, ganados, perdidos, ultima_victoria) VALUES (?, ?, ?, ?, ?, ?, ?)`).run("2026-11", chat, quien, 1000 * n, n, 1, 5 + n);
   d.prepare(`INSERT INTO interacciones_mensuales (mes, chat, usuario, recibidas, emitidas) VALUES (?, ?, ?, ?, ?)`).run("2026-12", chat, quien, n, 2 * n);
   d.prepare(`INSERT INTO rachas (chat, usuario, dias, ultimoDia, mejor) VALUES (?, ?, ?, ?, ?)`).run(chat, quien, n, "2026-12-10", n + 1);
+  d.prepare(`INSERT INTO trivia_diaria (chat, usuario, fecha, respuestas, aciertos) VALUES (?, ?, ?, ?, ?)`).run(chat, quien, "2026-12-10", 3 * n, n);
   d.prepare(`INSERT INTO laburos (chat, usuario, laburo, desde, ultimo_cobro, cobros) VALUES (?, ?, ?, ?, ?, ?)`).run(chat, quien, "tambero", 1000 + n, "2026-12-10", 10 * n);
   d.prepare(`INSERT INTO laburos_experiencia (chat, usuario, oficio, cobros) VALUES (?, ?, ?, ?)`).run(chat, quien, "camionero", 5 * n);
   d.prepare(`INSERT INTO laburos_fama (chat, usuario, picaro, valiente, escenas, ultima) VALUES (?, ?, ?, ?, ?, ?)`).run(chat, quien, n, -n, n, `escena ${n}`);
@@ -236,7 +237,7 @@ test(".importstats: la lista va por privado, el número muestra qué cambiaría 
   assert.equal(muestra.chat, NUEVO);
   assert.equal(
     muestra.text,
-    "📊 Traería acá las stats de *Los de siempre 59899123456*: 2 personas (mensajes, rango, UruCoins, aura, ranking del mes, rachas, laburos, inventario y cumpleaños).\n\n⚠️ Reemplazan a las de este grupo: 1 persona que tiene stats acá y no allá queda en cero. El resto del grupo (pueblo, banco, empresas, configuración) queda como está, y *Los de siempre 59899123456* conserva las suyas. El pueblo, con su banco y sus empresas, se trae aparte con *.importstatspueblo*.\n\nAntes hago una copia de la base. Para hacerlo, confirmá en los próximos 5 minutos: *.importstats confirmar*",
+    "📊 Traería acá las stats de *Los de siempre 59899123456*: 2 personas (mensajes, rango, UruCoins, aura, ranking del mes, rachas, trivia, laburos, inventario y cumpleaños).\n\n⚠️ Reemplazan a las de este grupo: 1 persona que tiene stats acá y no allá queda en cero. El resto del grupo (pueblo, banco, empresas, configuración) queda como está, y *Los de siempre 59899123456* conserva las suyas. El pueblo, con su banco y sus empresas, se trae aparte con *.importstatspueblo*.\n\nAntes hago una copia de la base. Para hacerlo, confirmá en los próximos 5 minutos: *.importstats confirmar*",
   );
   assert.deepEqual(filasDe(NUEVO), nuevo, "mostrarlo no cambia nada");
 

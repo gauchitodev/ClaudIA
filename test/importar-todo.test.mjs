@@ -314,7 +314,7 @@ test(".importartodo: la lista va por privado, el número muestra todo lo que tra
     muestra.text,
     [
       "📦 Traería acá todo lo de *Los de siempre*:",
-      "📊 Las stats de 2 personas (mensajes, rango, UruCoins, aura, ranking del mes, rachas, laburos, inventario y cumpleaños), en lugar de las de acá: 1 persona que tiene stats acá y no allá queda en cero.",
+      "📊 Las stats de 2 personas (mensajes, rango, UruCoins, aura, ranking del mes, rachas, trivia, laburos, inventario y cumpleaños), en lugar de las de acá: 1 persona que tiene stats acá y no allá queda en cero.",
       "🏘️ El pueblo *Villa Vieja* (fundado en 1900), con su banco y sus elecciones. Reemplaza al pueblo de este grupo, *Villa Nueva*, con su banco y sus elecciones.",
       "📋 Los antecedentes: 1 advertencia anotada y 1 persona con advertencias vigentes. Reemplazan a los de este grupo: 1 advertencia anotada y 1 persona con advertencias vigentes.",
       "⚙️ La configuración (modo *amigos*). Cambiaría:\n• Prende .antiflood\n• Apaga .casino\n• Trae como están allá las reglas (.reglas) y el horario del grupo (.horariogrupo)",

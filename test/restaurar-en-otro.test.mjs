@@ -207,7 +207,7 @@ test("una mudanza de verdad queda igual por el archivo que por .importartodo: el
 // brings into the one it goes to, part by part and in the order it's loaded. Every other table of a group's stays in
 // that one as it is.
 const SE_MUDAN = {
-  stats: ["urucoins", "urucoins_log", "aura_mensual", "interacciones_mensuales", "rachas", "laburos", "laburos_experiencia", "laburos_fama", "inventario", "cumpleanos"],
+  stats: ["urucoins", "urucoins_log", "aura_mensual", "interacciones_mensuales", "rachas", "trivia_diaria", "laburos", "laburos_experiencia", "laburos_fama", "inventario", "cumpleanos"],
   pueblo: [
     ...["pueblos", "pueblo_diarios", "pueblo_eventos", "pueblo_hechos", "pueblo_heridos", "pueblo_memoria", "tienda_estatuas", "tienda_avisos"],
     ...["elecciones", "elecciones_candidatos", "elecciones_votos", "elecciones_promesas", "elecciones_juicios", "elecciones_firmas"],

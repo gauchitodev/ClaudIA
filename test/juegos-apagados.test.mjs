@@ -52,6 +52,7 @@ const NO_EMPIEZAN = {
   "coins-poker-cartas": ["cartas"],
   "fun-4enlinea-del": ["del4enlinea"],
   "fun-rendirse": ["rendirse", "rendirme"],
+  "fun-trivia-top": ["toptrivia", "toptrivias"],
 };
 
 test("el catálogo: todo comando de un plugin de juego o casino empieza un juego del catálogo o es una jugada o salida conocida", () => {
