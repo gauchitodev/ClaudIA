@@ -570,6 +570,43 @@ test("cache de grupos: un rate-overlimit abre un enfriamiento para ese grupo y u
   }
 });
 
+test("cache de grupos: una consulta masiva exitosa conserva un enfriamiento individual vigente de 120 segundos", async () => {
+  const client = cliente();
+  const deSiempre = responder;
+  const errorReal = console.error;
+  console.error = () => {};
+  try {
+    responder = () => {
+      throw Object.assign(new Error("rate-overlimit"), { statusCode: 429, retryAfter: 120 });
+    };
+    assert.equal(await C.metadataDe(client, G, { ahora: T0 }), null);
+    assert.equal(consultas.length, 1);
+    assert.equal(C.enfriamientoRestante(T0, G), 120 * 1000);
+
+    let cargas = 0;
+    client.groupFetchAllParticipating = async () => {
+      cargas++;
+      return {};
+    };
+    assert.deepEqual(await C.gruposParticipando(client, { ahora: T0 + 5000 }), {});
+    assert.equal(cargas, 1);
+    assert.equal(C.enfriamientoRestante(T0 + 5000, G), 115 * 1000);
+
+    responder = deSiempre;
+    assert.equal(await C.metadataDe(client, G, { ahora: T0 + 60 * 1000, fresca: true }), null);
+    assert.equal(consultas.length, 1, "a los 60 segundos la consulta individual sigue bloqueada");
+    assert.equal(C.enfriamientoRestante(T0 + 60 * 1000, G), 60 * 1000);
+
+    assert.equal((await C.metadataDe(client, G, { ahora: T0 + 121 * 1000, fresca: true }))?.subject, "grupo");
+    assert.equal(consultas.length, 2);
+    assert.equal(C.enfriamientoRestante(T0 + 121 * 1000, G), 0);
+  } finally {
+    console.error = errorReal;
+    responder = deSiempre;
+    demora = 0;
+  }
+});
+
 test("cache de grupos: rate-overlimits seguidos duplican el enfriamiento hasta el tope, y un éxito vuelve al inicial", async () => {
   const client = cliente();
   const deSiempre = responder;

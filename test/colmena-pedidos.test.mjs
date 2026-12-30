@@ -773,6 +773,30 @@ test("pedidos: una metadata sin el bot entre participantes no autoriza el chat",
   assert.doesNotMatch(ultimo.text, /jaja/);
 });
 
+test("pedidos: una metadata sin lista de participantes no autoriza el chat", async () => {
+  C.fijarChat(true);
+  unGrupo();
+  const sinLista = { ...metaDelGrupo };
+  delete sinLista.participants;
+  const variantes = [
+    ["sin-lista", sinLista],
+    ["lista-vacia", { ...metaDelGrupo, participants: [] }],
+    ["lista-no-array", { ...metaDelGrupo, participants: "los que hay" }],
+  ];
+  for (const [clave, metadata] of variantes) {
+    Cache.vaciar();
+    deWhatsApp.groupMetadata = async () => {
+      consultasDeGrupo++;
+      return metadata;
+    };
+    await llegan({ id: clave, name: "chat", group: GRUPO, anonymous: false });
+    const ultimo = servidor.resultados.at(-1);
+    assert.deepEqual([ultimo.ok, ultimo.text], [false, `No estoy en el grupo ${GRUPO}: en los que estoy los da el pedido «grupos».`], clave);
+    assert.doesNotMatch(ultimo.text, /Ana|jaja/, clave);
+  }
+  assert.equal(Q.estadisticasDeChats().rechazadas, 3);
+});
+
 test("pedidos: apagar o banear el grupo corta el chat con la copia vigente, sin preguntar a WhatsApp", async () => {
   C.fijarChat(true);
   unGrupo();
