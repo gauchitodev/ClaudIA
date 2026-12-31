@@ -149,7 +149,7 @@ test("las secciones de .bladd nombran comandos que existen", async () => {
 test("lo que es el mismo comando y lo que no", () => {
   const mismo = (a, b) => C.nombresDelComando(a).includes(b);
   // aliases, plurals, both genders, an option written into the name
-  const iguales = [["genero", "setgenero"], ["cumple", "setcumple"], ["cumples", "cumpleanos"], ["kick", "rifle"], ["sortear", "sortear3"], ["play", "playya"], ["play", "audio"], ["video", "videoya"], ["salmo", "biblia"], ["redes", "discord"], ["antilink2", "allantilink"], ["x", "twitter"], ["puto", "puta"], ["blackjack", "bj"], ["levantarme", "pleave"], ["satinf", "ssatinf"], ["duelo", "pelea"], ["bldel", "blrm"], ["bldel", "blremove"]];
+  const iguales = [["genero", "setgenero"], ["cumple", "setcumple"], ["cumples", "cumpleanos"], ["kick", "rifle"], ["sortear", "sortear3"], ["play", "playya"], ["play", "audio"], ["play", "playrdm"], ["video", "videoya"], ["salmo", "biblia"], ["redes", "discord"], ["antilink2", "allantilink"], ["x", "twitter"], ["puto", "puta"], ["blackjack", "bj"], ["levantarme", "pleave"], ["satinf", "ssatinf"], ["duelo", "pelea"], ["bldel", "blrm"], ["bldel", "blremove"]];
   // one that does the other's job with some words after it
   const hacenLoDelOtro = [["pin", "unpin"], ["nota", "notas"], ["morse", "tmorse"], ["loteria", "boleto"], ["laburo", "laburos"], ["importartodo", "importstats"]];
   // another move of the game, undoing it, another switch, effect, network or top

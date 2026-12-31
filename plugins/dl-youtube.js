@@ -16,6 +16,7 @@ import { RUTA_YT_DLP } from "../load-functions.js";
 import { recordarAudioEnviado } from "../lib/audios.js";
 import txt from "../lib/strings.js";
 import { conexion } from "../lib/conexion.js";
+import { temaAlAzar } from "../lib/temas-al-azar.js";
 
 const execFileAsync = promisify(execFile);
 // Swappable in the tests, like lib/ytdlp.js: a fake yt-dlp instead of the real one.
@@ -65,9 +66,10 @@ const horaDe = (ms) => {
 const respuestaCorta = (chat) => getChat(chat)?.playCorto === 1;
 
 const plugin = {};
-plugin.cmd = ["play", "audio", "video", "playya", "videoya"];
-// .playya and .videoya are .play and .video paying to skip the queue: the same commands (lib/comandos.js).
-plugin.comandos = [["play", "audio", "playya"], ["video", "videoya"]];
+plugin.cmd = ["play", "audio", "video", "playya", "videoya", "playrdm", "playrdmya"];
+// .playya and .videoya are .play and .video paying to skip the queue: the same commands (lib/comandos.js). .playrdm is
+// .play with a song the bot picks (lib/temas-al-azar.js), so whoever blocks .play in a group blocks it too.
+plugin.comandos = [["play", "audio", "playya", "playrdm", "playrdmya"], ["video", "videoya"]];
 plugin.botAdmin = true;
 
 plugin.run = async (m, { client, args, text, isOwner, command, user }) => {
@@ -75,8 +77,10 @@ plugin.run = async (m, { client, args, text, isOwner, command, user }) => {
   const saltarCooldown = /ya$/i.test(command);
   const cmdBase = command.toLowerCase().replace(/ya$/, "");
 
+  const alAzar = cmdBase === "playrdm";
+
   // With no title there is nothing to download: checked before charging UruCoins or counting the attempt as spam.
-  if (!text) return client.sendText(m.chat, txt.ingresarTitulo, m);
+  if (!text && !alAzar) return client.sendText(m.chat, txt.ingresarTitulo, m);
 
   // Without music for a while: not even paying skips it, and nothing is counted meanwhile.
   if (!isOwner && user.sinMusicaHasta > Date.now()) {
@@ -115,14 +119,17 @@ plugin.run = async (m, { client, args, text, isOwner, command, user }) => {
   updateUser(m.sender, { lastmining: Date.now(), commandAttempts: 0 });
   m.react("🕐");
 
-  const tipoPedido = cmdBase === "play" || cmdBase === "audio" ? "audio" : "video";
+  const tipoPedido = cmdBase === "video" ? "video" : "audio";
+  // Picked once the wait is over, so a request turned down doesn't use up a song.
+  const texto = alAzar ? temaAlAzar(m.chat) : args.join(" ");
   const adelante = encolarDescarga(() =>
     descargarMultimedia({
       client,
       chat: m.chat,
       usuario: m.sender,
-      texto: args.join(" "),
+      texto,
       tipo: tipoPedido,
+      alAzar,
       quoted: m,
       isOwner,
       esReintento: false,
@@ -132,7 +139,10 @@ plugin.run = async (m, { client, args, text, isOwner, command, user }) => {
 
   // Whoever asked hears how many go first, and nobody else is named: whoever is tagged gets a notification for
   // something they didn't ask for.
-  if (adelante > 0) {
+  // With the short answer there's no preview to say which song came out, so .playrdm's one message does.
+  if (alAzar && respuestaCorta(m.chat)) {
+    await client.sendText(m.chat, `🎲 Te tocó *${texto}*.${adelante > 0 ? ` Hay ${adelante} antes que la tuya.` : ""}`, m);
+  } else if (adelante > 0) {
     const aviso = respuestaCorta(m.chat) ? `Hay ${adelante} antes que la tuya.` : `Tu descarga está en espera. Hay ${adelante} antes que la tuya, ya te la mando bo.`;
     await client.sendText(m.chat, `⏳ ${aviso}`, m);
   }
@@ -143,7 +153,8 @@ export default plugin;
 // The download itself, split off from the command so the retries can call it too.
 // quoted: the original message (to reply and react to) or null when it's an automatic retry.
 // pagoPorSaltar: what .playya / .videoya charged to skip the queue, given back when nothing comes out.
-export async function descargarMultimedia({ client, chat, usuario, texto, tipo, quoted = null, isOwner = false, esReintento = false, pagoPorSaltar = 0 }) {
+// alAzar: the song was picked by .playrdm, and the preview says so.
+export async function descargarMultimedia({ client, chat, usuario, texto, tipo, quoted = null, isOwner = false, esReintento = false, pagoPorSaltar = 0, alAzar = false }) {
   const isAudio = tipo === "audio";
   const corta = respuestaCorta(chat);
   const prohibido = ["anuel"];
@@ -232,7 +243,7 @@ export async function descargarMultimedia({ client, chat, usuario, texto, tipo, 
       if (!corta && !miniaturaEnviadaRef.enviada) {
         // The "sending" notice quotes the request (it used to quote a fake contact that showed up as
         // "WhatsApp · Status"). On automatic retries there is no request to quote, so it goes without one.
-        const aviso = txt.sendPreview(isAudio, candidato.title);
+        const aviso = alAzar ? txt.previewAlAzar(candidato.title) : txt.sendPreview(isAudio, candidato.title);
         // Only a link: sendFile reads any local file that exists (see parsearResultados).
         if (esHttps(candidato.thumbnail)) {
           await enviarSeguro(client, (c) => c.sendFile(chat, candidato.thumbnail, null, aviso, quoted)).catch(() => enviarSeguro(client, (c) => c.sendText(chat, aviso, quoted)));

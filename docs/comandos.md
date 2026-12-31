@@ -102,6 +102,7 @@ _Para todos. Se abre con `.menu descargas`, `.menu descarga`, `.menu musica`, `.
 | Comando | Qué hace |
 |---|---|
 | `.audio <artista y título>` 🎵 | Reproduce música de YouTube. |
+| `.playrdm` 🎲 | Reproduce una canción al azar, sin repetir hasta que salieron todas. |
 | `.video <nombre>` 🎥 | Busca un video de YouTube. |
 | `.imagen <texto>` 📷 | Busca una imagen en Google. |
 | `.tt <link de un video de TikTok>` 📷 | Descarga el video. Con un usuario o el link de un perfil (.tt @usuario) manda ese perfil de TikTok al grupo; con @mención, el de esa persona si lo cargó con .misredes, y solo, el tuyo. |
