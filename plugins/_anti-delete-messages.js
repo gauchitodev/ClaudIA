@@ -1,4 +1,4 @@
-import { downloadContentFromMessage } from "@whiskeysockets/baileys";
+import { downloadContentFromMessage } from "#core/whatsapp/baileys";
 import { nombreDeGrupo } from "../lib/cache-grupos.js";
 import { esVistaUnica } from "../lib/vista-unica.js";
 import { esStickerConSonido } from "../lib/adjuntos.js";

@@ -1,8 +1,7 @@
 import { test, before, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import fs from "fs";
 import Database from "better-sqlite3";
-import { prepararBase, nodosQue, G } from "./helpers.mjs";
+import { prepararBase, G } from "./helpers.mjs";
 
 // The resends the bot couldn't make (lib/reenvios.js): what Baileys asks the bot for when someone wants one of its
 // messages again and Baileys no longer has it. The bot keeps none, and counts them by day, by why it was missing and
@@ -378,25 +377,4 @@ test("en la base, por qué faltaba es una de las tres columnas y nada más, y lo
   F.sumarReenvioPerdido(hoy, "tarde", "vinculado", true);
   F.sumarReenvioPerdido(hoy, "reciente", "vinculado", false);
   assert.deepEqual(quienes(), { ...NADIE, deVinculado: 2, vinculados: 1 });
-});
-
-// main.js can't run here (it connects to WhatsApp): read as code (nodosQue).
-test("main.js le da a Baileys, como getMessage, el que cuenta los reenvíos", async () => {
-  const main = fs.readFileSync(new URL("../main.js", import.meta.url), "utf8");
-  const dados = await nodosQue('FunctionDeclaration[id.name="startBot"] VariableDeclarator[id.name="connectionOptions"] > ObjectExpression > Property[key.name="getMessage"]', main);
-  assert.equal(dados.length, 1);
-  assert.equal(dados[0].value.name, "mensajeParaReenviar", "con otra función, .estado se queda en 0 pase lo que pase");
-  assert.equal((await nodosQue('ImportDeclaration[source.value="./lib/reenvios.js"] > ImportSpecifier[imported.name="mensajeParaReenviar"]', main)).length, 1);
-});
-
-// Since 7.2 Baileys keeps 256 of what the bot sends, with no time limit: main.js keeps it to what it was, which is also
-// what causaDe reckons with.
-test("main.js le pide a Baileys que guarde lo que manda como antes: los últimos 512, cinco minutos", async () => {
-  const main = fs.readFileSync(new URL("../main.js", import.meta.url), "utf8");
-  const [cache, ...otro] = await nodosQue('FunctionDeclaration[id.name="startBot"] VariableDeclarator[id.name="connectionOptions"] > ObjectExpression > Property[key.name="recentMessageCache"] > ObjectExpression', main);
-  assert.equal(otro.length, 0);
-  const valores = Object.fromEntries(cache.properties.map((p) => [p.key.name, `${p.value.object?.name}.${p.value.property?.name}`]));
-  assert.deepEqual(valores, { maxMessages: "REENVIOS.EN_BAILEYS_MENSAJES", ttlMs: "REENVIOS.EN_BAILEYS_MS" });
-  assert.equal((await nodosQue('ImportDeclaration[source.value="./lib/reenvios.js"] > ImportSpecifier[imported.name="REENVIOS"]', main)).length, 1);
-  assert.deepEqual([R.REENVIOS.EN_BAILEYS_MENSAJES, R.REENVIOS.EN_BAILEYS_MS], [512, 5 * 60 * 1000]);
 });

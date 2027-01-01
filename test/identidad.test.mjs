@@ -2,7 +2,7 @@ import { test, before } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import Database from "better-sqlite3";
-import { prepararBase, G, fijarSaldo, ultimoEnviado, esperar, clienteFalso, nodosQue } from "./helpers.mjs";
+import { prepararBase, G, fijarSaldo, ultimoEnviado, esperar, clienteFalso } from "./helpers.mjs";
 import { numeroReciclado, filaVieja, soloPorNumero, owner, botEnGrupo, usyncFalso, mensaje, unaLid, unNumero, digitos, COMANDOS_QUE_NOMBRAN, POR_SU_NOMBRE } from "./identidad-escenarios.mjs";
 // Loaded with the file, as the bot has it by the time anyone asks: lidSegunWhatsApp imports Baileys the first time it
 // asks WhatsApp, and inside the first test that asks, under a time limit of its own (".addowner no espera la ronda
@@ -176,15 +176,9 @@ test("confirmarOwners: le pregunta a WhatsApp por cada owner y se queda con lo q
   assert.deepEqual([I.esOwnerConfirmado(o.LID), I.esOwnerConfirmado(otra)], [false, true], "el número es de otra LID ahora");
 });
 
-// main.js asks when the connection opens: read as code (nodosQue), in the branch of the "open" itself. Read as text, it
-// passed with the call commented out, or moved to every batch of messages.
-test("el bot le pregunta a WhatsApp por los owners al conectarse, y .addowner por el que agrega", async (t) => {
-  const AL_ABRIRSE = 'CallExpression[callee.property.name="on"][arguments.0.value="connection.update"] IfStatement[test.right.value="open"] > BlockStatement.consequent CallExpression[callee.name="confirmarOwnersCadaTanto"]';
-  const cuantas = async (codigo) => (await nodosQue(AL_ABRIRSE, codigo)).length;
-  const codigoDeConexion = (alAbrirse, enCadaTanda = "") => `client.ev.on("connection.update", ({ connection }) => {\n  if (connection === "close") {\n  } else if (connection === "open") {\n    ${alAbrirse}\n  }\n});\nclient.ev.on("messages.upsert", () => {\n  ${enCadaTanda}\n});`;
-  const formas = [codigoDeConexion("confirmarOwnersCadaTanto();"), codigoDeConexion("// confirmarOwnersCadaTanto();"), codigoDeConexion("", "confirmarOwnersCadaTanto();")];
-  assert.deepEqual(await Promise.all(formas.map(cuantas)), [1, 0, 0]);
-  assert.equal(await cuantas(fs.readFileSync(new URL("../main.js", import.meta.url), "utf8")), 1, "main.js no le pregunta por los owners al abrirse la conexión");
+// That it asks when the connection opens is the core's (core/test/conectar.test.mjs), with what main.js hands it
+// (test/conexion.test.mjs).
+test(".addowner le pregunta a WhatsApp por el owner que agrega, y conectarse también", async (t) => {
   const antes = configuracion.owners;
   t.after(() => {
     configuracion.owners = antes;

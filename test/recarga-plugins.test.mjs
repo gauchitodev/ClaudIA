@@ -294,11 +294,6 @@ test("recarga: sin git al arrancar, cada cambio se carga como antes", async (t) 
   assert.deepEqual(v.dichos, ["♻️ Plugin actualizado: tres.js"]);
 });
 
-// That it watches the whole of ./plugins/ is the core's (core/test/cargador.test.mjs).
-test("consistencia: main.js arranca watchPlugins", () => {
-  assert.match(fs.readFileSync(new URL("../main.js", import.meta.url), "utf8"), /\n\s+watchPlugins\(\);\n/);
-});
-
 // As the bot starts (main.js, loadPlugins): every plugin of the folder goes to lib/plugins-cargados.js, from scratch,
 // and one that doesn't load is left out without taking the others with it.
 test("loadPlugins carga cada plugin de la carpeta en lib/plugins-cargados.js, desde cero", async () => {

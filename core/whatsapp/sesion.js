@@ -1,16 +1,15 @@
-// WhatsApp's session, in a database of its own: botSession/sesion.db. The credentials, and the keys of each
-// conversation, which change with every message that comes in or goes out. It was Baileys's useMultiFileAuthState,
+// WhatsApp's session, in a database of its own: sesion.db, in a folder of its own. The credentials, and the keys of
+// each conversation, which change with every message that comes in or goes out. It was Baileys's useMultiFileAuthState,
 // which its README gives as a guide to write this one and advises against anywhere serious: a file per key, thousands
 // of them, each written whenever it got its turn. A write cut short left half a file, which read as no key at all, and
 // when that file was creds.json, as no session: the number had to be paired again. Here what Baileys saves together is
 // saved together or not at all, and it's on the disk by the time Baileys is told it was saved.
 //
-// Not in database/database.db: the backups copy that file whole (lib/backup.js), seven of them are kept and one a week
-// goes to the owner over WhatsApp, and a copy of the session is the account. Nor would one be any good to go back to:
-// the keys in it are the ones from that day. In its own file, inside the folder the README already says to keep to
-// oneself: what's there is the session, and emptying the folder is still what closing it takes.
-import fs from "fs";
-import path from "path";
+// Not in the bot's own database: a backup of that one would be a copy of the session too, and a copy of the session is
+// the account. Nor would it be any good to go back to: the keys in it are the ones from that day. In its own file,
+// inside a folder to keep to oneself: what's there is the session, and emptying the folder is what closing it takes.
+import fs from "node:fs";
+import path from "node:path";
 import Database from "better-sqlite3";
 import { BufferJSON, initAuthCreds, proto } from "@whiskeysockets/baileys";
 
@@ -33,7 +32,7 @@ const NO_SE_GUARDA = "message-secret";
 // The one type whose name begins with another's and a dash: listing the sender keys skips its rows (listIds).
 const DENTRO_DE_OTRO = { "sender-key": "sender-key-memory" };
 
-// The connection to each folder's database, one per process: main.js asks for the session again on every reconnect.
+// The connection to each folder's database, one per process: conectar.js asks for the session again on every reconnect.
 const abiertas = new Map();
 
 // The name useMultiFileAuthState gave each key's file, without its ".json". The files come in under the names they had,
@@ -59,11 +58,12 @@ function claveDeSincronizacion(valor) {
 
 // Credentials as a file or a row keeps them, back as Baileys has them; null if there are none.
 const credencialesDe = (texto) => (texto == null ? null : JSON.parse(texto, BufferJSON.reviver));
-// Whether a session got paired: Baileys gives it its account once the pairing goes through (configureSuccessfulPairing),
-// and not before. Not "registered", which stays false after a QR, nor "me", which asking for a pairing code already sets.
+// Whether a session got paired: Baileys gives it its account once the pairing goes through
+// (configureSuccessfulPairing), and not before. Not "registered", which stays false after a QR, nor "me", which asking
+// for a pairing code already sets.
 const vinculada = (creds) => Boolean(creds?.account);
-// Whether main.js has to ask for a pairing code. "registered" counts too: Baileys sets it once the code was typed in on
-// the phone, a moment before the account comes.
+// Whether the bot has to be paired. "registered" counts too: Baileys sets it once the code was typed in on the phone, a
+// moment before the account comes.
 export const faltaVincular = (creds) => !creds.registered && !vinculada(creds);
 // Whether two sets of credentials are one session: each new one makes its own identity key (initAuthCreds), and a copy
 // keeps it.
@@ -199,8 +199,8 @@ function conectar(carpeta, ahora) {
 }
 
 // What Baileys asks of a session, as useMultiFileAuthState gives it: { state: { creds, keys }, saveCreds }. The
-// credentials are read each time (main.js asks again on every reconnect), and new ones are made when there are none,
-// which is what makes the bot ask to be paired. keys takes any type of key, the ones Baileys 7 added among them
+// credentials are read each time (conectar.js asks again on every reconnect), and new ones are made when there are
+// none, which is what makes the bot ask to be paired. keys takes any type of key, the ones Baileys 7 added among them
 // (lid-mapping, device-list, tctoken, identity-key), but the messages' secrets (NO_SE_GUARDA). As useMultiFileAuthState
 // does since 7.2, get leaves out what isn't there, and listIds gives a type's ids. Once the session is deleted
 // (borrarSesion), what the socket being closed still asks finds nothing and what it still saves goes nowhere, so

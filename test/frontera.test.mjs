@@ -59,12 +59,12 @@ test("un plugin que resuelve a quién nombra un mensaje sin preguntarle a WhatsA
 });
 
 // One way only: lib/menciones.js and the rest import lib/identidad.js, which imports nothing of the bot's but the
-// database and the connection, lib/conexion.js, which imports nothing at all (the socket and who the bot is used to be
-// read off globalThis). When it imported lib/menciones.js, whatever both needed had to live there, where it didn't
+// database and the connection, lib/conexion.js, which imports nothing of it at all (the socket and who the bot is used
+// to be read off globalThis). When it imported lib/menciones.js, whatever both needed had to live there, where it didn't
 // belong. Every file named in its code, as a string or a template, whichever way it's brought in: import, export …
 // from, import(), require or createRequire's, or new URL. Read as text, only paths with ./ or ../ in front counted,
 // and new URL("menciones.js", import.meta.url) got past.
-test("lib/identidad.js no importa nada del bot más que la base y la conexión, que no importa nada", async () => {
+test("lib/identidad.js no importa nada del bot más que la base y la conexión, que no importa nada de él", async () => {
   const archivos = async (codigo) => (await nodosQue("Literal[value=/\\.[cm]?js$/], TemplateElement[value.raw=/\\.[cm]?js$/]", codigo)).map((n) => (n.type === "Literal" ? n.value : n.value.raw));
   const formas = ['import "./a.js";', "import { b } from './b.js';", 'export * from "./c.js";', "await import(`./d.js`);", "require('./e.js');", 'createRequire(import.meta.url)("./f.js");', 'await import(new URL("g.js", import.meta.url));', '// import "./comentado.js";', "import.meta.url;"];
   assert.deepEqual(await archivos(formas.join("\n")), ["./a.js", "./b.js", "./c.js", "./d.js", "./e.js", "./f.js", "g.js"]);
@@ -164,16 +164,15 @@ test("cada nombre de las listas del lint sigue exportado donde las busca", async
   assert.ok(conLaQuePregunta.length >= 5, conLaQuePregunta.join(", "));
 });
 
-// The core is a package that lives in a folder (core/package.json): it takes nothing from ClaudIA, and ClaudIA takes it
-// by its name (#core, package.json). So moving it to a repo of its own changes package.json and no code.
-test("el core no importa nada de afuera, y el resto del bot lo usa por su nombre, también las pruebas", async () => {
+// The core is a package that lives in a folder (core/package.json): ClaudIA takes it by its name (#core, package.json), and
+// Baileys through it. So moving it to a repo of its own changes package.json and no code. What the core itself may
+// import is in its own rules (core/eslint.config.mjs, core/test/frontera.test.mjs).
+test("el resto del bot usa el core por su nombre, también las pruebas, y Baileys solo a través de él", async () => {
   const importa = (de) => `import { x } from "${de}";\nx();\n`;
-  for (const de of ["../lib/menu.js", "../database-functions.js", "@whiskeysockets/baileys", "fs", "#core", "./sub/x.js"]) assert.deepEqual(await reglas(importa(de), "core/despachador.js"), ["no-restricted-imports"], de);
-  for (const de of ["./comandos.js", "node:fs"]) assert.deepEqual(await reglas(importa(de), "core/despachador.js"), [], de);
-  for (const de of ["../../test/helpers.mjs", "../../lib/menu.js"]) assert.deepEqual(await reglas(importa(de), "core/test/x.test.mjs"), ["no-restricted-imports"], de);
-  assert.deepEqual(await reglas(importa("../index.js"), "core/test/x.test.mjs"), []);
-  for (const [archivo, de] of [["handle-message.js", "./core/index.js"], ["lib/menu.js", "../core/comandos.js"], ["lib/identidad.js", "../core/index.js"], ["plugins/menu.js", "../core/index.js"], ["test/menu.test.mjs", "../core/index.js"]]) {
+  for (const [archivo, de] of [["handle-message.js", "./core/index.js"], ["lib/menu.js", "../core/comandos.js"], ["lib/identidad.js", "../core/whatsapp/identidad.js"], ["plugins/menu.js", "../core/whatsapp/index.js"], ["test/menu.test.mjs", "../core/index.js"]]) {
     assert.deepEqual(await reglas(importa(de), archivo), ["no-restricted-imports"], archivo);
-    assert.deepEqual(await reglas(importa("#core"), archivo), [], archivo);
+    for (const nombre of ["#core", "#core/whatsapp", "#core/whatsapp/identidad"]) assert.deepEqual(await reglas(importa(nombre), archivo), [], `${archivo}: ${nombre}`);
+    const conBaileys = archivo.startsWith("test/") ? [] : ["no-restricted-imports"];
+    for (const de of ["@whiskeysockets/baileys", "@whiskeysockets/baileys/lib/Utils/messages.js"]) assert.deepEqual(await reglas(importa(de), archivo), conBaileys, `${archivo}: ${de}`);
   }
 });

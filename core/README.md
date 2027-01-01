@@ -1,35 +1,74 @@
 # claudia-core
 
-El motor de ClaudIA: recibe un mensaje, ve qué comando es, quién puede usarlo y qué plugins lo atienden. No sabe nada de WhatsApp, de la base de datos ni de ninguna función de ClaudIA: todo eso se lo pasa el bot que se arma encima.
+El núcleo de ClaudIA, para armar un bot de WhatsApp encima. Se conecta y vuelve solo cuando se corta, espacia lo que manda para no parecerle spam a WhatsApp, sabe quién es quién, y le da cada mensaje a los plugins que corresponden, según quién puede usar cada comando.
 
-Vive en esta carpeta, pero ya es un paquete: tiene su `package.json`, sus pruebas y una sola puerta (`index.js`). ClaudIA lo usa por su nombre, `#core`, como si viniera de afuera.
+No sabe nada de ClaudIA: ni de su base de datos ni de ninguna de sus funciones. Todo lo propio de un bot se lo pasa ese bot.
+
+Vive en esta carpeta, pero ya es un paquete: tiene su `package.json`, sus pruebas y sus reglas de lint. ClaudIA lo usa por su nombre, `#core`, como si viniera de afuera.
 
 ## Armar un bot
 
-```js
-import { crearRegistro, crearCargador, crearDespachador } from "claudia-core";
-
-const registro = crearRegistro();
-await crearCargador({ registro }).loadPlugins("./plugins/");
-
-const client = { sendText: async (chat, texto) => console.log(texto) };
-const atender = crearDespachador({
-  registro,
-  quienEs: ({ m }) => ({ isAdmin: m.sender === "ana" }),
-  textos: { onlyAdmin: "Eso es solo para los admins." },
-});
-
-await atender(client, { chat: "sala", sender: "ana", isGroup: true, text: ".hola gente" });
+```json
+{
+  "name": "mi-bot",
+  "private": true,
+  "type": "module",
+  "dependencies": { "claudia-core": "0.1.0" },
+  "overrides": { "@whiskeysockets/baileys": { "better-sqlite3": "^13.0.3" } },
+  "allowScripts": { "better-sqlite3": true }
+}
 ```
 
-Todo lo que recibe `crearDespachador` está explicado arriba de la función, en `despachador.js`. Si le llega un nombre que no conoce, no arranca: una etapa mal escrita dejaría afuera, sin avisar, los pasos que callan a un silenciado o a un baneado.
+`overrides` y `allowScripts` van en el `package.json` del bot, que es el único del que npm los lee. Con `overrides`, Baileys usa el mismo better-sqlite3 que el core, en lugar de instalar otro. `allowScripts` hace falta en Termux: better-sqlite3 no trae binario para Android, así que se compila al instalar, y npm 12 no lo permite sin eso.
+
+En Termux, además, después del primer `npm install` hay que correr `npm ci`, porque npm lo compila solo cuando instala desde `package-lock.json`:
+
+```sh
+export GYP_DEFINES="android_ndk_path=''"
+npm ci
+```
+
+```js
+// bot.js
+import { crearCargador, crearDespachador, crearRegistro } from "claudia-core";
+import { crearWhatsApp } from "claudia-core/whatsapp";
+
+const whatsapp = crearWhatsApp({ owners: ["59899111222"] });
+
+const registro = crearRegistro();
+const cargador = crearCargador({ registro });
+await cargador.loadPlugins("./plugins/");
+cargador.watchPlugins("./plugins/");
+
+const atender = crearDespachador({
+  registro,
+  transporte: whatsapp.transporte,
+  quienEs: whatsapp.quienEs,
+  textos: {
+    onlyOwner: "Eso es solo para mi dueño.",
+    onlyAdmin: "Eso es solo para los admins.",
+    onlyGroup: "Eso es para los grupos.",
+    botAdmin: "Para eso me tienen que hacer admin.",
+  },
+});
+
+await whatsapp.conectar({ mensaje: atender });
+```
+
+La primera vez muestra un QR para escanear o, si se le pasa `numero`, un código para escribir en el teléfono. La sesión queda en `botSession/`: esa carpeta es la cuenta, y no se comparte ni se sube a ningún lado.
+
+El bot termina con 1 cuando hay que volver a arrancarlo, y con 0 cuando no: WhatsApp cerró la sesión, o lo rechazó varias veces seguidas. En una terminal alcanza con `until node bot.js; do sleep 5; done`.
+
+Los audios necesitan FFmpeg instalado. Lo que pasa por `tmp/` lo vacía el bot, cuando le convenga.
+
+Todo lo que reciben `crearWhatsApp` y `crearDespachador` está explicado arriba de cada función (`whatsapp/index.js`, `despachador.js`). Si les llega un nombre que no conocen, el bot no arranca: una etapa mal escrita dejaría afuera, sin avisar, los pasos que callan a un silenciado o a un baneado.
 
 ## Escribir un plugin
 
 ```js
 // plugins/hola.js
 const plugin = { cmd: ["hola", "saludar"], onlyGroup: true };
-plugin.run = async (m, { client, text }) => client.sendText(m.chat, `¡Hola, ${text}!`, m);
+plugin.run = async (m, { client, text }) => client.sendText(m.chat, `¡Hola, ${text || "gente"}!`, m);
 export default plugin;
 ```
 
@@ -42,19 +81,49 @@ export default plugin;
 | `onlyOwner`, `onlyGroup`, `botAdmin`, `onlyAdmin`, `onlyMod` | Quién puede usarlo y dónde. |
 | `moderacion`, `trasModeracion`, `jugadas`, `alFinal` | Cuándo le toca a su `before` (`hooksEnOrden`, en `registro.js`). |
 
+## Las piezas
+
+El motor (`claudia-core`) y la mitad de WhatsApp (`claudia-core/whatsapp`) no se importan entre sí: se puede usar uno sin la otra. `crearWhatsApp` arma la mitad de WhatsApp entera. Un bot que quiera armarla a su manera, como ClaudIA, toma cada pieza de `claudia-core/whatsapp/<pieza>`:
+
+| Pieza | Qué hace |
+|---|---|
+| `conectar` | Abre la conexión, vincula el número, vuelve cuando se corta y entrega lo que llega. |
+| `conexion` | El socket de ahora, cómo anda la conexión y quién es el bot. |
+| `transporte` | Los mensajes de WhatsApp como los pide el despachador, y quién es cada uno en el grupo. |
+| `wa-socket` | El cliente (`sendText`, `sendFile`…) y los mensajes (`m.text`, `m.quoted`, `m.download()`, `m.react()`…). |
+| `envios`, `ritmo`, `difusion` | Lo que manda el bot: cuándo le toca salir y dónde se calla. |
+| `cache-grupos` | Quién está en cada grupo y quién es admin, sin preguntarle a WhatsApp cada vez. |
+| `identidad`, `owners`, `libreta` | Quién es quién, por su LID y por su número, y quiénes son los dueños. |
+| `sesion`, `instancia` | La sesión guardada, y que no haya dos bots usándola. |
+| `reconexion`, `reenvios`, `tandas` | Cuánto esperar para volver, lo que piden mandar de nuevo y el orden de lo que llega junto. |
+| `vista-unica`, `ffmpeg` | Las fotos de «ver una vez» y los audios. |
+| `version-wa`, `version-baileys`, `baileys` | Con qué versiones corre, y lo que un bot necesita de Baileys. |
+
+Baileys se pide siempre por `claudia-core/whatsapp/baileys`, nunca directo: con dos copias, un mensaje hecho por una no le sirve a la otra.
+
+### Con una base de datos propia
+
+Sin otra cosa, el bot se acuerda de quién es quién mientras está prendido. Uno con base de datos le pasa a `crearWhatsApp` su propia `libreta`: seis funciones, explicadas en `whatsapp/libreta.js`. Si falta alguna, no arranca y dice cuál.
+
 ## Reglas de la carpeta
 
-- Nada de acá importa algo de afuera, salvo los módulos de Node.
+- El motor (`*.js`) importa solo lo suyo y los módulos de Node.
+- La mitad de WhatsApp (`whatsapp/`) importa solo lo suyo, `conocidos.js`, los módulos de Node y los paquetes de este `package.json`.
+- Ninguna de las dos importa nada de ClaudIA, ni guarda nada en `globalThis`.
 - El resto del repo entra solo por `#core`.
 
-Las dos las controla el lint (`eslint.config.js`).
+Las controla el lint: las tres primeras, `eslint.config.mjs`; la última, el `eslint.config.js` de ClaudIA.
 
 ## Pasarlo a su propio repo
 
-Ensayado el 1/1/2027 con la suite entera: en ClaudIA cambian `package.json` y el lock, y ningún archivo de código.
+Ensayado el 1/1/2027 con las dos mitades y todas las pruebas: en ClaudIA cambian `package.json` y el lock, y ningún archivo de código.
 
 1. En ClaudIA, `git subtree split --prefix=core -b core-solo` deja la carpeta con su historia en una rama. En el repo nuevo, vacío: `git pull <ruta a ClaudIA> core-solo`.
-2. Sacarle `"private": true` a su `package.json` y publicarlo en npm.
-3. En ClaudIA, borrar `core/`, cambiar `"#core": "./core/index.js"` por `"#core": "claudia-core"`, sumar `claudia-core` a las dependencias con su versión exacta y quitar `core/test/*.test.mjs` de `test` y `test:ci`. Las reglas de `core/` en `eslint.config.js` y su prueba en `test/frontera.test.mjs` quedan de más.
+2. En su `package.json`, sacar `"private": true` y sumar el `overrides` y el `allowScripts` de arriba, que ahí también es la raíz. Después, publicarlo en npm.
+3. En ClaudIA:
+   - borrar `core/` y `test/core-en-su-carpeta.test.mjs`, que mira la carpeta;
+   - en `imports`, `"#core": "claudia-core"`, `"#core/whatsapp": "claudia-core/whatsapp"` y `"#core/whatsapp/*": "claudia-core/whatsapp/*"`;
+   - en las dependencias, sumar `claudia-core` con su versión exacta y sacar Baileys, pino y qrcode-terminal, que vienen con él;
+   - quitar `core/test/*.test.mjs` de `test` y `test:ci`.
 
 Tiene que ser por npm. Con npm 12, una dependencia por git o por URL no se instala y `.actualizar` falla (el bot sigue en la versión que tenía); con un submódulo de git, `.actualizar` deja al bot sin el core y no vuelve a arrancar.

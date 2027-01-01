@@ -1,4 +1,4 @@
-import { S_WHATSAPP_NET } from "@whiskeysockets/baileys";
+import { S_WHATSAPP_NET } from "#core/whatsapp/baileys";
 import { fotoDePerfil } from "../lib/canvas.js";
 import txt from "../lib/strings.js";
 

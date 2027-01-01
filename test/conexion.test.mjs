@@ -117,35 +117,60 @@ test("los archivos llevan el link del grupo de lib/configuracion.js, y el del ca
   );
 });
 
-// main.js can't run here (it connects to WhatsApp): read as code (nodosQue), each socket it makes goes to
-// lib/conexion.js, in startBot, which each reconnect runs again, and the connection's state goes with it.
-test("main.js pone cada socket nuevo en lib/conexion.js, y cómo anda la conexión", async () => {
+// main.js can't run here (it connects to WhatsApp): read as code (nodosQue). What the connection does with each of these is
+// the core's, and is run there (core/test/conectar.test.mjs): the socket of each connection in conexion.client, how the
+// connection is, who gets each message. That main.js hands it ClaudIA's own, each from its file, is this.
+test("main.js le da a la conexión del core lo de Claudia: cada pieza, y quién atiende lo que llega", async () => {
   const main = fs.readFileSync(new URL("../main.js", import.meta.url), "utf8");
-  const puestos = await nodosQue('AssignmentExpression[left.object.name="conexion"][left.property.name="client"][right.callee.name="makeWASocket"]', main);
-  assert.equal(puestos.length, 1, "el socket que hace main.js va a lib/conexion.js");
-  let funcion = puestos[0].parent;
-  while (funcion && funcion.type !== "FunctionDeclaration") funcion = funcion.parent;
-  assert.equal(funcion?.id.name, "startBot");
-  const enLaRama = (rama, campo, valor = "") =>
-    nodosQue(`CallExpression[callee.property.name="on"][arguments.0.value="connection.update"] IfStatement[test.right.value="${rama}"] > BlockStatement.consequent AssignmentExpression[left.object.name="conexion"][left.property.name="${campo}"]${valor}`, main);
-  assert.equal((await enLaRama("open", "botConectado", "[right.value=true]")).length, 1, "conectada al abrirse");
-  assert.equal((await enLaRama("close", "botConectado", "[right.value=false]")).length, 1, "desconectada al cerrarse");
-  assert.equal((await enLaRama("open", "horaConexion")).length, 1, "la hora en que se abrió");
-  assert.equal((await enLaRama("close", "horaCaida")).length, 1, "la hora en que se cayó");
+  const [conectar, ...otro] = await nodosQue('CallExpression[callee.name="conectar"]', main);
+  assert.equal(otro.length, 0, "se conecta una sola vez");
+  const de = {};
+  for (const importado of await nodosQue("ImportDeclaration", main)) for (const { local } of importado.specifiers) de[local.name] = importado.source.value;
+  assert.equal(de.conectar, "#core/whatsapp/conectar");
+  const leido = (nodo) => {
+    if (nodo.type === "ObjectExpression") return Object.fromEntries(nodo.properties.map((p) => [p.key.name, leido(p.value)]));
+    return nodo.type === "Identifier" && de[nodo.name] ? `${nodo.name}, ${de[nodo.name]}` : main.slice(...nodo.range);
+  };
+  assert.deepEqual(leido(conectar.arguments[0]), {
+    conexion: "conexion, ./lib/conexion.js",
+    makeWASocket: "makeWASocket, ./lib/wa-socket.js",
+    grupos: {
+      metadataDe: "metadataDe, ./lib/cache-grupos.js",
+      aplicarCambioDeGrupo: "aplicarCambioDeGrupo, ./lib/cache-grupos.js",
+      aplicarCambioDeChat: "aplicarCambioDeChat, ./lib/cache-grupos.js",
+      vaciar: "vaciar, ./lib/cache-grupos.js",
+    },
+    owners: { confirmarOwnersCadaTanto: "confirmarOwnersCadaTanto, ./lib/identidad.js" },
+    reenvios: { mensajeParaReenviar: "mensajeParaReenviar, ./lib/reenvios.js" }, // with another, .estado's count stays at 0
+    numero: "configuracion.numberBot",
+    al: {
+      mensaje: "(client, m) => handleMessage.call(client, m)",
+      participantes: "alCambiarParticipantes, ./lib/participantes.js",
+      reaccion: "contarReaccion, ./lib/reacciones.js",
+      abrir: "alAbrirse",
+      cerrar: "(codigo) => sinRomper(anotarCorte, codigo)",
+    },
+  });
 });
 
 // The startup notice (lib/actualizar.js, which after .actualizar makes it «Volví») and the plugins' watcher go once per
-// process: their marks are variables of main.js itself, which runs once per process. Declared in startBot, which each reconnect runs again, the watcher was registered once more
-// on each one, and every change of a plugin reloaded it as many times. They were globals.
+// process, the first time the connection opens: on each reconnect, the watcher was registered once more, and every
+// change of a plugin reloaded it as many times.
 test("main.js avisa que arrancó y prende el vigilante de los plugins una vez por proceso, no en cada reconexión", async () => {
   const main = fs.readFileSync(new URL("../main.js", import.meta.url), "utf8");
-  const ABIERTA = 'CallExpression[callee.property.name="on"][arguments.0.value="connection.update"] IfStatement[test.right.value="open"] > BlockStatement.consequent';
-  for (const [marca, llamada] of [["avisoArranqueEnviado", "avisarAlArrancar"], ["watchPluginsIniciado", "watchPlugins"]]) {
-    assert.equal((await nodosQue(`VariableDeclarator[id.name="${marca}"]`, main)).length, 1, `${marca}, declarada una sola vez`);
-    assert.equal((await nodosQue(`Program > VariableDeclaration > VariableDeclarator[id.name="${marca}"][init.value=false]`, main)).length, 1, `${marca}, del módulo`);
-    const SI = `${ABIERTA} IfStatement[test.operator="!"][test.argument.name="${marca}"]`;
-    assert.equal((await nodosQue(SI, main)).length, 1, `al abrirse, ${marca} decide`);
-    assert.equal((await nodosQue(`${SI} > BlockStatement.consequent AssignmentExpression[left.name="${marca}"][right.value=true]`, main)).length, 1, `y la deja puesta`);
-    assert.equal((await nodosQue(`${SI} > BlockStatement.consequent CallExpression[callee.name="${llamada}"]`, main)).length, 1, `${llamada}, solo la primera vez`);
+  for (const llamada of ["avisarAlArrancar", "watchPlugins"]) {
+    assert.equal((await nodosQue(`CallExpression[callee.name="${llamada}"]`, main)).length, 1, `${llamada}, en un solo lugar`);
+    assert.equal((await nodosQue(`FunctionDeclaration[id.name="alAbrirse"] IfStatement[test.name="primera"] > ExpressionStatement.consequent CallExpression[callee.name="${llamada}"]`, main)).length, 1, `${llamada}, solo la primera vez`);
   }
+});
+
+// The lock itself is the core's (core/test/instancia.test.mjs). It's taken before anything connects.
+test("main.js toma el candado antes de conectarse, y sin él no arranca", () => {
+  const main = fs.readFileSync(new URL("../main.js", import.meta.url), "utf8");
+  const [candado, conexion] = [main.indexOf("await tomarCandado("), main.indexOf("\nconectar({")];
+  assert.ok(candado > 0 && candado < conexion, "tomarCandado va antes que conectar()");
+  assert.match(main.slice(candado, conexion), /if \(!candado\.ok\) \{[\s\S]*?process\.exit\(1\);/);
+  // In database/, made before: in Docker the bot can't write to its own folder, and the lock was never taken.
+  assert.match(main.slice(0, candado), /const carpetaDelCandado = join\(import\.meta\.dirname, "database"\);\s*mkdirSync\(carpetaDelCandado, \{ recursive: true \}\);/);
+  assert.match(main.slice(candado), /^await tomarCandado\(join\(carpetaDelCandado, "\.instancia\.sock"\)\)/);
 });

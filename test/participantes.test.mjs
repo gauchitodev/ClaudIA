@@ -1,7 +1,6 @@
 import { test, before, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import { prepararBase, esperar, nodosQue, esElCliente } from "./helpers.mjs";
+import { prepararBase, esperar } from "./helpers.mjs";
 import { numeroReciclado, unaLid, unNumero } from "./identidad-escenarios.mjs";
 import { conexion } from "../lib/conexion.js";
 
@@ -210,29 +209,4 @@ test("a quien entra y está en la lista negra lo saco con el grupo de ahora, y a
   }
   const bienvenida = globalThis.enviados.find((e) => /Bienvenid@s/.test(e.msg?.text || ""))?.msg;
   assert.deepEqual([expulsiones, bienvenida?.mentions], [[{ c: chat, ids: [ANOTADO], accion: "remove" }], [OTRO]]);
-});
-
-// main.js hands each event over as it comes, with the client, from the handler of the event itself. Read as code
-// (nodosQue): commented out, it isn't there, and the event's name in the handler doesn't matter.
-test("main.js le pasa a lib/participantes.js cada cambio de participantes, con el cliente", async () => {
-  const LLAMADA = 'CallExpression[callee.property.name="on"][arguments.0.value="group-participants.update"] CallExpression[callee.name="alCambiarParticipantes"]';
-  const loPasa = async (codigo) =>
-    (await nodosQue(LLAMADA, codigo)).some((llamada) => {
-      let manejador = llamada.parent;
-      while (manejador && !manejador.type.includes("Function")) manejador = manejador.parent;
-      const [quien, evento] = llamada.arguments;
-      return manejador?.parent.arguments?.[1] === manejador && esElCliente(quien) && evento?.type === "Identifier" && evento.name === manejador.params[0]?.name;
-    });
-  const en = (manejador, evento = "group-participants.update") => `client.ev.on("${evento}", ${manejador});`;
-  const formas = [
-    en("(evento) => alCambiarParticipantes(client, evento)"),
-    en("async (e) => {\n  await alCambiarParticipantes(client, e);\n}"),
-    `// ${en("(evento) => alCambiarParticipantes(client, evento)")}`,
-    en("(evento) => {\n  // alCambiarParticipantes(client, evento);\n}"),
-    en("(evento) => alCambiarParticipantes(client)"),
-    en("(evento) => setTimeout(() => alCambiarParticipantes(client, evento), 0)"),
-    en("(evento) => alCambiarParticipantes(client, evento)", "messages.upsert"),
-  ];
-  assert.deepEqual(await Promise.all(formas.map(loPasa)), [true, true, false, false, false, false, false]);
-  assert.ok(await loPasa(fs.readFileSync(new URL("../main.js", import.meta.url), "utf8")), "main.js no le pasa el evento a alCambiarParticipantes");
 });

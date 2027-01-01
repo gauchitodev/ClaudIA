@@ -1,10 +1,12 @@
 {
   "name": "claudia",
-  "version": "3.35.2",
+  "version": "3.35.3",
   "main": "start-process.js",
   "type": "module",
   "imports": {
-    "#core": "./core/index.js"
+    "#core": "./core/index.js",
+    "#core/whatsapp": "./core/whatsapp/index.js",
+    "#core/whatsapp/*": "./core/whatsapp/*.js"
   },
   "scripts": {
     "start": "node start-process.js",

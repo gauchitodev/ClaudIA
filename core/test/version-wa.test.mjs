@@ -1,6 +1,6 @@
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { versionDeWhatsApp, _dep } from "../lib/version-wa.js";
+import { versionDeWhatsApp, _dep } from "../whatsapp/version-wa.js";
 
 // The version the bot connects with: WhatsApp's own first. Baileys's number alone got every pairing a 405 the day
 // WhatsApp stopped taking it (2026-12-01).

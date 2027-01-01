@@ -1,5 +1,5 @@
 import { crearDespachador, todosLlevan, CORTAR, cortarTras } from "#core";
-import { smsg, desenvolverStickerConSonido } from "./lib/wa-socket.js";
+import { crearTransporte } from "#core/whatsapp/transporte";
 import { elegirAlAzar } from "./lib/azar.js";
 import { initDataDB, getUser, getChat, getBotSettings, updateUser, syncUserInfo, isCommandBlacklisted } from "./database-functions.js";
 import { POLITICAS } from "./lib/politicas.js";
@@ -9,7 +9,7 @@ import { metadataDe } from "./lib/cache-grupos.js";
 import { atrasoDeLlegada } from "./lib/tiempo.js";
 import { registrarUso } from "./lib/usos.js";
 import { descontarComando } from "./lib/canal.js";
-import { buscarEnGrupo, identidadesDe, esOwnerConfirmado } from "./lib/identidad.js";
+import { identidadesDe, esOwnerConfirmado } from "./lib/identidad.js";
 import { anotarPresencia, anotarCierreDe } from "./lib/inactivos.js";
 import { guardarAtrasado, aplicarAMemoria } from "./lib/memoria-corta.js";
 import txt from "./lib/strings.js";
@@ -22,37 +22,23 @@ import { tocaSaludar, RESPUESTAS_SALUDO } from "./lib/saludos.js";
 import { pluginDeLaColmena } from "./lib/colmena-apps.js";
 import { manejaAlgunGrupo } from "./lib/backup-grupo.js";
 
-// ClaudIA, built on the engine (crearDespachador, core/despachador.js): what each message goes through here, between the engine's stages,
-// in the order written at the end of this file. A step that returns CORTAR stops the message there.
+// ClaudIA, built on the engine (crearDespachador, core/despachador.js): what each message goes through here, between the
+// engine's stages, in the order written at the end of this file. A step that returns CORTAR stops the message there.
 
 // ---------- the messages, as WhatsApp brings them ----------
 
+// The core's (core/whatsapp/transporte.js), with ClaudIA's groups and ClaudIA's people.
+const whatsapp = crearTransporte({ grupos: { metadataDe }, identidad: { identidadesDe }, owners: { esOwnerConfirmado } });
+
 const transporte = {
+  ...whatsapp.transporte,
   recibir(client, crudo) {
-    desenvolverStickerConSonido(crudo.message); // a sticker with sound, a sticker like any other from here on
     // What the message is a piece of (a photo of an album, the HD copy of a photo) is in its messageContextInfo, which
-    // pushMessage takes off the message right below, before any hook gets to see it (lib/wa-socket.js): read first, for
-    // the anti-flood, which counts an album as one message (lib/antiflood.js).
+    // is taken off the message right below, before any hook gets to see it (pushMessage, core/whatsapp/wa-socket.js):
+    // read first, for the anti-flood, which counts an album as one message (lib/antiflood.js).
     const pieza = piezaDe(crudo.message);
     if (pieza) crudo._pieza = pieza;
-    client.pushMessage(crudo).catch(console.error);
-  },
-  normalizar: smsg,
-  // Measured at arrival, not now: waiting behind the rest of its batch doesn't make a message stale.
-  atraso: atrasoDeLlegada,
-  // From while the bot was offline.
-  deAntes: (m) => m._upsertType === "append",
-  // Someone who's neither a LID nor a number (Meta AI writes as …@bot) has no row to keep it under: by "" getUser found
-  // someone else's, one without a number, and every answer of Meta AI went to their message count. A group notice goes
-  // on without one, and without a row for anybody: Baileys keys it by whoever acted (Socket/messages-recv.js), which a
-  // notice may not name (a join request names the one asking inside it), and cut here, plugins/_detect-events.js didn't
-  // turn away whoever on the blacklist asked to join.
-  esAviso: (m) => Boolean(m.messageStubType),
-  // The stored metadata may be stale. Before rejecting, ask WhatsApp; the cache keeps the answer, so the next command
-  // doesn't ask again.
-  async botEsAdmin({ client, m }) {
-    const fresca = await metadataDe(client, m.chat, { fresca: true });
-    return buscarEnGrupo(fresca?.participants, { lid: client.user.lid, jid: client.user.jid })?.admin;
+    whatsapp.transporte.recibir(client, crudo);
   },
 };
 
@@ -63,22 +49,13 @@ function datosDe({ client, m }) {
   return { user: getUser(m.sender, m.chat) || { inGroup: {} }, chat: getChat(m.chat), botSettings: getBotSettings(client.user.lid) };
 }
 
-async function quienEs({ client, m }) {
-  const groupMetadata = (m.isGroup ? await metadataDe(client, m.chat) : {}) || {};
-  const participants = (m.isGroup ? groupMetadata.participants : []) || [];
-  // Whoever wrote, and the bot, by either identity (lib/identidad.js): a group that lists people by number names them
-  // by it, and the message may bring their LID.
-  const userSender = (m.isGroup ? identidadesDe([m.sender, m.senderJid], participants).participante : {}) || {};
-  const bot = (m.isGroup ? buscarEnGrupo(participants, { lid: client.user.lid, jid: client.user.jid }) : {}) || {};
-  // By the number the message brings, or by the LID WhatsApp says has an owner's number (lib/identidad.js), so the owner
-  // is recognized when the message only carries their LID, and nobody else is for having the number on a row.
-  const isOwner = m.fromMe || esOwnerConfirmado([m.senderJid, m.sender]);
-  const isRAdmin = userSender?.admin === "superadmin" || false;
-  const isWaAdmin = isRAdmin || userSender?.admin === "admin" || false;
+async function quienEs(c) {
+  const quien = await whatsapp.quienEs(c);
+  const { isOwner, isWaAdmin, participants } = quien;
   // Per-group bot roles (.adminbot / .moderador): the bot admin counts as admin and the moderator only as mod. WhatsApp
   // admins and the owner get both without needing a role.
-  const { rol: rolBot, isAdmin, isMod } = permisosDe(m.chat, m.sender, { esOwner: isOwner, esAdminWhatsApp: isWaAdmin, participants });
-  return { groupMetadata, participants, isOwner, isRAdmin, isWaAdmin, rolBot, isAdmin, isMod, isBotAdmin: !m.isGroup || bot?.admin || false };
+  const { rol: rolBot, isAdmin, isMod } = permisosDe(c.m.chat, c.m.sender, { esOwner: isOwner, esAdminWhatsApp: isWaAdmin, participants });
+  return { ...quien, rolBot, isAdmin, isMod };
 }
 
 // ---------- the bot switched off, banned or silent in the group ----------
@@ -276,7 +253,7 @@ const atender = crearDespachador({
   envolver,
 });
 
-// Handles an incoming message from msgQueue in main.js
+// Handles an incoming message, as main.js hands it over.
 export async function handleMessage(nMsg) {
   return atender(this, nMsg);
 }

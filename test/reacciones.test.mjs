@@ -1,7 +1,6 @@
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
-import fs from "fs";
-import { prepararBase, G, nodosQue, recorreElEvento, esElCliente } from "./helpers.mjs";
+import { prepararBase, G } from "./helpers.mjs";
 import { conexion } from "../lib/conexion.js";
 
 // Reactions (lib/reacciones.js): "received" and UruCoins for whoever wrote the message, "given" and UruCoins for
@@ -84,14 +83,6 @@ test("lo que Claudia juntó antes no la pone en .baltop, en el ranking ni en los
   assert.deepEqual(F.totalEnCirculacion(C), { total: 100, personas: 1 });
   assert.deepEqual(F.obtenerRankingMensual(C, mes).masVotado, [{ usuario: "111@lid", recibidas: 1 }]);
   assert.equal(F.puestoRankingMensual(mes, C, "111@lid").puesto, 1);
-});
-
-// Each reaction the event brings, with the client. Read as code (nodosQue): read as text, the call passed commented
-// out, and broke on a renamed variable.
-test("main.js cuenta las reacciones con lib/reacciones.js", async () => {
-  const main = fs.readFileSync(new URL("../main.js", import.meta.url), "utf8");
-  const llamadas = await nodosQue('CallExpression[callee.property.name="on"][arguments.0.value="messages.reaction"] CallExpression[callee.name="contarReaccion"]', main);
-  assert.ok(llamadas.some((llamada) => esElCliente(llamada.arguments[0]) && recorreElEvento(llamada)), "main.js no le pasa cada reacción a contarReaccion");
 });
 
 // It said "1 reacciones", and tagged everyone on it: .baltop and .timba already went by name.

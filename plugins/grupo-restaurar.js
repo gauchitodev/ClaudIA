@@ -1,5 +1,5 @@
 import fs from "fs";
-import { downloadContentFromMessage } from "@whiskeysockets/baileys";
+import { downloadContentFromMessage } from "#core/whatsapp/baileys";
 import { getChat } from "../database-functions.js";
 import { respaldarAntesDe, tamano } from "../lib/backup.js";
 import { enviarBackup, quienPuede } from "../lib/backup-grupo.js";

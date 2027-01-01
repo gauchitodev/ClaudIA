@@ -1,12 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fs from "fs";
-import os from "os";
-import path from "path";
-import { spawn } from "child_process";
-import { tomarCandado } from "../lib/instancia.js";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawn } from "node:child_process";
+import { tomarCandado } from "../whatsapp/instancia.js";
 
-// One bot per folder (lib/instancia.js): two processes with the same session took it from each other for ever (440).
+// One bot per folder (instancia.js): two processes with the same session took it from each other for ever (440).
 // The lock is a unix socket the system lets go of however the process ends, kill -9 included.
 
 const carpeta = () => fs.mkdtempSync(path.join(os.tmpdir(), "claudia-instancia-"));
@@ -35,7 +35,7 @@ test("una sola Claudia por carpeta: la segunda ve a la primera, y suelto se toma
 
 test("el candado de un proceso vivo se respeta, y el de uno matado con kill -9 se toma", async () => {
   const ruta = path.join(carpeta(), ".instancia.sock");
-  const modulo = new URL("../lib/instancia.js", import.meta.url).href;
+  const modulo = new URL("../whatsapp/instancia.js", import.meta.url).href;
   const hijo = spawn(process.execPath, ["--input-type=module", "-e", `const { tomarCandado } = await import(${JSON.stringify(modulo)}); const r = await tomarCandado(${JSON.stringify(ruta)}); console.log(r.ok ? "tomado" : "no"); setInterval(() => {}, 1000);`], { stdio: ["ignore", "pipe", "inherit"] });
   try {
     await new Promise((listo, fallo) => {
@@ -51,15 +51,4 @@ test("el candado de un proceso vivo se respeta, y el de uno matado con kill -9 s
   assert.equal(despues.ok, true);
   assert.equal(despues.sinCandado, undefined);
   await despues.soltar();
-});
-
-// main.js can't be run in a test (it connects): its source is read. The lock is taken before anything connects.
-test("consistencia: main.js toma el candado antes de conectarse, y sin él no arranca", () => {
-  const main = fs.readFileSync(new URL("../main.js", import.meta.url), "utf8");
-  const [candado, conexion] = [main.indexOf("await tomarCandado("), main.indexOf("\nstartBot();")];
-  assert.ok(candado > 0 && candado < conexion, "tomarCandado va antes que startBot()");
-  assert.match(main.slice(candado, conexion), /if \(!candado\.ok\) \{[\s\S]*?process\.exit\(1\);/);
-  // In database/, made before: in Docker the bot can't write to its own folder, and the lock was never taken.
-  assert.match(main.slice(0, candado), /const carpetaDelCandado = join\(import\.meta\.dirname, "database"\);\s*mkdirSync\(carpetaDelCandado, \{ recursive: true \}\);/);
-  assert.match(main.slice(candado), /^await tomarCandado\(join\(carpetaDelCandado, "\.instancia\.sock"\)\)/);
 });

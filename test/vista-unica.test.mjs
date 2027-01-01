@@ -9,7 +9,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { proto } from "@whiskeysockets/baileys";
 import { serialize, smsg } from "../lib/wa-socket.js";
-import { esVistaUnica, esVistaUnicaRecibida } from "../lib/vista-unica.js";
+import { esVistaUnicaRecibida } from "../lib/vista-unica.js";
 import { G } from "./helpers.mjs";
 
 serialize();
@@ -84,26 +84,6 @@ async function correr(P, m, c, permisos = {}) {
   }
   return errores;
 }
-
-test("esVistaUnica: reconoce todos los formatos, también decodificados, y nada más", () => {
-  for (const [nombre, citado] of Object.entries(FORMATOS)) {
-    assert.equal(esVistaUnica(citado), true, `${nombre} (objeto plano)`);
-    assert.equal(esVistaUnica(decodificado(citado)), true, `${nombre} (decodificado)`);
-  }
-  // A decoded photo carries viewOnceMessage on its prototype, as null: only its own fields may count.
-  const fotoNormal = decodificado(foto());
-  assert.ok("viewOnceMessage" in fotoNormal, "el prototipo del protobuf ya no trae todos los campos: esta prueba dejó de cubrir esa trampa");
-  assert.equal(esVistaUnica(fotoNormal), false, "foto normal (decodificada)");
-  assert.equal(esVistaUnica(foto()), false, "foto normal");
-  assert.equal(esVistaUnica({ conversation: "hola" }), false);
-  assert.equal(esVistaUnica(decodificado({ extendedTextMessage: { text: "hola" } })), false);
-  assert.equal(esVistaUnica(null), false);
-  assert.equal(esVistaUnica(undefined), false);
-  // A photo that replied to a view-once isn't one: contextInfo is never searched.
-  const respondeAUno = { imageMessage: { ...foto().imageMessage, contextInfo: { quotedMessage: FORMATOS.V1 } } };
-  assert.equal(esVistaUnica(respondeAUno), false);
-  assert.equal(esVistaUnica(decodificado(respondeAUno)), false);
-});
 
 test(".r: el ver una vez ajeno lo recuperan el autor, los admins y el owner; nadie más, en ningún formato", async () => {
   const R = plugins["recuperar-vista-unica"];

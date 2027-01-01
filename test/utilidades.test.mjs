@@ -2,7 +2,7 @@ import { test, before } from "node:test";
 import assert from "node:assert/strict";
 import fs from "fs";
 import path from "path";
-import { prepararBase, G, ultimoEnviado, nodosQue, manejadorDe, dentroDe } from "./helpers.mjs";
+import { prepararBase, G, ultimoEnviado } from "./helpers.mjs";
 import { estadoDe } from "../lib/estado-de-plugins.js";
 import { configuracion } from "../lib/configuracion.js";
 import { conexion } from "../lib/conexion.js";
@@ -692,43 +692,6 @@ test("el .s no manda nada cuando la descarga del archivo viene vacía, y el log 
 });
 
 
-// ---------- how late a message arrived (the 60-second filter in handle-message) ----------
-// The age used to be measured when the message got processed. A batch goes one message at a time and every reply
-// waits its turn in the queue, so the last command of a busy batch could pass the 60 s mark while waiting and be
-// dropped without a word.
-
-test("atraso: se mide contra la llegada, no contra cuándo se procesa", async () => {
-  const { atrasoDeLlegada } = await import("../lib/tiempo.js");
-  const enviado = 1_800_000_000; // seconds, like messageTimestamp
-  const llegada = enviado * 1000 + 2000; // it reached the bot 2 s after it was sent
-  const m = { messageTimestamp: enviado, _llegada: llegada };
-  // Processed 90 s later, after the rest of its batch: its age is still the 2 s it took to arrive.
-  assert.equal(atrasoDeLlegada(m, llegada + 90_000), 2);
-  assert.equal(atrasoDeLlegada({ messageTimestamp: enviado }, llegada + 90_000), 92, "sin marca de llegada mide contra ahora, como antes");
-
-  // What the filter is for: a message delivered late, because the bot was offline, is still stale.
-  assert.ok(atrasoDeLlegada({ messageTimestamp: enviado, _llegada: (enviado + 300) * 1000 }) > 60);
-  // The timestamp may come as a protobuf Long, and a message with none isn't dropped.
-  assert.equal(atrasoDeLlegada({ messageTimestamp: { toNumber: () => enviado }, _llegada: llegada }), 2);
-  assert.equal(atrasoDeLlegada({ _llegada: llegada }), 0);
-});
-
-// Read as code (nodosQue): the time taken once for the whole batch, in the handler and not for each message, and put on
-// each message inside procesarTanda's callback; and handle-message dropping, as a sign of life, what came over 60 s
-// late. Read as text, commented out it passed, and a renamed variable broke it.
-test("atraso: main.js marca la llegada de cada tanda", async () => {
-  const { fileURLToPath } = await import("url");
-  const raiz = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-  const main = fs.readFileSync(path.join(raiz, "main.js"), "utf8");
-  const nodos = await nodosQue('CallExpression[callee.property.name="on"][arguments.0.value="messages.upsert"] CallExpression[callee.name="procesarTanda"], AssignmentExpression[left.property.name="_llegada"]', main);
-  const tanda = nodos.find((n) => n.type === "CallExpression");
-  const porMensaje = tanda?.arguments[1];
-  const declaradas = (manejadorDe(tanda)?.body.body || []).flatMap((s) => (s.type === "VariableDeclaration" ? s.declarations : []));
-  const llegada = declaradas.find((d) => d.init?.callee?.object?.name === "Date" && d.init.callee.property?.name === "now")?.id.name;
-  const marca = nodos.find((n) => n.type === "AssignmentExpression" && n.right.name === llegada && n.left.object?.name === porMensaje?.params[0]?.name);
-  assert.ok(llegada && marca && dentroDe(marca, porMensaje), "main.js dejó de marcar cuándo llegó la tanda");
-});
-
 test("consistencia: ningún plugin deja archivos multimedia en la raíz del repo", async () => {
   // .toimg wrote its temporary .webp and .jpg next to the code: a conversion cut short left someone's sticker there,
   // one "git add ." away from a commit, since .gitignore only covers tmp/ and database/. A merge that brings back an
@@ -758,17 +721,6 @@ test("las pausas de los plugins esperan de verdad fuera de los tests", async () 
 });
 
 // ---------- tanda 5d: files and the owner's commands ----------
-
-// A link that didn't answer with the file went out as a ".bin" with the error page inside, and a failed sticker as an
-// empty ".bin". sendFile throws now (lib/wa-socket.js); its whole run is checked with Baileys mocked out in the audit.
-test("sendFile: un 404, un archivo vacío o el error de un sticker no salen como .bin", async () => {
-  const { motivoSinArchivo } = await import("../lib/wa-socket.js");
-  assert.equal(motivoSinArchivo({ res: { ok: false, status: 404 }, data: Buffer.from("<html>404</html>") }), "no se pudo bajar el archivo (HTTP 404)");
-  assert.equal(motivoSinArchivo({ data: Buffer.alloc(0) }), "no hay archivo para mandar");
-  assert.equal(motivoSinArchivo({ res: { ok: true, status: 200 }, data: Buffer.from([0xff, 0xd8, 0xff]) }), null);
-  const fuente = fs.readFileSync(new URL("../lib/wa-socket.js", import.meta.url), "utf8");
-  assert.match(fuente, /sendFile: \{\s*async value\([^)]*\) \{[\s\S]{0,400}if \(path instanceof Error\) throw path;[\s\S]{0,200}const motivo = motivoSinArchivo\(type\);/);
-});
 
 test("con imagen: si la imagen no llega, manda el texto igual, y sin imagen ni la intenta", async () => {
   const { mandarConImagen } = await import("../lib/con-imagen.js");

@@ -282,7 +282,7 @@ El registro va entero: lo último que escribió en la consola, hasta 500 KB (una
 
 ## El core
 
-`core/` es el motor del bot (comandos, permisos, hooks y plugins), armado para poder irse a un repo propio: no importa nada de ClaudIA, y ClaudIA lo usa por su nombre, `#core`. Cómo se arma un bot con él y cómo se separa está en [core/README.md](core/README.md).
+`core/` es el núcleo del bot: la conexión con WhatsApp y el motor (comandos, permisos, hooks y plugins). Está armado para poder irse a un repo propio: no importa nada de ClaudIA, y ClaudIA lo usa por su nombre, `#core`. Cómo se arma un bot con él y cómo se separa está en [core/README.md](core/README.md).
 
 ## Entrenar el detector de intención
 

@@ -1,4 +1,4 @@
-import { S_WHATSAPP_NET } from "@whiskeysockets/baileys";
+import { S_WHATSAPP_NET } from "#core/whatsapp/baileys";
 import { duracion, enviadoEn } from "../lib/tiempo.js";
 import { conexion } from "../lib/conexion.js";
 

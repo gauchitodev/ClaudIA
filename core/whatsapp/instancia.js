@@ -3,13 +3,13 @@
 // (440), which reconnected 5 s later and closed the first, for ever, with both answering the same messages and running
 // the same scheduled tasks (announcements and payments twice) on the same database.
 //
-// The lock is a unix socket in the bot's database/, listened on while the bot runs: the system lets go of it when the
+// The lock is a unix socket in a folder of the bot's, listened on while the bot runs: the system lets go of it when the
 // process ends, however it ends (a kill -9 or Android dropping it included), and a file left behind by one that died is
 // told apart because nobody answers there. Whoever answers says its pid. When the lock can't be had for any other
 // reason (the system doesn't allow the socket, the path is too long), the bot starts all the same, with a warning: a
 // lock that kept it from starting would be worse than the risk it covers.
-import net from "net";
-import fs from "fs";
+import net from "node:net";
+import fs from "node:fs";
 
 export const _dep = { pid: () => process.pid };
 

@@ -1,4 +1,5 @@
 import { parsearComando, pareceComando, esComando, PREFIJOS } from "./comandos.js";
+import { soloConocidos } from "./conocidos.js";
 import { hooksEnOrden, losQueAtienden } from "./registro.js";
 
 // The engine: a message in; out of it, the hooks that see it and the command it runs. It knows nothing of WhatsApp, of
@@ -32,13 +33,6 @@ const TRANSPORTE = ["recibir", "normalizar", "atraso", "deAntes", "esAviso", "bo
 const ETAPAS = ["alLlegar", "conDatos", "conPermisos", "trasModeracion", "antesDelComando", "conComando"];
 const AL = ["descartar", "noExiste", "correr"];
 
-// A name the core doesn't know stops the bot as it starts. Let through, a stage with a typo, or with the name it had in
-// another version of the core, would leave its steps out without a word, and those keep the muted and the banned quiet.
-function soloConocidos(donde, dado, conocidos) {
-  const raros = Object.keys(dado).filter((nombre) => !conocidos.includes(nombre));
-  if (raros.length) throw new Error(`crearDespachador no conoce ${raros.map((nombre) => `«${nombre}»`).join(", ")} en ${donde}. Lo que recibe: ${conocidos.join(", ")}.`);
-}
-
 // A bot's dispatcher: atender(client, message).
 //   registro    its plugins (crearRegistro).
 //   transporte  { recibir, normalizar, atraso, deAntes, esAviso, botEsAdmin }: the messages as their network brings them.
@@ -70,10 +64,10 @@ export function crearDespachador(opciones) {
     al = {},
     envolver = (c, hacer) => hacer(),
   } = opciones;
-  soloConocidos("sus opciones", opciones, OPCIONES);
-  soloConocidos("transporte", transporte, TRANSPORTE);
-  soloConocidos("pasos", pasos, ETAPAS);
-  soloConocidos("al", al, AL);
+  soloConocidos("crearDespachador", "sus opciones", opciones, OPCIONES);
+  soloConocidos("crearDespachador", "transporte", transporte, TRANSPORTE);
+  soloConocidos("crearDespachador", "pasos", pasos, ETAPAS);
+  soloConocidos("crearDespachador", "al", al, AL);
   const leer = () => ({ prefijos, plugins: registro.plugins });
 
   // The steps of a stage, one after another: true once one stops the message (or a promise of it), false otherwise.

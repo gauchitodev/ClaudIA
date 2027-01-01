@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { esperaReconexion, seRinde, contarRechazo, frenaPorRechazo, hayRed, esRuidoSignal, callarRuidoSignal, RECONEXION, _dep } from "../lib/reconexion.js";
-import * as R from "../lib/reconexion.js";
+import { esperaReconexion, seRinde, contarRechazo, frenaPorRechazo, hayRed, esRuidoSignal, callarRuidoSignal, RECONEXION, _dep } from "../whatsapp/reconexion.js";
+import * as R from "../whatsapp/reconexion.js";
 
 test("la espera crece de a 5 s y no pasa del minuto", () => {
   assert.equal(esperaReconexion(1), 5000);
@@ -72,6 +72,4 @@ test("tras un 440 (otra conexión con la misma sesión) espera cinco minutos; tr
   assert.equal(R.esperaTrasCierre(30, 440), 5 * 60 * 1000);
   assert.equal(R.esperaTrasCierre(1, 428), R.esperaReconexion(1));
   assert.equal(R.esperaTrasCierre(3, "desconocido"), R.esperaReconexion(3));
-  const main = (await import("fs")).readFileSync(new URL("../main.js", import.meta.url), "utf8");
-  assert.match(main, /const espera = esperaTrasCierre\(intentosReconexion, codigo\);/, "main.js la usa");
 });

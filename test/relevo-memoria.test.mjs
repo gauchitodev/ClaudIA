@@ -168,7 +168,7 @@ test("relevo: el supervisor no se cae con mensajes rotos ni con una respuesta qu
 
 test("relevo: main.js recupera la memoria antes de la base, las tareas, los plugins y la conexión", async () => {
   const fuente = fs.readFileSync(path.join(RAIZ, "main.js"), "utf8");
-  const nombres = ["recuperarMemoria", "loadDatabase", "instalarDevolucionAlCerrar", "iniciarPendientes", "iniciarTareasProgramadas", "loadPlugins", "startBot"];
+  const nombres = ["recuperarMemoria", "loadDatabase", "instalarDevolucionAlCerrar", "iniciarPendientes", "iniciarTareasProgramadas", "loadPlugins", "conectar"];
   const nodos = await nodosQue(`Program > :matches(ExpressionStatement, VariableDeclaration) CallExpression[callee.name=/^(${nombres.join("|")})$/]`, fuente);
   const donde = (nombre) => nodos.filter((n) => n.callee.name === nombre).map((n) => n.range[0]);
   for (const nombre of nombres) assert.ok(donde(nombre).length, `main.js ya no llama a ${nombre} al arrancar`);

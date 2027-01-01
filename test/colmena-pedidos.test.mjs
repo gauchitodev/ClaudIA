@@ -1593,7 +1593,7 @@ test("registro: lo que podría ser una clave no se guarda: objetos sin sus clave
     return R.ultimasLineas(1)[0].slice(17);
   };
   try {
-    // What libsignal prints of a session, were it to get past lib/reconexion.js.
+    // What libsignal prints of a session, were it to get past the core (callarRuidoSignal).
     const sesion = { registrationId: 123456789, currentRatchet: { rootKey: Buffer.alloc(32, 7), ephemeralKeyPair: { privKey: Buffer.alloc(32, 1) } }, indexInfo: { baseKey: Buffer.alloc(33, 2) }, _chains: { "BWx5AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=": { chainKey: { key: Buffer.alloc(32) } } } };
     assert.equal(guardado("Closing session:", sesion), "Closing session: { registrationId: '[oculto]', currentRatchet: { rootKey: <Buffer>, ephemeralKeyPair: [Object] }, indexInfo: { baseKey: <Buffer> }, _chains: { '[oculto]': [Object] } }");
     assert.equal(guardado("mandé a 59899123456@s.whatsapp.net y a 123456789012345@lid con la clave AIzaSy-clave-corta"), "mandé a …456@s.whatsapp.net y a …345@lid con la clave [oculto]");
