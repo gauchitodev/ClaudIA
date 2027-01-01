@@ -115,6 +115,27 @@ test(".ap 5: aprueba solo los primeros y dice cuántos quedan; con muchos, avisa
   assert.deepEqual(textos(), ["⏳ Hay 8 pedidos: apruebo los primeros 6 de a uno, con unos segundos entre cada uno. Te aviso cuando termine.", "✅ Aprobé 6 pedidos. Quedan 2 pendientes: .ap para seguir."]);
 });
 
+// Counting only the approvals WhatsApp confirmed, .ap 1 went on through the whole list, and let everyone in.
+test(".ap 1: si WhatsApp no dice cómo le fue a uno, cuenta para el tope: no entra nadie de más", async (t) => {
+  const malo = pedido(7);
+  F.addToBlacklist(malo.phone_number, "spam", ADMIN, G);
+  t.after(() => F.removeFromBlacklist(malo.phone_number, G));
+  for (const nada of [[], undefined, [{ jid: pedido(1).jid }]]) {
+    respuesta = () => nada;
+    pendientes = [1, 2, 3].map(pedido);
+    limpiar();
+    await ap("1");
+    assert.deepEqual([llamadas.length, textos()], [1, ["No sé si aprobé a alguien: 1 quedó en duda, WhatsApp no me dijo si entró (fijate con .pendientes). Quedan 2 pendientes: .ap para seguir."]]);
+  }
+  // one in doubt among others, and a rejection in doubt, which lets nobody in and doesn't count
+  respuesta = (ids) => ([malo.jid, pedido(2).jid].includes(ids[0]) ? [] : ids.map((jid) => ({ status: "200", jid })));
+  pendientes = [malo, ...[1, 2, 3, 4].map(pedido)];
+  limpiar();
+  await ap("3");
+  assert.deepEqual(llamadas.map(([ids]) => ids[0]), [malo, ...[1, 2, 3].map(pedido)].map((p) => p.jid));
+  assert.deepEqual(textos(), ["✅ Aprobé 2 pedidos. 2 quedaron en duda, WhatsApp no me dijo si entraron (fijate con .pendientes). Queda 1 pendiente: .ap para seguir."]);
+});
+
 test(".ap: a quien está en la lista negra lo rechaza en vez de aprobarlo, y no cuenta para el tope", async (t) => {
   const malo = pedido(7);
   F.addToBlacklist(malo.phone_number, "spam", ADMIN, G);
@@ -143,12 +164,12 @@ test(".ap: lee la respuesta de cada uno, y si WhatsApp deja de contestar corta y
   await ap();
   assert.deepEqual(textos(), ["✅ Aprobé 2 pedidos. 1 no se pudo aprobar: WhatsApp contestó 409 (puede que ya no estuviera pendiente)."]);
   assert.deepEqual(reacciones, ["⏳", "✅"]);
-  // an empty answer isn't an approval either
+  // an empty answer says neither that they're in nor that they aren't
   respuesta = () => [];
   pendientes = [pedido(1), pedido(2)];
   limpiar();
   await ap();
-  assert.deepEqual(textos(), ["No aprobé a nadie: 2 no se pudieron aprobar: WhatsApp contestó sin respuesta (puede que ya no estuvieran pendientes)."]);
+  assert.deepEqual(textos(), ["No sé si aprobé a alguien: 2 quedaron en duda, WhatsApp no me dijo si entraron (fijate con .pendientes)."]);
   // the socket stops answering at the second one: the run stops there, the rest stays pending
   respuesta = (ids) => {
     if (ids[0] === pedido(2).jid) throw new Error("Timed Out");
