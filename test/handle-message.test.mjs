@@ -1175,7 +1175,7 @@ test("lo atrasado entra en la memoria con la hora en que se mandó, sin pasar po
   const entrada = contextoChat.get(TARDE).find((e) => e.id === atrasado.id);
   assert.equal(entrada.fecha, enviado * 1000);
   assert.equal(entrada.nombre, "Beto");
-  const { fueComando } = await import("../lib/contexto-chat.js");
+  const { fueComando } = await import("../lib/comandos.js");
   assert.deepEqual(contextoChat.get(TARDE).map(fueComando), [false, true, false]);
   assert.deepEqual([oyeron, corrieron, globalThis.enviados.length], [["ya volviste?"], [], 0], "ningún hook lo vio, nada corrió, nada se mandó");
 });

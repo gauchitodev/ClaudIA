@@ -10,7 +10,7 @@ import { configuracion } from "../lib/configuracion.js";
 import { estadoDe } from "../lib/estado-de-plugins.js";
 import { cargados } from "../lib/plugins-cargados.js";
 
-let F, CC, H, Adj, MC, J, Q, T, S, E, RITMO, AutoIA, IA, MemoriaCorta;
+let F, CC, fueComando, H, Adj, MC, J, Q, T, S, E, RITMO, AutoIA, IA, MemoriaCorta;
 const prompts = []; // what Claudia asked the AI
 let respuesta = { comando: "ninguno", respuesta: "Dale." };
 const descripciones = new Map(); // sha -> what the AI saw in that sticker
@@ -40,6 +40,7 @@ before(async () => {
     return { ok: true, status: 200, json: async () => ({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify(respuesta) }] } }] }) };
   };
   CC = await import("../lib/contexto-chat.js");
+  ({ fueComando } = await import("../lib/comandos.js"));
   H = await import("../lib/hilo.js");
   Adj = await import("../lib/adjuntos.js");
   MC = await import("../lib/memoria-corta.js");
@@ -206,7 +207,7 @@ test("memoria corta: una foto, un sticker, un audio o un archivo quedan por su m
   try {
     const comando = await llega({ message: { imageMessage: { caption: ".s" } }, text: ".s", mtype: "imageMessage" });
     assert.deepEqual([comando.texto, comando.comando], ["📷 (foto) .s", true]);
-    assert.equal(CC.fueComando(comando), true);
+    assert.equal(fueComando(comando), true);
   } finally {
     cargados.plugins = reales;
   }
@@ -323,7 +324,7 @@ test("memoria: lo nuevo de cada mensaje pasa a la copia, y una copia de antes se
   const [foto, salida] = CC.contextoChat.get(deAntes.chats[0][0]);
   assert.equal(H.esLegible(foto), false);
   assert.equal(H.seCita(foto), false);
-  assert.equal(CC.fueComando(salida), true);
+  assert.equal(fueComando(salida), true);
 });
 
 // ---------- how it's written ----------
@@ -481,10 +482,10 @@ test("hilo: catorce líneas de charla y, entre ellas, los últimos comandos con 
   guardar(chat, "Ana", "y ahora qué", 2, {}, ahora);
 
   const entradas = H.entradasDelHilo(chat);
-  const charla = entradas.filter((e) => !CC.fueComando(e)).map((e) => e.texto);
+  const charla = entradas.filter((e) => !fueComando(e)).map((e) => e.texto);
   assert.equal(charla.length, CC.MEMORIA_CORTA.EN_CONTEXTO);
   assert.deepEqual([charla[0], charla.at(-1)], ["charla 7", "y ahora qué"], "los comandos ya no le sacan líneas a la charla");
-  assert.deepEqual(entradas.filter((e) => CC.fueComando(e)).map((e) => e.id), ["CMD3", "SAL3", "CMD4", "SAL4", "CMD5", "SAL5"], "los últimos seis, en su lugar");
+  assert.deepEqual(entradas.filter((e) => fueComando(e)).map((e) => e.id), ["CMD3", "SAL3", "CMD4", "SAL4", "CMD5", "SAL5"], "los últimos seis, en su lugar");
   assert.deepEqual(entradas.map((e) => e.fecha), [...entradas.map((e) => e.fecha)].sort((a, b) => a - b), "todo en el orden en que pasó");
 
   // Up to the message being answered, which goes apart.

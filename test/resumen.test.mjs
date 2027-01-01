@@ -227,21 +227,23 @@ test("un mensaje que arranca con una mención entra; un comando no", async () =>
   await pedir();
   assert.match(pedidos[0], /Beto: @59899123456 vení que te cuento/);
   assert.doesNotMatch(pedidos[0], /\.resumen 3|Beto: @resumen/);
-  assert.equal(CC.esComando("@59899123456 hola"), false);
-  assert.equal(CC.esComando("@resumen"), true);
-  assert.equal(CC.esComando(".cualquiercosa"), true);
+  const { esComando } = await import("../lib/comandos.js");
+  assert.equal(esComando("@59899123456 hola"), false);
+  assert.equal(esComando("@resumen"), true);
+  assert.equal(esComando(".cualquiercosa"), true);
 });
 
 // The mark is looked at again when someone edits: a message edited into a command leaves .resumen, as it did when the
 // text was all there was to go by.
 test("una edición vuelve a mirar si el mensaje es un comando", async () => {
+  const { fueComando } = await import("../lib/comandos.js");
   const MemoriaCorta = (await import("../plugins/_memoria-corta.js")).default;
   const base = { chat: C, isGroup: true, sender: "555@lid", pushName: "Ana", mentionedJid: [] };
   await MemoriaCorta.before({ ...base, text: "hola gente", key: { id: "ED1", participant: "555@lid" } }, { user: {} });
   const entrada = () => CC.contextoChat.get(C).find((e) => e.id === "ED1");
-  assert.equal(CC.fueComando(entrada()), false);
+  assert.equal(fueComando(entrada()), false);
   await MemoriaCorta.before({ ...base, text: "", message: { protocolMessage: { type: 14, key: { id: "ED1" }, editedMessage: { conversation: ".menu" } } }, key: { id: "ED2", participant: "555@lid" } }, { user: {} });
-  assert.equal(CC.fueComando(entrada()), true);
+  assert.equal(fueComando(entrada()), true);
 });
 
 // The memory keeps the mentions as names, and "@Sol ¿venís…?" read as "@" and the command .sol: what someone said to

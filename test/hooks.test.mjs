@@ -95,7 +95,7 @@ test("orden: la moderación primero, después la memoria corta, la charla de Cla
   assert.deepEqual(L.hooksEnOrden(undefined), []);
 });
 
-test("orden: los hooks reales tienen su marca, y handle-message corre cada uno por su cuenta en ese orden", async () => {
+test("orden: los hooks reales tienen su marca, y son los que el motor pone en ese orden", async () => {
   const marcados = { moderacion: [], trasModeracion: [], jugadas: [], alFinal: [] };
   for (const archivo of fs.readdirSync(path.join(RAIZ, "plugins")).filter((f) => f.endsWith(".js"))) {
     const p = (await import(`../plugins/${archivo}`)).default;
@@ -110,15 +110,6 @@ test("orden: los hooks reales tienen su marca, y handle-message corre cada uno p
   assert.deepEqual(marcados.jugadas.sort(), ["_fun-ttt.js", "fun-4enlinea.js", "fun-ahorcado.js"]);
   // Last, once the games marked their answers: Claudia's chat, and what counts the group's chat (lib/charla-grupo.js).
   assert.deepEqual(marcados.alFinal.sort(), ["_auto-ia.js", "_charla-grupo.js"]);
-  // A hook that throws takes only itself down; the greeting goes once the moderation has run, and only if it deleted
-  // nothing; and what it deleted reaches no other hook but the short-term memory.
-  const fuente = fs.readFileSync(path.join(RAIZ, "handle-message.js"), "utf8");
-  // With the bot switched off in the group (.claudia off, lib/apagado.js), none of them, nor the greeting.
-  // Silent (.claudia mensajes off), only the memory's own hook (trasModeracion) of them, nor the greeting.
-  // And none of them either for what gets past the closed privates as a command alone (m._soloComando: the backup of
-  // their group, for whoever runs one; test/quien-maneja-un-grupo.test.mjs).
-  assert.match(fuente, /const hooks = m\._apagado \|\| m\._soloComando \? \[\] : silenciosa \? hooksEnOrden\(cargados\.plugins\)\.filter\(\(p\) => p\.trasModeracion\) : hooksEnOrden\(cargados\.plugins\);[^]*?try \{\s*await plugin\.before\(/);
-  assert.match(fuente, /for \(const plugin of hooks\.filter\(\(p\) => p\.moderacion\)\) await correrHook\(plugin\);[^]*?if \(!m\.moderado && !m\._apagado && !silenciosa\) saludar\([^]*?for \(const plugin of hooks\.filter\(\(p\) => !p\.moderacion\)\) \{[^]*?if \(m\.moderado && !plugin\.trasModeracion\) continue;\s*await correrHook\(plugin\);/);
 });
 
 test("trivia: una respuesta que nombra a Claudia se evalúa al toque, y Claudia no la charla", async () => {

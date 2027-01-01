@@ -108,6 +108,10 @@ const ADIVINAN_DE_MANO_EN_MANO = {
 };
 const DEL_CODIGO = [...BASE_A_ESCONDIDAS, ...IDENTIDAD_DE_UNA_FILA, ADIVINAN_DE_MANO_EN_MANO, RUTA_CON_ESCAPES];
 const DE_LA_BASE = { regex: "(^|/)database-functions\\.js$", importNames: SOLO_IDENTIDAD, message: PREGUNTALE_A_IDENTIDAD };
+// The core (core/) takes nothing from outside it: no feature, no database, no WhatsApp and no package, only Node's own
+// modules. What ClaudIA is gets there through what it's handed. And the rest takes it as if it were already a package.
+const DEL_CORE = (propios) => ({ regex: `^(?!node:|${propios}[a-z-]+\\.js$)`, message: "core/ imports only from core/ and Node (eslint.config.js): a feature, the database or WhatsApp get to it through what the bot hands it." });
+const POR_LA_PUERTA = { regex: "^\\.\\.?/(.*/)?core/", message: "The core goes by its name, #core, and its door alone (core/index.js): the day it's a package of its own, only package.json changes." };
 const DE_LOS_QUE_ADIVINAN = { regex: "(^|/)lib/(identidad|parejas)\\.js$", importNames: ADIVINAN, message: PREGUNTALE_A_WHATSAPP };
 
 export default defineConfig([
@@ -154,8 +158,12 @@ export default defineConfig([
   // Who is who goes to the database only from lib/identidad.js, and the plugins take only the versions that ask
   // WhatsApp, whichever way the import is written: by name, the whole module (import * as), or handed on (export …
   // from). The same rule for the plugins again, with both lists.
-  { ignores: ["test/**", "lib/identidad.js"], rules: { "no-restricted-imports": ["error", { patterns: [DE_LA_BASE] }] } },
-  { files: ["plugins/**"], rules: { "no-restricted-imports": ["error", { patterns: [DE_LA_BASE, DE_LOS_QUE_ADIVINAN] }] } },
+  { ignores: ["test/**", "lib/identidad.js"], rules: { "no-restricted-imports": ["error", { patterns: [DE_LA_BASE, POR_LA_PUERTA] }] } },
+  { files: ["plugins/**"], rules: { "no-restricted-imports": ["error", { patterns: [DE_LA_BASE, DE_LOS_QUE_ADIVINAN, POR_LA_PUERTA] }] } },
+  { files: ["test/**", "lib/identidad.js"], rules: { "no-restricted-imports": ["error", { patterns: [POR_LA_PUERTA] }] } },
+
+  { files: ["core/*.js"], rules: { "no-restricted-imports": ["error", { patterns: [DEL_CORE("\\./")] }] } },
+  { files: ["core/test/**"], rules: { "no-restricted-imports": ["error", { patterns: [DEL_CORE("\\.\\./")] }] } },
 
   // The tests look into the database bare (db.prepare…): prepararBase (test/helpers.mjs) publishes it for them. The
   // code imports it from database-functions.js.

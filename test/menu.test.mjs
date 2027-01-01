@@ -388,11 +388,19 @@ test("menú: la línea de .info dice lo que cuenta .info", () => {
   assert.doesNotMatch(linea, /instalar/);
 });
 
-test("consistencia: puedeCorrerAca mira los mismos interruptores que handle-message", () => {
-  // The ranking leaves out what wouldn't run here. If handle-message checks change, lib/menu.js has to follow.
-  const fuente = fs.readFileSync(path.join(RAIZ, "handle-message.js"), "utf8");
-  for (const condicion of ["plugin.onlyGroup && !m.isGroup", "plugin.botAdmin && !isBotAdmin", "plugin.juego && !chat.games", "plugin.casino && m.isGroup && chat.casino === 0", "juegoApagadoPara(chat, command, args)", "plugin.economia && m.isGroup && chat.monedas === 0", "plugin.diversion && m.isGroup && chat.diversion === 0", "plugin.convertidores && m.isGroup && chat.convertidores === 0", "plugin.compraventa && m.isGroup && chat.compraventa === 0"]) {
-    assert.ok(fuente.includes(condicion), `handle-message ya no chequea «${condicion}»: revisá puedeCorrerAca en lib/menu.js`);
+test("consistencia: lo que un interruptor apaga no corre en el despachador ni se ofrece en el menú", async () => {
+  const { INTERRUPTORES } = await import("../lib/interruptores.js");
+  const { POLITICAS } = await import("../lib/politicas.js");
+  const apagados = { juegos: { games: 0 }, casino: { casino: 0 }, monedas: { monedas: 0 }, diversion: { diversion: 0 }, convertidores: { convertidores: 0 }, compraventa: { compraventa: 0 } };
+  const banderas = { juegos: "juego", casino: "casino", monedas: "economia", diversion: "diversion", convertidores: "convertidores", compraventa: "compraventa" };
+  assert.deepEqual(INTERRUPTORES.map((i) => i.nombre), Object.keys(apagados));
+  for (const [nombre, apagado] of Object.entries(apagados)) {
+    const plugin = { cmd: ["x"], [banderas[nombre]]: true };
+    for (const [datosChat, corre] of [[{ ...ABIERTO }, true], [{ ...ABIERTO, ...apagado }, false]]) {
+      const c = { m: { chat: "g@g.us", isGroup: true, sender: "1@lid" }, chat: datosChat, command: "x", args: [], isOwner: true };
+      assert.equal(POLITICAS.every((politica) => !politica(plugin, c)), corre, `${nombre}: el despachador`);
+      assert.equal(M.puedeCorrerAca("x", { isGroup: true, datosChat, plugins: { plugin } }), corre, `${nombre}: el menú`);
+    }
   }
 });
 

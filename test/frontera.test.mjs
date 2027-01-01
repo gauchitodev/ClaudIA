@@ -163,3 +163,17 @@ test("cada nombre de las listas del lint sigue exportado donde las busca", async
   assert.deepEqual(conLaQuePregunta.filter((nombre) => !ADIVINAN.includes(nombre)), []);
   assert.ok(conLaQuePregunta.length >= 5, conLaQuePregunta.join(", "));
 });
+
+// The core is a package that lives in a folder (core/package.json): it takes nothing from ClaudIA, and ClaudIA takes it
+// by its name (#core, package.json). So moving it to a repo of its own changes package.json and no code.
+test("el core no importa nada de afuera, y el resto del bot lo usa por su nombre, también las pruebas", async () => {
+  const importa = (de) => `import { x } from "${de}";\nx();\n`;
+  for (const de of ["../lib/menu.js", "../database-functions.js", "@whiskeysockets/baileys", "fs", "#core", "./sub/x.js"]) assert.deepEqual(await reglas(importa(de), "core/despachador.js"), ["no-restricted-imports"], de);
+  for (const de of ["./comandos.js", "node:fs"]) assert.deepEqual(await reglas(importa(de), "core/despachador.js"), [], de);
+  for (const de of ["../../test/helpers.mjs", "../../lib/menu.js"]) assert.deepEqual(await reglas(importa(de), "core/test/x.test.mjs"), ["no-restricted-imports"], de);
+  assert.deepEqual(await reglas(importa("../index.js"), "core/test/x.test.mjs"), []);
+  for (const [archivo, de] of [["handle-message.js", "./core/index.js"], ["lib/menu.js", "../core/comandos.js"], ["lib/identidad.js", "../core/index.js"], ["plugins/menu.js", "../core/index.js"], ["test/menu.test.mjs", "../core/index.js"]]) {
+    assert.deepEqual(await reglas(importa(de), archivo), ["no-restricted-imports"], archivo);
+    assert.deepEqual(await reglas(importa("#core"), archivo), [], archivo);
+  }
+});

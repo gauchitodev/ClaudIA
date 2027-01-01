@@ -294,10 +294,8 @@ test("recarga: sin git al arrancar, cada cambio se carga como antes", async (t) 
   assert.deepEqual(v.dichos, ["♻️ Plugin actualizado: tres.js"]);
 });
 
-test("consistencia: watchPlugins vigila ./plugins/ entera con fs.watch, y main.js la arranca", () => {
-  const fuente = fs.readFileSync(new URL("../load-functions.js", import.meta.url), "utf8");
-  assert.match(fuente, /vigilar: \(carpeta, alCambiar\) => watch\(carpeta, \{ recursive: true \}, alCambiar\)/);
-  assert.match(fuente, /export function watchPlugins\(carpeta = "\.\/plugins\/"\)/);
+// That it watches the whole of ./plugins/ is the core's (core/test/cargador.test.mjs).
+test("consistencia: main.js arranca watchPlugins", () => {
   assert.match(fs.readFileSync(new URL("../main.js", import.meta.url), "utf8"), /\n\s+watchPlugins\(\);\n/);
 });
 

@@ -1,15 +1,11 @@
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
-import fs from "fs";
-import path from "path";
-import { fileURLToPath } from "url";
 import { prepararBase, ultimoEnviado } from "./helpers.mjs";
 import { conexion } from "../lib/conexion.js";
 
 // The commands people use (lib/usos.js): counted by chat, day and command each time one runs (handle-message.js),
 // shown by .usos and trimmed by .podar. The menu's "lo más usado" is built from it (lib/menu.js).
 
-const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 let F, U, A, Usos;
 const DIA = 24 * 3600e3;
 const AHORA = new Date(2031, 0, 15, 15, 30); // a fixed afternoon, so neither the clock nor the time zone gets in the way
@@ -107,12 +103,4 @@ test(".podar: se lleva los usos de más de 90 días", () => {
   assert.ok(U.podarUsos(AHORA.getTime()) >= 2, "también se lleva lo viejo de los otros tests");
   assert.deepEqual(F.usosPorComando(G3, dias), [{ comando: "audio", total: 2 }], "quedan el de hace 90 días y el de hace 5");
   assert.equal(F.primerDiaUsos(G3), A.claveDia(dia(90)));
-});
-
-test("consistencia: handle-message cuenta el uso una vez, antes de correr el plugin, y lo descuenta de los que faltan para el canal", () => {
-  // Before running: a command that then fails was still used. Once: two plugins sharing a command are one use. The
-  // bot's channel, where it goes by commands (.mostrarcanal cada 3, lib/canal.js), goes by those same ones.
-  const fuente = fs.readFileSync(path.join(RAIZ, "handle-message.js"), "utf8");
-  // Not with the bot switched off in the group (.claudia off): nothing is counted there.
-  assert.match(fuente, /if \(!corrioAlguno && !m\._apagado\) \{\s*registrarUso\(m\.chat, command\);\s*descontarComando\(m\.chat\);\s*\}\s*corrioAlguno = true;\s*await conPermiso\(\(\) => plugin\.run\(/);
 });

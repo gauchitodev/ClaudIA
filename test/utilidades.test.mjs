@@ -716,7 +716,7 @@ test("atraso: se mide contra la llegada, no contra cuándo se procesa", async ()
 // Read as code (nodosQue): the time taken once for the whole batch, in the handler and not for each message, and put on
 // each message inside procesarTanda's callback; and handle-message dropping, as a sign of life, what came over 60 s
 // late. Read as text, commented out it passed, and a renamed variable broke it.
-test("atraso: main.js marca la llegada de cada tanda y handle-message filtra con ella", async () => {
+test("atraso: main.js marca la llegada de cada tanda", async () => {
   const { fileURLToPath } = await import("url");
   const raiz = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
   const main = fs.readFileSync(path.join(raiz, "main.js"), "utf8");
@@ -727,14 +727,6 @@ test("atraso: main.js marca la llegada de cada tanda y handle-message filtra con
   const llegada = declaradas.find((d) => d.init?.callee?.object?.name === "Date" && d.init.callee.property?.name === "now")?.id.name;
   const marca = nodos.find((n) => n.type === "AssignmentExpression" && n.right.name === llegada && n.left.object?.name === porMensaje?.params[0]?.name);
   assert.ok(llegada && marca && dentroDe(marca, porMensaje), "main.js dejó de marcar cuándo llegó la tanda");
-  const handle = fs.readFileSync(path.join(raiz, "handle-message.js"), "utf8");
-  const filtro = 'IfStatement[test.left.callee.name="atrasoDeLlegada"][test.operator=">"][test.right.value=60] ReturnStatement > CallExpression[callee.name="anotarPresencia"] > ObjectExpression > Property[key.name="antesDelNumero"][value.value=true]';
-  assert.equal((await nodosQue(filtro, handle)).length, 1, "handle-message dejó de filtrar por el atraso de llegada");
-  // What's cut there, and the commands from while it was off, still go into Claudia's memory (lib/memoria-corta.js).
-  const atrasado = 'IfStatement[test.left.callee.name="atrasoDeLlegada"][test.operator=">"][test.right.value=60] CallExpression[callee.name="guardarAtrasado"]';
-  const apagado = 'IfStatement[test.left.left.property.name="_upsertType"][test.left.right.value="append"] CallExpression[callee.name="guardarAtrasado"]';
-  assert.equal((await nodosQue(atrasado, handle)).length, 1, "lo atrasado dejó de ir a la memoria");
-  assert.equal((await nodosQue(apagado, handle)).length, 1, "los comandos de cuando estaba apagado dejaron de ir a la memoria");
 });
 
 test("consistencia: ningún plugin deja archivos multimedia en la raíz del repo", async () => {

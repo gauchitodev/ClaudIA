@@ -576,6 +576,7 @@ test("consistencia: wa-socket envuelve sendMessage, y la cola se pide en un solo
 // and her glances leave out as they do the commands (fueComando), and her chat gets the last few (lib/hilo.js).
 test("envíos: lo que manda el bot queda en la memoria corta de Claudia, como suyo y como automático", async () => {
   const CC = await import("../lib/contexto-chat.js");
+  const { fueComando } = await import("../lib/comandos.js");
   const chat = "recuerda@g.us";
   const ANA = "7300001@lid";
   F.initDataDB({ chat, sender: ANA, senderJid: "", pushName: "Ana" });
@@ -592,7 +593,7 @@ test("envíos: lo que manda el bot queda en la memoria corta de Claudia, como su
   const guardadas = CC.contextoChat.get(chat);
   assert.deepEqual(guardadas.map((e) => e.texto), ["🎡 salió el 14, @Ana gana 200", "bien ahí @Ana", "📷 (foto) el catálogo de hoy", "💟 (sticker)", "🎤 (audio)", "📎 (archivo: backup.db)", "📊 (encuesta: ¿Asado el sábado?)", "💟 (sticker con sonido)"], "con las menciones como nombres, y lo que no es texto por su marca");
   assert.deepEqual(guardadas.map((e) => e.id), ["MSG1", "MSG2", "MSG3", "MSG4", "MSG5", "MSG6", "MSG7", "MSG8"]);
-  assert.ok(guardadas.every((e) => e.esBot && e.nombre === "Claudia" && e.comando === true && CC.fueComando(e)), "como lo que hace el bot, no como su charla");
+  assert.ok(guardadas.every((e) => e.esBot && e.nombre === "Claudia" && e.comando === true && fueComando(e)), "como lo que hace el bot, no como su charla");
   assert.deepEqual([guardadas[0].citaId, guardadas[1].citaId], ["CMD1", undefined], "con el comando al que contesta");
   const shaDe = (texto) => createHash("sha256").update(texto).digest("hex");
   assert.deepEqual([guardadas[3].sha, guardadas[3].sonido], [shaDe("un sticker"), undefined], "un sticker, con el nombre de su archivo");

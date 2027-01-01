@@ -1,5 +1,6 @@
 import { getChat } from "../database-functions.js";
-import { mensajesRecientes, fueComando } from "../lib/contexto-chat.js";
+import { mensajesRecientes } from "../lib/contexto-chat.js";
+import { fueComando } from "../lib/comandos.js";
 import { hacerVistazo, textoInforme, claveDe, citaDe } from "../lib/vistazos.js";
 import { seCita } from "../lib/hilo.js";
 import { duracion } from "../lib/tiempo.js";

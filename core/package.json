@@ -1,0 +1,18 @@
+{
+  "name": "claudia-core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "El motor de ClaudIA: comandos, permisos, hooks y plugins de un bot.",
+  "type": "module",
+  "exports": "./index.js",
+  "files": [
+    "*.js"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "MIT"
+}

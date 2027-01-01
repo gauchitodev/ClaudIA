@@ -280,6 +280,10 @@ El registro va entero: lo último que escribió en la consola, hasta 500 KB (una
 
 `npm run comandos` vuelve a generar [docs/comandos.md](docs/comandos.md) desde el menú del bot (`lib/menu.js` y `lib/menu-ventas.js`). Si se toca una línea del menú y no se regenera la guía, un test lo avisa.
 
+## El core
+
+`core/` es el motor del bot (comandos, permisos, hooks y plugins), armado para poder irse a un repo propio: no importa nada de ClaudIA, y ClaudIA lo usa por su nombre, `#core`. Cómo se arma un bot con él y cómo se separa está en [core/README.md](core/README.md).
+
 ## Entrenar el detector de intención
 
 En un grupo en modo compraventa, lo que las reglas no leen como un aviso ni como un pedido lo mira un clasificador chico (`lib/intencion.js`): una sola capa sobre las palabras y los pedazos de palabras del mensaje, que dice si parece una venta, un pedido o nada. Corre en JavaScript puro, sin dependencias, y sus pesos son `lib/intencion-modelo.json` (64 KB). No publica nada: cuando está seguro (0,9 o más), el bot le cuenta a quien escribió cómo publicarlo o cómo dejarlo anotado, una sola vez por persona.

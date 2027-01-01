@@ -9,7 +9,8 @@ import { tratoPara, generoDe, tratoDeQuienesAparecen, personasDe } from "../lib/
 import { textoRedesParaPrompt } from "../lib/redes.js";
 import { sinMenciones, conNombres, nombreDe } from "../lib/menciones.js";
 import { esElBot, lidsMencionadosActual, idsDe } from "../lib/identidad.js";
-import { recordarMensaje, editarMensaje, esComando, fueBorrado } from "../lib/contexto-chat.js";
+import { recordarMensaje, editarMensaje, fueBorrado } from "../lib/contexto-chat.js";
+import { esComando } from "../lib/comandos.js";
 import { entradasDelHilo, lineasDelHilo, leyendaDe } from "../lib/hilo.js";
 import { conMarca } from "../lib/adjuntos.js";
 import { sinRecordar, yaReaccionoElBot } from "../lib/envios.js";

@@ -514,7 +514,8 @@ test("vistazo: lo que comenta queda en su memoria como charla suya, una sola vez
   await V.hacerVistazo(client, chat, { ahora: AHORA });
   const suyas = C.mensajesRecientes(chat, 0).filter((e) => e.esBot);
   assert.deepEqual(suyas.map((e) => [e.texto, e.comando, e.citaId, e.id]), [["yo me prendo", false, "A5", "BOT1"]]);
-  assert.equal(C.fueComando(suyas[0]), false, ".resumen y el vistazo siguiente la leen como charla");
+  const { fueComando } = await import("../lib/comandos.js");
+  assert.equal(fueComando(suyas[0]), false, ".resumen y el vistazo siguiente la leen como charla");
 });
 
 // .vistazo cita quotes the last message the way a glance would: one a glance can quote, so not a photo, which is kept

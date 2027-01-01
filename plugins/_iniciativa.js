@@ -1,6 +1,6 @@
 import { registrarMensajeDelGrupo, NOMBRA_A_CLAUDIA, normalizar } from "../lib/iniciativa.js";
 import { anotarMensaje, anotarSeguimiento } from "../lib/vistazos.js";
-import { esComando } from "../lib/contexto-chat.js";
+import { esComando } from "../lib/comandos.js";
 import { esElBot } from "../lib/identidad.js";
 
 // Claudia's initiative (lib/iniciativa.js), on every message of a group that has it on: it counts the message for the
