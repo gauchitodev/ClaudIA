@@ -160,7 +160,7 @@ _Para todos. Se abre con `.menu juegos`, `.menu juego`._
 |---|---|
 | `.trivia` ❔ | Pregunta con cuatro opciones; respondé con la letra. |
 | `.toptrivia` 🧠 | Ranking de la trivia: quiénes acertaron más este mes en el grupo, y con qué porcentaje (con nombres o numeros al final, por nombre de WhatsApp o por número). .toptrivia total, desde que se cuentan. |
-| `.ahorcado` 💬 | Adivina la palabra en 8 intentos. |
+| `.ahorcado` 💬 | Adivina la palabra en 8 intentos, letra por letra o entera con .ahorcador &lt;palabra&gt;. |
 | `.acertijo` ❔ | Un acertijo, 30 segundos y 3 intentos cada uno; la respuesta vale con o sin artículo (pez o un pez). |
 | `.ordenar` 🔠 | Ordená la palabra. |
 | `.bandera` 🌍 | ¿De qué país es la bandera? Al terminar, también su capital. |

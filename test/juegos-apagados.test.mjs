@@ -51,6 +51,7 @@ const NO_EMPIEZAN = {
   "coins-poker-mesa": ["pcheck", "pcall", "praise", "allin", "pfold", "levantarme", "pleave", "mesa", "delpoker"],
   "coins-poker-cartas": ["cartas"],
   "fun-4enlinea-del": ["del4enlinea"],
+  "fun-ahorcado-resolver": ["ahorcador"],
   "fun-rendirse": ["rendirse", "rendirme"],
   "fun-trivia-top": ["toptrivia", "toptrivias"],
 };

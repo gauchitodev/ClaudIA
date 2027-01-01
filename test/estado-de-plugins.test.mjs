@@ -69,11 +69,12 @@ test("fun-ahorcado.js: guardado el archivo en plena partida, la letra igual cuen
   const client = cliente();
   const viejo = await recargar("fun-ahorcado.js");
   await viejo.run(mensaje(chat, ""), { client });
-  const partidas = E.estadoDe("fun-ahorcado", () => ({}));
-  const juego = partidas["a@lid"];
+  // Its games live in lib/ahorcado.js, which isn't reloaded.
+  const { partidas, partidaDe } = await import("../lib/ahorcado.js");
+  const juego = partidaDe(chat, "a@lid");
   t.after(() => {
     clearTimeout(juego.timeout);
-    delete partidas["a@lid"];
+    partidas.clear();
   });
   const nuevo = await recargar("fun-ahorcado.js");
   await nuevo.before(mensaje(chat, juego.palabra[0]), { client });

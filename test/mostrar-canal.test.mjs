@@ -178,6 +178,46 @@ test("el canal sale a lo sumo cuatro veces por día en cada chat: a la mañana, 
   assert.equal(F.db.prepare(`SELECT COUNT(*) AS n FROM periodos_cerrados WHERE tipo = 'canal_mostrado' AND chat = ?`).get(GRUPO).n, 1, "en la base, una fila por chat");
 });
 
+// The hangman's board answers a command and is edited with every letter (lib/ahorcado.js). WhatsApp ignores the
+// edits of a forwarded message, so with the channel shown that way the board would never change; and its link lasted on
+// it until the first letter.
+test("el tablero del ahorcado sale sin el canal, como link y como reenviado, y el canal va en lo que siga", async () => {
+  C.MOSTRAR_CANAL.siempre = false;
+  C.guardarCanal({ enlace: ENLACE, ...CANAL });
+  const { default: Ahorcado } = await import("../plugins/fun-ahorcado.js");
+  const { PALABRAS, partidaDe } = await import("../lib/ahorcado.js");
+  const salidas = [];
+  const client = { ...clienteFalso(), sendMessage: async (jid, contenido) => (salidas.push(contenido), { key: { id: `AHORCADO${salidas.length}`, remoteJid: jid } }) };
+  client.sendText = (jid, text) => client.sendMessage(jid, { text, contextInfo: { mentionedJid: [] } });
+  E.envolverEnvios(client);
+  const m = (text) => ({ chat: GRUPO, sender: "300000000000701@lid", text, isGroup: true, react: async () => {} });
+  const azarReal = Math.random;
+  for (const modo of [0, 1]) {
+    C.olvidarMostrado();
+    F.updateChat(GRUPO, { mostrarCanal: 1, canalReenviado: modo });
+    salidas.length = 0;
+    Math.random = () => (PALABRAS.indexOf("sol") + 0.5) / PALABRAS.length;
+    try {
+      await E.comoRespuestaAComando(() => Ahorcado.run(m(".ahorcado"), { client, chat: {} }));
+    } finally {
+      Math.random = azarReal;
+    }
+    // Each letter once the send before it is over: one that comes while it's under way goes in the next edit.
+    const juego = partidaDe(GRUPO, "300000000000701@lid");
+    await juego.mandando;
+    for (const letra of "sol") {
+      await Ahorcado.before(m(letra), { client });
+      await juego.mandando;
+    }
+    // The ending waits its turn behind the last edit.
+    for (let i = 0; i < 200 && salidas.length < 5; i++) await new Promise((listo) => setTimeout(listo, 5));
+    assert.deepEqual(salidas.map((c) => c.edit?.id ?? null), [null, "AHORCADO1", "AHORCADO1", "AHORCADO1", null], "el tablero, sus tres ediciones y el final");
+    assert.deepEqual(salidas.map((c) => [marca(c), reenviado(c)]), Array(5).fill([null, null]), `modo ${modo}`);
+    await E.comoRespuestaAComando(() => client.sendMessage(GRUPO, { text: "Tenés 20 UruCoins" }));
+    assert.deepEqual([marca(salidas.at(-1)), reenviado(salidas.at(-1))], modo ? [null, CANAL.jid] : [ENLACE, null], "el canal no gastó su turno en el tablero");
+  }
+});
+
 // .mostrarcanal 6: the group chooses how many, its admins and the owner.
 test(".mostrarcanal <número>: cuántas veces por día, lo prende, y se reparten desde las 7 hasta la medianoche", async () => {
   C.MOSTRAR_CANAL.siempre = false;
