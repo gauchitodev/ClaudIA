@@ -94,47 +94,77 @@ test("core: lo que llega tarde, o un comando de cuando el bot estaba apagado, no
   assert.deepEqual(descartados, [".eco a", ".eco b"]);
 });
 
-// A promise taken for what it brings was lost without a word: no data, no hooks, every command said not to exist. And
-// when it failed nobody caught it, which takes the process down.
-test("core: lo que contesta con una promesa vale igual que al momento, y si falla frena el mensaje sin tirar el bot", async (t) => {
-  const tarde = (hacer) => async (...a) => (await new Promise((r) => setTimeout(r, 2)), hacer(...a));
+// A bot with every option in use, where each says what it did; one of them (cual) can be changed for another.
+const tarde = (hacer) => async (...a) => (await new Promise((r) => setTimeout(r, 2)), hacer(...a));
+function botCompleto(cual, cambiar) {
   const dice = (texto) => async (m, c) => c.client.sendText(m.chat, texto(c));
-  const plugins = {
-    saldo: { cmd: ["saldo"], onlyAdmin: true, run: dice((c) => `saldo ${c.saldo}`) },
-    otro: { cmd: ["saldo"], run: dice(() => "el otro") },
-    apagado: { cmd: ["saldo"], apagado: true, run: dice(() => "el apagado") },
-    hook: { before: dice((c) => `hook de ${c.saldo}`) },
-    ajeno: { ajeno: true, before: dice(() => "el ajeno") },
+  const piezas = {
+    recibir: () => {},
+    descartar: ({ client, m }) => client.sendText(m.chat, "llegó tarde"),
+    datosDe: () => ({ saldo: 5 }),
+    quienEs: () => ({ isAdmin: true }),
+    hooksDe: (c, hooks) => hooks.filter((p) => !p.ajeno),
+    buscarAfuera: ({ command }) => (command === "afuera" ? { run: dice(() => "el de afuera") } : null),
+    pluginsPara: (c, candidatos) => candidatos.filter((p) => !p.apagado),
+    correr: ({ client, m, command }) => client.sendText(m.chat, `uso de ${command}`),
+    noExiste: ({ client, m, command }) => client.sendText(m.chat, `no existe ${command}`),
   };
-  const armar = (cual, cambiar) => {
-    const piezas = {
-      datosDe: () => ({ saldo: 5 }),
-      quienEs: () => ({ isAdmin: true }),
-      hooksDe: (c, hooks) => hooks.filter((p) => !p.ajeno),
-      buscarAfuera: ({ command }) => (command === "afuera" ? { run: dice(() => "el de afuera") } : null),
-      pluginsPara: (c, candidatos) => candidatos.filter((p) => !p.apagado),
-      correr: ({ client, m, command }) => client.sendText(m.chat, `uso de ${command}`),
-      noExiste: ({ client, m, command }) => client.sendText(m.chat, `no existe ${command}`),
-    };
-    if (cual) piezas[cual] = cambiar(piezas[cual]);
-    const { correr, noExiste, ...resto } = piezas;
-    return bot({ plugins, al: { correr, noExiste }, ...resto });
-  };
-  const alMomento = { ".saldo": ["hook de 5", "uso de saldo", "saldo 5", "el otro"], ".afuera": ["hook de 5", "uso de afuera", "el de afuera"], ".nada": ["hook de 5", "no existe nada"] };
-  const errores = t.mock.method(console, "error", () => {}).mock;
-  for (const cual of [null, "datosDe", "quienEs", "hooksDe", "buscarAfuera", "pluginsPara", "correr", "noExiste"]) {
-    const { decir } = armar(cual, tarde);
-    for (const [escrito, esperado] of Object.entries(alMomento)) assert.deepEqual(await decir(escrito), esperado, `${cual}: ${escrito}`);
-  }
-  assert.equal(errores.callCount(), 0);
+  if (cual) piezas[cual] = cambiar(piezas[cual]);
+  const { recibir, descartar, correr, noExiste, ...resto } = piezas;
+  return bot({
+    plugins: {
+      saldo: { cmd: ["saldo"], onlyAdmin: true, run: dice((c) => `saldo ${c.saldo}`) },
+      otro: { cmd: ["saldo"], run: dice(() => "el otro") },
+      apagado: { cmd: ["saldo"], apagado: true, run: dice(() => "el apagado") },
+      hook: { before: dice((c) => `hook de ${c.saldo}`) },
+      ajeno: { ajeno: true, before: dice(() => "el ajeno") },
+    },
+    transporte: { recibir, atraso: (m) => m.hace || 0, deAntes: (m) => Boolean(m.viejo) },
+    al: { descartar, correr, noExiste },
+    ...resto,
+  });
+}
 
-  const falla = () => tarde(() => { throw new Error("se cayó la base"); });
-  const hasta = { datosDe: [], quienEs: [], hooksDe: [], buscarAfuera: ["hook de 5"], pluginsPara: ["hook de 5"], correr: ["hook de 5"] };
-  for (const [cual, esperado] of Object.entries(hasta)) {
-    errores.resetCalls();
-    assert.deepEqual(await armar(cual, falla).decir(".afuera"), esperado, cual);
-    await new Promise((r) => setTimeout(r, 5)); // a promise nobody waits for fails later, and the test with it
-    assert.deepEqual(errores.calls.map((x) => x.arguments[0].message), ["se cayó la base"], cual);
+// A promise taken for what it brings was lost without a word: no data, no hooks, every command said not to exist.
+test("core: lo que contesta con una promesa vale igual que al momento", async () => {
+  const alMomento = [
+    [".saldo", ["hook de 5", "uso de saldo", "saldo 5", "el otro"]],
+    [".afuera", ["hook de 5", "uso de afuera", "el de afuera"]],
+    [".nada", ["hook de 5", "no existe nada"]],
+    [".saldo", ["llegó tarde"], { hace: 99 }],
+    [".saldo", ["llegó tarde"], { viejo: true }],
+  ];
+  for (const cual of [null, "descartar", "datosDe", "quienEs", "hooksDe", "buscarAfuera", "pluginsPara", "correr", "noExiste"]) {
+    const { decir } = botCompleto(cual, tarde);
+    for (const [escrito, esperado, extra] of alMomento) assert.deepEqual(await decir(escrito, extra), esperado, `${cual}: ${escrito}`);
+  }
+});
+
+// A promise that fails with nobody to catch it takes the process down.
+test("core: falle lo que falle, al momento o después, el mensaje se frena ahí, queda anotado y atender termina bien", async (t) => {
+  const errores = t.mock.method(console, "error", () => {}).mock;
+  const falla = () => () => { throw new Error("se cayó la base"); };
+  const fallaTarde = () => tarde(falla());
+  const casos = [
+    // What fails, what was written, and what had been done by then.
+    ["recibir", ".saldo", [], {}, [falla]],
+    ["descartar", ".saldo", [], { hace: 99 }],
+    ["descartar", ".saldo", [], { viejo: true }],
+    ["datosDe", ".saldo", []],
+    ["quienEs", ".saldo", []],
+    ["hooksDe", ".saldo", []],
+    ["buscarAfuera", ".afuera", ["hook de 5"]],
+    ["pluginsPara", ".saldo", ["hook de 5"]],
+    ["correr", ".saldo", ["hook de 5"]],
+    ["noExiste", ".nada", ["hook de 5"]],
+  ];
+  for (const [cual, escrito, hecho, extra, maneras = [falla, fallaTarde]] of casos) {
+    for (const cambiar of maneras) {
+      errores.resetCalls();
+      assert.deepEqual(await botCompleto(cual, cambiar).decir(escrito, extra), hecho, cual);
+      await new Promise((r) => setTimeout(r, 5)); // one that nobody waits for fails later, and the test with it
+      assert.deepEqual(errores.calls.map((x) => x.arguments[0].message), ["se cayó la base"], cual);
+    }
   }
 });
 

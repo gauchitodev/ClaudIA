@@ -47,7 +47,7 @@ const AL = ["descartar", "noExiste", "correr"];
 //   al          { descartar, noExiste, correr }: told of a message dropped, a command nobody has, one about to run.
 //   envolver    around what a command sends.
 // Any of them may answer with a promise, as one that asks a slow database does, and one that fails stops the message
-// there. Only transporte's have to answer at once, but for botEsAdmin.
+// there and goes to the log: atender never rejects. Only transporte's have to answer at once, but for botEsAdmin.
 // What has nothing to wait for answers at once and the message goes on in the same turn: awaiting each would let another
 // chat's message in between.
 export function crearDespachador(opciones) {
@@ -112,18 +112,19 @@ export function crearDespachador(opciones) {
 
   return async function atender(client, crudo) {
     if (!crudo) return;
-    transporte.recibir?.(client, crudo);
     let m = crudo;
     try {
+      transporte.recibir?.(client, crudo);
       m = transporte.normalizar?.(client, crudo) || m;
       const c = { client, m };
 
       let fin = seCorta("alLlegar", c);
       if (fin && (await fin)) return;
 
-      // Too old, or a command from while the bot was offline.
-      if (transporte.atraso?.(m) > VIEJO_S) return al.descartar?.(c);
-      if (transporte.deAntes?.(m) && esComando(m.text, leer())) return al.descartar?.(c);
+      // Too old, or a command from while the bot was offline. Returned without the await, here and in noExiste, what
+      // fails would get past the catch below.
+      if (transporte.atraso?.(m) > VIEJO_S) return await al.descartar?.(c);
+      if (transporte.deAntes?.(m) && esComando(m.text, leer())) return await al.descartar?.(c);
       // Nobody to answer to, and not a notice of the group's either.
       if (!m.sender && !transporte.esAviso?.(m)) return;
 
@@ -171,7 +172,7 @@ export function crearDespachador(opciones) {
 
       fin = seCorta("conComando", c);
       if (fin && (await fin)) return;
-      if (!candidatos.length) return al.noExiste?.(c);
+      if (!candidatos.length) return await al.noExiste?.(c);
 
       // Every plugin that answers to it. What one lacks stops only that one, and why is told once, at the end, and only
       // if none got to run: two that share a command neither hide each other nor send two notices.
