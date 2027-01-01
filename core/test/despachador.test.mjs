@@ -94,6 +94,74 @@ test("core: lo que llega tarde, o un comando de cuando el bot estaba apagado, no
   assert.deepEqual(descartados, [".eco a", ".eco b"]);
 });
 
+// A promise taken for what it brings was lost without a word: no data, no hooks, every command said not to exist. And
+// when it failed nobody caught it, which takes the process down.
+test("core: lo que contesta con una promesa vale igual que al momento, y si falla frena el mensaje sin tirar el bot", async (t) => {
+  const tarde = (hacer) => async (...a) => (await new Promise((r) => setTimeout(r, 2)), hacer(...a));
+  const dice = (texto) => async (m, c) => c.client.sendText(m.chat, texto(c));
+  const plugins = {
+    saldo: { cmd: ["saldo"], onlyAdmin: true, run: dice((c) => `saldo ${c.saldo}`) },
+    otro: { cmd: ["saldo"], run: dice(() => "el otro") },
+    apagado: { cmd: ["saldo"], apagado: true, run: dice(() => "el apagado") },
+    hook: { before: dice((c) => `hook de ${c.saldo}`) },
+    ajeno: { ajeno: true, before: dice(() => "el ajeno") },
+  };
+  const armar = (cual, cambiar) => {
+    const piezas = {
+      datosDe: () => ({ saldo: 5 }),
+      quienEs: () => ({ isAdmin: true }),
+      hooksDe: (c, hooks) => hooks.filter((p) => !p.ajeno),
+      buscarAfuera: ({ command }) => (command === "afuera" ? { run: dice(() => "el de afuera") } : null),
+      pluginsPara: (c, candidatos) => candidatos.filter((p) => !p.apagado),
+      correr: ({ client, m, command }) => client.sendText(m.chat, `uso de ${command}`),
+      noExiste: ({ client, m, command }) => client.sendText(m.chat, `no existe ${command}`),
+    };
+    if (cual) piezas[cual] = cambiar(piezas[cual]);
+    const { correr, noExiste, ...resto } = piezas;
+    return bot({ plugins, al: { correr, noExiste }, ...resto });
+  };
+  const alMomento = { ".saldo": ["hook de 5", "uso de saldo", "saldo 5", "el otro"], ".afuera": ["hook de 5", "uso de afuera", "el de afuera"], ".nada": ["hook de 5", "no existe nada"] };
+  const errores = t.mock.method(console, "error", () => {}).mock;
+  for (const cual of [null, "datosDe", "quienEs", "hooksDe", "buscarAfuera", "pluginsPara", "correr", "noExiste"]) {
+    const { decir } = armar(cual, tarde);
+    for (const [escrito, esperado] of Object.entries(alMomento)) assert.deepEqual(await decir(escrito), esperado, `${cual}: ${escrito}`);
+  }
+  assert.equal(errores.callCount(), 0);
+
+  const falla = () => tarde(() => { throw new Error("se cayó la base"); });
+  const hasta = { datosDe: [], quienEs: [], hooksDe: [], buscarAfuera: ["hook de 5"], pluginsPara: ["hook de 5"], correr: ["hook de 5"] };
+  for (const [cual, esperado] of Object.entries(hasta)) {
+    errores.resetCalls();
+    assert.deepEqual(await armar(cual, falla).decir(".afuera"), esperado, cual);
+    await new Promise((r) => setTimeout(r, 5)); // a promise nobody waits for fails later, and the test with it
+    assert.deepEqual(errores.calls.map((x) => x.arguments[0].message), ["se cayó la base"], cual);
+  }
+});
+
+test("core: sin nada que esperar, los pasos de un mensaje van de corrido, sin el de otro chat en el medio", async () => {
+  const visto = [];
+  const anota = (que, dicho) => (c) => (visto.push(`${c.m.chat} ${que}`), dicho);
+  const pasos = Object.fromEntries(["alLlegar", "conDatos", "conPermisos", "trasModeracion", "antesDelComando", "conComando"].map((etapa) => [etapa, [anota(etapa)]]));
+  const { decir } = bot({
+    pasos,
+    plugins: { eco: { cmd: ["eco"], run: async (m) => void visto.push(`${m.chat} run`) } },
+    datosDe: anota("datosDe", {}),
+    hooksDe: anota("hooksDe", []),
+    buscarAfuera: anota("buscarAfuera", null),
+    pluginsPara: (c, plugins) => anota("pluginsPara", plugins)(c),
+    al: { correr: anota("correr"), noExiste: anota("noExiste") },
+  });
+  // What goes in one go, between one wait and the next: for who they are there, and for who may run the plugin.
+  const deCorrido = async (escrito, ...tandas) => {
+    await Promise.all(["uno", "dos"].map((chat) => decir(escrito, { chat })));
+    assert.deepEqual(visto.splice(0), tandas.flatMap((tanda) => ["uno", "dos"].flatMap((chat) => tanda.map((que) => `${chat} ${que}`))), escrito);
+  };
+  const llega = ["alLlegar", "datosDe", "conDatos"];
+  const sigue = ["conPermisos", "hooksDe", "trasModeracion", "antesDelComando"];
+  await deCorrido(".nada", llega, [...sigue, "buscarAfuera", "pluginsPara", "conComando", "noExiste"]);
+  await deCorrido(".eco", llega, [...sigue, "pluginsPara", "conComando"], ["correr", "run"]);
+});
+
 // Left out without a word, the steps of a stage with a typo are the ones that keep the muted and the banned quiet.
 test("core: un nombre que no conoce no deja armar el bot, y dice cuáles son", () => {
   const registro = crearRegistro();

@@ -46,8 +46,10 @@ const AL = ["descartar", "noExiste", "correr"];
 //   textos      what's answered to whoever lacks each permission, by its flag. One that isn't there isn't answered.
 //   al          { descartar, noExiste, correr }: told of a message dropped, a command nobody has, one about to run.
 //   envolver    around what a command sends.
-// A step, a policy or a permission that has nothing to wait for answers at once and the message goes on in the same
-// turn: awaiting each would let another chat's message in between.
+// Any of them may answer with a promise, as one that asks a slow database does, and one that fails stops the message
+// there. Only transporte's have to answer at once, but for botEsAdmin.
+// What has nothing to wait for answers at once and the message goes on in the same turn: awaiting each would let another
+// chat's message in between.
 export function crearDespachador(opciones) {
   const {
     registro,
@@ -125,7 +127,8 @@ export function crearDespachador(opciones) {
       // Nobody to answer to, and not a notice of the group's either.
       if (!m.sender && !transporte.esAviso?.(m)) return;
 
-      Object.assign(c, datosDe(c));
+      const datos = datosDe(c);
+      Object.assign(c, esPromesa(datos) ? await datos : datos);
       fin = seCorta("conDatos", c);
       if (fin && (await fin)) return;
 
@@ -138,7 +141,8 @@ export function crearDespachador(opciones) {
 
       // The hooks, the moderation first. What it deleted (m.moderado) reaches no other, but for the ones that ask for
       // it (plugin.trasModeracion), and doesn't run as a command.
-      const hooks = hooksDe(c, hooksEnOrden(registro.plugins));
+      const losQueVen = hooksDe(c, hooksEnOrden(registro.plugins));
+      const hooks = esPromesa(losQueVen) ? await losQueVen : losQueVen;
       for (const plugin of hooks.filter((p) => p.moderacion)) await correrHook(plugin, c);
       fin = seCorta("trasModeracion", c);
       if (fin && (await fin)) return;
@@ -157,10 +161,12 @@ export function crearDespachador(opciones) {
       let candidatos = losQueAtienden(c.command, registro.plugins);
       // Not after "@": that's a mention, unless a plugin declares the word.
       if (!candidatos.length && c.usedPrefix !== "@") {
-        const deAfuera = buscarAfuera(c);
+        const buscado = buscarAfuera(c);
+        const deAfuera = esPromesa(buscado) ? await buscado : buscado;
         if (deAfuera) candidatos = [deAfuera];
       }
-      candidatos = pluginsPara(c, candidatos);
+      const losQuePueden = pluginsPara(c, candidatos);
+      candidatos = esPromesa(losQuePueden) ? await losQuePueden : losQuePueden;
       if (!candidatos.length && (c.usedPrefix === "@" || !pareceComando(c.command))) return;
 
       fin = seCorta("conComando", c);
@@ -179,7 +185,8 @@ export function crearDespachador(opciones) {
           continue;
         }
         // Before running: a command that then fails was still asked for. Once, however many plugins answer.
-        if (!corrioAlguno) al.correr?.(c);
+        const contado = corrioAlguno ? null : al.correr?.(c);
+        if (esPromesa(contado)) await contado;
         corrioAlguno = true;
         await envolver(c, () => plugin.run(m, paraPlugin(c)));
       }

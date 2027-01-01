@@ -105,6 +105,8 @@ Baileys se pide siempre por `claudia-core/whatsapp/baileys`, nunca directo: con 
 
 Sin otra cosa, el bot se acuerda de quién es quién mientras está prendido. Uno con base de datos le pasa a `crearWhatsApp` su propia `libreta`: seis funciones, explicadas en `whatsapp/libreta.js`. Si falta alguna, no arranca y dice cuál.
 
+Esas seis contestan en el momento, sin promesas. Si la base tarda en contestar, como PostgreSQL o una API, conviene no pasarle una libreta, para que use la de memoria, y traer los datos en `datosDe`: lo que recibe `crearDespachador` puede contestar con una promesa, menos el `transporte`.
+
 ## Reglas de la carpeta
 
 - El motor (`*.js`) importa solo lo suyo y los módulos de Node.

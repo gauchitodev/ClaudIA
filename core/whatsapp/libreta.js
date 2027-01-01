@@ -10,6 +10,9 @@
 //   esOwner(id)        whether this is an owner's number, or an id kept with one.
 //   idsDeOwners()      a Set with the owners' numbers and every id kept with them.
 //
+// They answer at once, never with a promise: they're asked several times for each message. A bot whose database takes
+// its time goes without one, with crearLibreta's, and brings its data in the dispatcher's datosDe, which may wait.
+//
 // crearLibreta is one in memory, for a bot without a database: it knows what it was told since the bot started
 // (anotar).
 const FUNCIONES = ["getUser", "lidDeNumero", "jidDeLid", "numerosDeOwners", "esOwner", "idsDeOwners"];
