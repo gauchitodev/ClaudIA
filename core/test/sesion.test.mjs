@@ -64,6 +64,15 @@ const muestra = () => ({
   tctoken: { [`${ANA_LID}@lid`]: { token: Buffer.from("token de Ana"), timestamp: "1763000000", senderTimestamp: 1763000001 }, __index: { token: Buffer.from(JSON.stringify([`${ANA_LID}@lid`])) } },
   "identity-key": { [SESION_DE_ANA]: Buffer.alloc(33, 5) },
 });
+// The keys as the socket puts them to work (conectar.js and Baileys's socket.js): behind the cache and the
+// transactions. Each call is a start: the cache is new, so what it reads is what was stored.
+const comoElSocket = (keys) => addTransactionCapability(makeCacheableSignalKeyStore(keys, LOGGER), LOGGER, { maxCommitRetries: 1, delayBetweenTriesMs: 0 });
+// The ids listIds gives of a type.
+async function idsPor(keys, tipo) {
+  const ids = [];
+  for await (const id of keys.listIds(tipo)) ids.push(id);
+  return ids.sort();
+}
 // Every id of some keys, by type, and one that isn't there.
 const idsDe = (...datos) => {
   const ids = {};
@@ -195,8 +204,7 @@ test("guarda y devuelve cada tipo de clave como los archivos de Baileys, los de 
 test("cada clave está en el archivo cuando Baileys termina de guardarla, detrás de la caché y las transacciones del socket", async () => {
   const dir = carpeta();
   const { state } = abrir(dir);
-  // As the socket puts the keys to work (conectar.js and Baileys's socket.js).
-  const keys = addTransactionCapability(makeCacheableSignalKeyStore(state.keys, LOGGER), LOGGER, { maxCommitRetries: 1, delayBetweenTriesMs: 0 });
+  const keys = comoElSocket(state.keys);
   const guardada = (clave) => filas(dir)[clave] ?? null;
   const conTexto = (texto) => JSON.stringify({ type: "Buffer", data: Buffer.from(texto).toString("base64") });
 
@@ -233,29 +241,19 @@ test("lo que Baileys guarda junto queda todo o nada", async () => {
   assert.deepEqual(await state.keys.get("tctoken", [`${ANA_LID}@lid`]), {});
 });
 
-// Since 7.2 Baileys hands over every message's secret (sesion.js's NO_SE_GUARDA), and goes through all the ids of
-// a type where it has to (listIds): the sessions from before 7.0, to move them to their LID.
-test("los secretos de los mensajes no se guardan, y listIds da los ids de cada tipo como los archivos de Baileys", async () => {
+// Baileys goes through all the ids of a type where it has to: the sessions from before 7.0, to move them to their LID.
+test("listIds da los ids de cada tipo como los archivos de Baileys", async () => {
   const [dir, dirDeArchivos] = [carpeta(), carpeta()];
   const [mia, vieja] = [abrir(dir), await useMultiFileAuthState(dirDeArchivos)];
   const datos = muestra();
   await mia.state.keys.set(datos);
   await vieja.state.keys.set(datos);
-  const idsPor = async (keys, tipo) => {
-    const ids = [];
-    for await (const id of keys.listIds(tipo)) ids.push(id);
-    return ids.sort();
-  };
   for (const tipo of Object.keys(datos)) {
     const ids = await idsPor(mia.state.keys, tipo);
     assert.deepEqual(ids, Object.keys(datos[tipo]).sort(), `${tipo}: los ids como se dieron, con "::" y "/", y sin los de sender-key-memory en sender-key`);
     assert.deepEqual(ids, await idsPor(vieja.state.keys, tipo), `${tipo}: como los archivos`);
   }
-  assert.deepEqual(await idsPor(mia.state.keys, "message-secret"), []);
-  // As the socket puts the keys to work (conectar.js and Baileys's socket.js): the cache and the transactions let it
-  // through.
-  const keys = addTransactionCapability(makeCacheableSignalKeyStore(mia.state.keys, LOGGER), LOGGER, { maxCommitRetries: 1, delayBetweenTriesMs: 0 });
-  assert.deepEqual(await idsPor(keys, "session"), Object.keys(datos.session).sort());
+  assert.deepEqual(await idsPor(comoElSocket(mia.state.keys), "session"), Object.keys(datos.session).sort(), "también detrás de la caché y las transacciones");
 
   // Baileys saves keys while it goes through the ids: the ones it was given stay as they were.
   const dados = [];
@@ -264,18 +262,38 @@ test("los secretos de los mensajes no se guardan, y listIds da los ids de cada t
     await mia.state.keys.set({ session: { [`${id}9`]: Buffer.from("guardada a mitad de la lista") } });
   }
   assert.deepEqual(dados.sort(), Object.keys(datos.session).sort());
+});
 
-  // A message's secret: saving it goes nowhere, and doesn't fail (Baileys would try again forever), alone or with keys
-  // that do get saved; asked for, it isn't there.
-  const id = "120363000000000001@g.us_200000000000001@lid_3EB0C0FFEE";
-  const secreto = { "message-secret": { [id]: { secret: Buffer.alloc(32, 1), timestampS: 1763000000 } } };
+// Since 7.2 Baileys hands over every message's secret (sesion.js's EN_MEMORIA), and each connection asks for the ones
+// of before: an edit made after a cut is opened with the secret of a message from before it.
+test("los secretos de los mensajes no llegan al disco: los últimos quedan en memoria, de una conexión a la otra", async () => {
+  const dir = carpeta();
+  const { state } = abrir(dir);
+  await state.keys.set(muestra());
   const antes = filas(dir);
-  await mia.state.keys.set(secreto);
-  assert.deepEqual(filas(dir), antes);
-  await mia.state.keys.set({ ...secreto, session: { [SESION_DE_ANA]: Buffer.from("con un secreto al lado") } });
+  const secreto = (n) => ({ secret: Buffer.alloc(32, n), timestampS: 1763000000 + n });
+  const idDe = (n) => `120363000000000001@g.us_200000000000001@lid_3EB0${n}`;
+  const guardar = (keys, ...cuales) => keys.set({ "message-secret": Object.fromEntries(cuales.map((n) => [idDe(n), secreto(n)])) });
+  await guardar(comoElSocket(state.keys), 1, 2);
+  await state.keys.set({ "message-secret": { [idDe(3)]: secreto(3) }, session: { [SESION_DE_ANA]: Buffer.from("con un secreto al lado") } });
   assert.deepEqual(filas(dir), { ...antes, [`session-${SESION_DE_ANA}`]: JSON.stringify(Buffer.from("con un secreto al lado"), BufferJSON.replacer) });
-  assert.deepEqual(await mia.state.keys.get("message-secret", [id]), {});
-  assert.deepEqual(await keys.get("message-secret", [id]), {});
+
+  const otraConexion = comoElSocket(abrir(dir).state.keys);
+  assert.deepEqual(await otraConexion.get("message-secret", [idDe(1), idDe(3), "no-está"]), { [idDe(1)]: secreto(1), [idDe(3)]: secreto(3) });
+  assert.deepEqual(await idsPor(otraConexion, "message-secret"), [1, 2, 3].map(idDe));
+  await otraConexion.set({ "message-secret": { [idDe(1)]: null } }); // someone deleted that message
+  assert.deepEqual(await idsPor(state.keys, "message-secret"), [2, 3].map(idDe));
+
+  // The last 1024: the oldest goes first, and one that's saved again counts as new.
+  await guardar(state.keys, 2);
+  await guardar(state.keys, ...Array.from({ length: 1022 }, (_, i) => 10 + i));
+  assert.equal((await idsPor(state.keys, "message-secret")).length, 1024);
+  await guardar(state.keys, 5000);
+  const quedan = await state.keys.get("message-secret", [2, 3, 10, 5000].map(idDe));
+  assert.deepEqual(Object.keys(quedan), [2, 10, 5000].map(idDe));
+
+  cerrarSesion(dir); // as a new process would find it
+  assert.deepEqual(await idsPor(abrir(dir).state.keys, "message-secret"), []);
 });
 
 // The log is what makes a save one sync, and FULL what makes it a sync at all: this SQLite's default with the log is
@@ -703,11 +721,10 @@ function enMemoria() {
     },
   };
 }
-// A session at work, as the socket sets it up (socket.js): the keys behind the cache and the transactions, and the
-// repository that encrypts and decrypts with them. Each call is a start: the cache is new, so what it reads is what
-// was stored.
+// A session at work, as the socket sets it up (socket.js): the keys, and the repository that encrypts and decrypts with
+// them.
 function parte({ creds, keys }) {
-  const claves = addTransactionCapability(makeCacheableSignalKeyStore(keys, LOGGER), LOGGER, { maxCommitRetries: 1, delayBetweenTriesMs: 0 });
+  const claves = comoElSocket(keys);
   return { creds, keys: claves, repo: DEFAULT_CONNECTION_CONFIG.makeSignalRepository({ creds, keys: claves }, LOGGER, async () => []) };
 }
 // What WhatsApp hands whoever writes to someone for the first time: their identity, their signed pre-key and one of

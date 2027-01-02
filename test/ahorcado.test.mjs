@@ -350,7 +350,7 @@ test("ahorcado: la ñ es otra letra que la n, venga como venga, y lo que no es u
 test("ahorcado: una reacción, una edición, un borrado o un voto no tapan el tablero", async () => {
   const client = clienteFalso();
   await partida(client, ["s"]);
-  for (const mtype of ["reactionMessage", "protocolMessage", "editedMessage", "secretEncryptedMessage", "pollUpdateMessage"]) {
+  for (const mtype of ["reactionMessage", "protocolMessage", "editedMessage", "pollUpdateMessage"]) {
     for (let i = 0; i < AHORCADO.TAPADO_TRAS; i++) await Ahorcado.before({ ...jugada("", { sender: `otro${i}@lid` }), mtype }, { client });
   }
   const desde = globalThis.enviados.length;

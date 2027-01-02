@@ -122,7 +122,7 @@ El motor (`claudia-core`) y la mitad de WhatsApp (`claudia-core/whatsapp`) no se
 | `cache-grupos` | Quién está en cada grupo y quién es admin, sin preguntarle a WhatsApp cada vez. |
 | `identidad`, `owners`, `libreta` | Quién es quién, por su LID y por su número, y quiénes son los dueños. |
 | `sesion`, `instancia` | La sesión guardada, y que no haya dos bots usándola. |
-| `reconexion`, `reenvios`, `tandas` | Cuánto esperar para volver, lo que piden mandar de nuevo y el orden de lo que llega junto. |
+| `reconexion`, `reenvios`, `tandas`, `ediciones` | Cuánto esperar para volver, lo que piden mandar de nuevo, el orden de lo que llega junto y las ediciones que llegan cifradas. |
 | `vista-unica`, `ffmpeg` | Las fotos de «ver una vez» y los audios. |
 | `version-wa`, `version-baileys`, `baileys` | Con qué versiones corre, y lo que un bot necesita de Baileys. |
 

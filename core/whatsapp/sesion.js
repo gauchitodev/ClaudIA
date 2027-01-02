@@ -23,12 +23,13 @@ export const SESION = {
 const DIA = 24 * 60 * 60 * 1000;
 const CREDENCIALES = "creds";
 
-// The one type of key that isn't kept. Since 7.2 Baileys hands over the secret of every message that goes or comes in,
-// with no age limit, so that an edit, a vote or a reaction sent encrypted with it can be read later: on the tablet,
-// a row per message, forever. Baileys keeps the last 1024 in memory, which is what counts here: a message can be
-// edited for 15 minutes, and the bot reads no votes. Asked for, it isn't there, and saving it goes nowhere without
-// failing: a failed save would have Baileys keep every one and try again.
-const NO_SE_GUARDA = "message-secret";
+// The one type of key that isn't written down. Since 7.2 Baileys hands over the secret of every message that goes or
+// comes in, with no age limit, so that an edit, a vote or a reaction sent encrypted with it can be read later: on the
+// tablet, a row per message, forever. The last ones stay in memory, which is what counts here: a message can be edited
+// for 15 minutes, and the bot reads no votes. Baileys keeps as many itself, but each connection starts with none: what
+// someone wrote before a cut and edited after it couldn't be read (ediciones.js).
+const EN_MEMORIA = "message-secret";
+const CUANTOS_EN_MEMORIA = 1024;
 // The one type whose name begins with another's and a dash: listing the sender keys skips its rows (listIds).
 const DENTRO_DE_OTRO = { "sender-key": "sender-key-memory" };
 
@@ -183,6 +184,7 @@ function conectar(carpeta, ahora) {
     const abierta = {
       base,
       borrada: false,
+      enMemoria: new Map(), // the newest last
       leer: base.prepare(`SELECT valor FROM sesion WHERE clave = ?`),
       guardar: base.prepare(`INSERT INTO sesion (clave, valor) VALUES (?, ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor`),
       borrar: base.prepare(`DELETE FROM sesion WHERE clave = ?`),
@@ -201,26 +203,31 @@ function conectar(carpeta, ahora) {
 // What Baileys asks of a session, as useMultiFileAuthState gives it: { state: { creds, keys }, saveCreds }. The
 // credentials are read each time (conectar.js asks again on every reconnect), and new ones are made when there are
 // none, which is what makes the bot ask to be paired. keys takes any type of key, the ones Baileys 7 added among them
-// (lid-mapping, device-list, tctoken, identity-key), but the messages' secrets (NO_SE_GUARDA). As useMultiFileAuthState
-// does since 7.2, get leaves out what isn't there, and listIds gives a type's ids. Once the session is deleted
-// (borrarSesion), what the socket being closed still asks finds nothing and what it still saves goes nowhere, so
-// nothing of it is left behind. That's for a session that's gone: with the database only closed (cerrarSesion), a save
-// fails out loud, and Baileys is told.
+// (lid-mapping, device-list, tctoken, identity-key), and keeps the messages' secrets in memory alone (EN_MEMORIA). As
+// useMultiFileAuthState does since 7.2, get leaves out what isn't there, and listIds gives a type's ids. Once the
+// session is deleted (borrarSesion), what the socket being closed still asks finds nothing and what it still saves goes
+// nowhere, so nothing of it is left behind. That's for a session that's gone: with the database only closed
+// (cerrarSesion), a save fails out loud, and Baileys is told.
 export function abrirSesion(carpeta = SESION.CARPETA, ahora = Date.now()) {
   const abierta = conectar(carpeta, ahora);
-  const { base, leer, guardar, borrar, listar } = abierta;
+  const { base, leer, guardar, borrar, listar, enMemoria } = abierta;
   const valorDe = (nombre) => {
     const fila = leer.get(nombre);
     return fila ? JSON.parse(fila.valor, BufferJSON.reviver) : null;
+  };
+  const recordar = (id, valor) => {
+    enMemoria.delete(id);
+    if (valor) enMemoria.set(id, valor);
+    if (enMemoria.size > CUANTOS_EN_MEMORIA) enMemoria.delete(enMemoria.keys().next().value);
   };
   // All of a set or none of it: Baileys saves together what has to match (a message's session and the pre-key it used
   // up, a group's key and who has it).
   const guardarClaves = base.transaction((datos) => {
     for (const tipo in datos) {
-      if (tipo === NO_SE_GUARDA) continue;
       for (const id in datos[tipo]) {
         const valor = datos[tipo][id];
-        if (valor) guardar.run(clave(tipo, id), JSON.stringify(valor, BufferJSON.replacer));
+        if (tipo === EN_MEMORIA) recordar(id, valor);
+        else if (valor) guardar.run(clave(tipo, id), JSON.stringify(valor, BufferJSON.replacer));
         else borrar.run(clave(tipo, id));
       }
     }
@@ -234,7 +241,7 @@ export function abrirSesion(carpeta = SESION.CARPETA, ahora = Date.now()) {
           const datos = {};
           if (abierta.borrada) return datos;
           for (const id of ids) {
-            const valor = valorDe(clave(tipo, id));
+            const valor = tipo === EN_MEMORIA ? (enMemoria.get(id) ?? null) : valorDe(clave(tipo, id));
             if (valor !== null) datos[id] = tipo === "app-state-sync-key" ? claveDeSincronizacion(valor) : valor;
           }
           return datos;
@@ -247,6 +254,7 @@ export function abrirSesion(carpeta = SESION.CARPETA, ahora = Date.now()) {
         // a query is being read this connection can't write, and Baileys saves keys between one id and the next.
         async *listIds(tipo) {
           if (abierta.borrada) return;
+          if (tipo === EN_MEMORIA) return yield* [...enMemoria.keys()];
           const prefijo = clave(tipo, "");
           const otro = DENTRO_DE_OTRO[tipo] && clave(DENTRO_DE_OTRO[tipo], "");
           const nombres = listar.all(prefijo.length, prefijo).map((fila) => fila.clave);

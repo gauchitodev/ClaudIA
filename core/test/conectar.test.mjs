@@ -323,6 +323,33 @@ test("conectar: cada mensaje de la tanda va al bot en orden dentro de su chat, c
   assert.equal(vistos.length, 4);
 });
 
+// Encrypted, an edit says nothing as it comes, and went unseen: Baileys opens it, and tells of it as a change.
+test("conectar: una edición cifrada le llega al bot una vez, abierta; la común, también una; y la que no se abre, ninguna", async (t) => {
+  const vistos = [];
+  const b = await bot(t, { al: { mensaje: async (client, m) => void vistos.push([m.key.id, m.message.protocolMessage?.key.id, m.message.protocolMessage?.editedMessage.conversation, m._upsertType, m._llegada > 0]) } });
+  const key = (id) => ({ remoteJid: "a@g.us", fromMe: false, id, participant: "ana@lid" });
+  const cifrada = (id, de) => ({ key: key(id), message: { secretEncryptedMessage: { targetMessageKey: key(de), secretEncType: 2 } } });
+  const cambio = (id, texto) => ({ key: key(id), update: { message: { editedMessage: { message: { conversation: texto } } } } });
+  b.avisar("messages.upsert", { type: "notify", messages: [cifrada("2", "1")] });
+  b.avisar("messages.upsert", { type: "notify", messages: [cifrada("3", "no lo vio")] });
+  b.avisar("messages.update", [cambio("1", "vendo bici a $ 3.500"), { key: key("1"), update: { status: 4 } }]);
+  b.avisar("messages.upsert", { type: "append", messages: [{ key: key("5"), message: { protocolMessage: { key: key("4"), type: 14, editedMessage: { conversation: "vendo silla" } } } }] });
+  b.avisar("messages.update", [cambio("4", "vendo silla")]);
+  await quieto();
+  assert.deepEqual(vistos, [["2", "1", "vendo bici a $ 3.500", "notify", true], ["5", "4", "vendo silla", "append", true]]);
+});
+
+// Baileys puts together what came while the bot was away: the new text in its message, wrapped, and it read as empty.
+test("conectar: un mensaje que se editó mientras el bot no estaba llega como quedó", async (t) => {
+  const vistos = [];
+  const b = await bot(t, { al: { mensaje: async (client, m) => void vistos.push([m.key.id, m.message]) } });
+  const de = (id, message) => ({ key: { remoteJid: "a@g.us", id }, message });
+  const nota = { protocolMessage: { key: { id: "1" }, type: 14, editedMessage: { conversation: "vendo radio a $ 300" } } };
+  b.avisar("messages.upsert", { type: "append", messages: [de("1", { editedMessage: { message: { conversation: "vendo radio a $ 300" } } }), de("2", nota), de("3", { editedMessage: { message: nota } })] });
+  await quieto();
+  assert.deepEqual(vistos, [["1", { conversation: "vendo radio a $ 300" }], ["2", nota], ["3", { editedMessage: { message: nota } }]]);
+});
+
 test("conectar: un chat no espera a otro, y dentro de cada uno van de a uno", async (t) => {
   const pasos = [];
   let seguir;

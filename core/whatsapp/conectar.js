@@ -6,6 +6,7 @@ import pino from "pino";
 import qrcode from "qrcode-terminal";
 import { soloConocidos } from "../conocidos.js";
 import { fueraDeDifusion } from "./difusion.js";
+import { comoQuedo, crearEdiciones } from "./ediciones.js";
 import { callarRuidoSignal, contarRechazo, esperaTrasCierre, frenaPorRechazo, hayRed, horaCorta, RECONEXION, REEMPLAZADA, seRinde } from "./reconexion.js";
 import { REENVIOS } from "./reenvios.js";
 import { abrirSesion, borrarSesion, faltaVincular, SESION } from "./sesion.js";
@@ -130,7 +131,7 @@ export function conectar(opciones) {
 
     // ALL messages in the batch are processed (Baileys may deliver several at once), not just the last one: in order
     // within each chat, so replies there don't get interleaved, and the chats side by side (tandas.js).
-    ev.on("messages.upsert", async (tanda) => {
+    const recibir = async (tanda) => {
       // When the batch arrived: each message's age is measured against this, not against the moment it gets its turn,
       // which in a busy batch can be much later (atrasoDeLlegada, tandas.js).
       const llegada = Date.now();
@@ -141,6 +142,7 @@ export function conectar(opciones) {
         // key (vista-unica.js). It goes on, for a bot that moderates them.
         if (!m?.message && !m?.messageStubType && !m?.key?.isViewOnce) return;
         if (m.message && Object.keys(m.message)[0] === "ephemeralMessage") m.message = m.message.ephemeralMessage.message;
+        if (m.message?.editedMessage) m.message = comoQuedo(m.message);
         if (m.key && m.key.remoteJid === "status@broadcast") return;
         // "notify" = arrived live; "append" = came from history. A command from there is stale (transporte.js).
         m._upsertType = tanda.type;
@@ -150,6 +152,15 @@ export function conectar(opciones) {
         // Baileys was holding, and the replies would wait their turn between groups.
         await fueraDeDifusion(() => al.mensaje?.(conexion.client, m));
       });
+    };
+    // An edit that comes encrypted waits for Baileys to open it, which it tells of as a change (ediciones.js).
+    const ediciones = crearEdiciones();
+    ev.on("messages.upsert", (tanda) => recibir(ediciones.apartar(tanda)));
+    ev.on("messages.update", (cambios) => {
+      for (const cambio of cambios || []) {
+        const edicion = ediciones.abrir(cambio);
+        if (edicion) recibir(edicion);
+      }
     });
 
     ev.on("group-participants.update", (evento) => avisar("participantes", conexion.client, evento));

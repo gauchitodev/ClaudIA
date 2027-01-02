@@ -27,6 +27,8 @@ test("un bot sobre el core solo: se conecta, contesta, vuelve de un corte y term
   assert.deepEqual(r.menu, [menu("hola"), menu("hola", "cerrar"), menu("hola", "cerrar", "respaldo")], "el menú, a cada uno con lo que puede usar");
   assert.equal(r.grupo, "Familia");
   assert.ok(r.consultasAlGrupo <= 2, `le preguntó por el grupo a WhatsApp ${r.consultasAlGrupo} veces: una por todos y una por ese alcanzan para los ocho mensajes`);
+  const { escrito, perdido } = r.ediciones;
+  assert.deepEqual(r.ediciones.leidos, [[escrito, "vendo bici"], [`${escrito} dice ahora`, "vendo bici a $ 3.500"], [perdido, "vendo radio a $ 300"], [`${escrito} dice ahora`, "vendo bici a $ 3.000"]], `lo que alguien edita, cifrado como lo manda su teléfono, también de antes del corte\n${contexto}`);
   assert.deepEqual(r.otro, { salio: [1], dijo: true }, "otro con la misma sesión no se conecta");
   assert.deepEqual(r.vuelta, { hola: "hola, @200000000000003", mismoSocket: false }, "contesta por el socket nuevo");
   assert.deepEqual(r.final, { salio: [0], faltaVincular: true }, "la sesión cerrada se borra, y termina para no volver solo");
