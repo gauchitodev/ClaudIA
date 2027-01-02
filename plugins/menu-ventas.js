@@ -8,6 +8,7 @@ plugin.cmd = ["menuventas", "menuventa", "menucompraventa", "ventas"];
 plugin.onlyGroup = true;
 // Off with the group's marketplace (.compraventa off, .modo amigos: handle-message.js).
 plugin.compraventa = true;
+plugin.menu = { tema: "menus", uso: ".menuventas", emoji: "🛒", hace: "Compraventa: publicar, buscar, alertas y calificaciones." };
 
 plugin.run = async (m, { client, chat }) => {
   // The same test the loose sales are read by (plugins/_compraventa.js): this menu used to call a group buy-and-sell

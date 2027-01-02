@@ -10,6 +10,7 @@ plugin.cmd = ["morse", "tmorse", "traducirmorse"];
 plugin.comandos = [plugin.cmd];
 plugin.convertidores = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "convertidores", uso: ".morse <texto>", emoji: "📡", hace: "Lo pasa a código morse, y el morse a texto (o respondé a un mensaje)." };
 
 // The text's limit counts characters as people see them, an emoji being one, as .qr's does. The code's is what .morse
 // makes of that many at most: the longest code, the "$", has 7 signs, and a space goes after each. At 500 as well, the

@@ -4,6 +4,7 @@ import txt from "../lib/strings.js";
 const plugin = {};
 plugin.cmd = ["calc", "calcular"];
 plugin.botAdmin = true;
+plugin.menu = { tema: "extras", uso: ".calc <cuenta>", emoji: "🧮", hace: "Calculadora: + - x ÷, ^ para potencias, porcentajes (1500 + 10%, 20% de 1500) y paréntesis; los decimales van con punto." };
 
 // What the evaluator can't give a result for, said the way a person would (ErrorDeCuenta, lib/calculadora.js). It
 // used to answer Infinity, NaN or 1e+21.

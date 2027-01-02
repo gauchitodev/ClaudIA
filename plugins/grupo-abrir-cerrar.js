@@ -6,6 +6,7 @@ plugin.cmd = ["g"];
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
 plugin.onlyAdmin = true;
+plugin.menu = { tema: "admins", uso: ".g", emoji: "🚪", hace: "Abre o cierra el chat del grupo." };
 
 plugin.run = async (m, { client, groupMetadata }) => {
   // The real state is queried: cached metadata may be stale and make .g repeat "close" instead of opening.

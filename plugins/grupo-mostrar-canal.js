@@ -19,6 +19,7 @@ import { nombreDeGrupo } from "../lib/cache-grupos.js";
 const plugin = {};
 plugin.cmd = ["mostrarcanal"];
 plugin.onlyAdmin = true;
+plugin.menu = { tema: "config", uso: ".mostrarcanal on|off|<número>|cada <número>|siempre", emoji: "📣", hace: "Que en el grupo lo que contesto a un comando y las fotos, videos y documentos que mando lleven abajo el link del canal del bot, a lo sumo cuatro veces por día (a la mañana, al mediodía, a la tarde y a la noche), o salgan como reenviados desde él, con .canalreenviado; lo que charlo, no. Con un número, como .mostrarcanal 6, elegís cuántas veces por día; con .mostrarcanal cada 10, sale una vez cada diez comandos, en lo que les contesto; con .mostrarcanal siempre, sale en todo. Viene apagado, y sin nada dice cómo está." };
 
 plugin.run = async (m, { client, args = [], chat = {}, usedPrefix = ".", isOwner = false }) => {
   const responder = (texto) => client.sendText(m.chat, texto, m);

@@ -6,6 +6,7 @@ const plugin = {};
 plugin.cmd = ["stickerazar", "stickerrandom"];
 plugin.convertidores = true;
 plugin.onlyGroup = true;
+plugin.menu = { tema: "convertidores", uso: ".stickerazar [tema]", emoji: "🎲", hace: "Uno de los stickers que mandó el grupo, al azar o de un tema (risa, perro, enojo)." };
 
 plugin.run = async (m, { client, text = "" }) => {
   if (!cuantosStickers(m.chat)) return client.sendText(m.chat, "Todavía no tengo stickers de este grupo: los voy juntando de los que mandan ustedes.", m);

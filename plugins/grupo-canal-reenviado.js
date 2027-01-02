@@ -14,6 +14,7 @@ const plugin = {};
 plugin.cmd = ["canalreenviado"];
 plugin.onlyGroup = true;
 plugin.onlyAdmin = true;
+plugin.menu = { tema: "config", uso: ".canalreenviado on|off", emoji: "📣", hace: "Cómo se ve el canal del bot donde está .mostrarcanal: con on, lo que contesto a un comando y los archivos (audios incluidos) salen como reenviados desde el canal, con «Forwarded»; con off, como viene, su link abajo. De las dos formas, tan seguido como diga .mostrarcanal." };
 
 const como = (reenviado, chat) =>
   reenviado

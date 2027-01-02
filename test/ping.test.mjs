@@ -69,9 +69,8 @@ test(".ping: dice cuando el mensaje tardó en llegarle, y no cuando llegó al to
 });
 
 test(".ping es de cualquiera, está entre los extras y en el menú", async () => {
-  const fs = await import("node:fs");
   const { secciones } = await import("../lib/secciones.js");
   assert.deepEqual([P.onlyGroup, P.onlyMod, P.onlyAdmin, P.onlyOwner, P.juego], [undefined, undefined, undefined, undefined, undefined]);
   assert.ok(secciones.extras.includes("ping"));
-  assert.match(fs.readFileSync(new URL("../lib/menu.js", import.meta.url), "utf8"), /\n▸ \$\{usedPrefix\}ping 🏓 – /);
+  assert.deepEqual([P.menu.tema, P.menu.uso, P.menu.emoji], ["extras", ".ping", "🏓"]);
 });

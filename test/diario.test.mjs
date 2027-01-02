@@ -560,12 +560,13 @@ test(".diario lo muestra a cualquiera, del día más nuevo al más viejo; prende
   assert.equal(D.diarioPrendido(chat), true, "borrarlo no lo apaga");
 });
 
-test("el menú lo ofrece con la configuración, y Claudia se lo puede nombrar a cualquiera", () => {
-  const lineas = M.entradasDelMenu(".").filter((e) => e.cmd === "diario");
+test("el menú lo ofrece con la configuración, y Claudia se lo puede nombrar a cualquiera", async () => {
+  const plugins = { Diario, Iniciativa: (await import("../plugins/iniciativa.js")).default, Kick: (await import("../plugins/grupo-kick.js")).default };
+  const lineas = M.entradasDelMenu(".", M.seccionesDelMenu(".", plugins)).filter((e) => e.cmd === "diario");
   assert.equal(lineas.length, 1);
   assert.match(lineas[0].linea, /^▸ \.diario on\|off 📔 – `Claudia lleva un diario del grupo: [^`]+sin nombrar a nadie, guardadas 14 días\. Sin nada, lo muestra \(a cualquiera\); con "borrar", lo borra entero\.`$/);
   // It's in an admins' topic, and anyone reads it: she isn't told to keep it from whoever isn't one.
-  assert.deepEqual(M.sinPermisoEn("Probá .diario, .iniciativa o .kick.", {}), ["kick"]);
+  assert.deepEqual(M.sinPermisoEn("Probá .diario, .iniciativa o .kick.", { plugins }), ["kick"]);
   assert.deepEqual(Diario.cmd, ["diario", "historial"]);
   assert.equal(Diario.onlyGroup, true);
 });

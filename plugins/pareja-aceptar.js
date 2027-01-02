@@ -10,6 +10,7 @@ plugin.cmd = ["aceptar"];
 plugin.diversion = true;
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "pareja", uso: ".aceptar @mención", emoji: "✅", hace: "Acepta su petición de pareja. También respondiendo a esa petición con .aceptar." };
 
 plugin.run = async (m, { client, text, usedPrefix, command, participants }) => {
   const who = await aQuienResponde(client, m, text, participants);

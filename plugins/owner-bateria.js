@@ -5,6 +5,7 @@ import { leerBateria, estadoBateria, SIN_BATERIA } from "../lib/bateria.js";
 const plugin = {};
 plugin.cmd = ["bat", "bateria"];
 plugin.onlyAdmin = true;
+plugin.menu = { tema: "admins", uso: ".bat", emoji: "🔋", hace: "Solo admins: batería del teléfono o la tablet donde corre el bot (necesita Termux:API)." };
 
 plugin.run = async (m, { client }) => {
   const b = await leerBateria();

@@ -8,6 +8,7 @@ import { leerInterruptor } from "../lib/comandos.js";
 const plugin = {};
 plugin.cmd = ["iniciativa"];
 plugin.onlyGroup = true;
+plugin.menu = { tema: "config", uso: ".iniciativa on|off", emoji: "🙋", hace: "Claudia participa sola de vez en cuando (reacciona o comenta). Sin nada, muestra cómo viene.", paraTodosEnParte: true };
 
 plugin.run = async (m, { client, args, isAdmin, isOwner }) => {
   const estado = leerInterruptor(args[0]);

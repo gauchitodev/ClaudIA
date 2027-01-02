@@ -10,6 +10,7 @@ const plugin = {};
 plugin.cmd = ["delcumple"];
 plugin.onlyGroup = true;
 plugin.onlyAdmin = true;
+plugin.menu = { tema: "admins", uso: ".delcumple @mención", emoji: "🗑️", hace: "Solo admins: borra el cumple de alguien. Con su número (+598 99 123 456), el de quien ya no está." };
 
 plugin.run = async (m, { client, text, participants }) => {
   const t = String(text || "").trim();

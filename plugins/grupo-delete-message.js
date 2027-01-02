@@ -6,6 +6,7 @@ const plugin = {};
 plugin.cmd = ["del"];
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "admins", uso: ".del", emoji: "🗑️", hace: "Elimina un mensaje.", paraTodosEnParte: true };
 
 plugin.run = async (m, { client, participants, isMod, isOwner, isWaAdmin }) => {
   if (!m.quoted) return client.sendText(m.chat, txt.deleteMessageNull, m);

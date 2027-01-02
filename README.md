@@ -278,7 +278,9 @@ El registro va entero: lo último que escribió en la consola, hasta 500 KB (una
 
 `npm test` corre la suite con el test runner de Node contra una base SQLite temporal, y `npm run lint` corre ESLint. Las dos cosas corren solas en GitHub Actions, en Node 22, 24 y 26, en cada push a `main` y en cada pull request.
 
-`npm run comandos` vuelve a generar [docs/comandos.md](docs/comandos.md) desde el menú del bot (`lib/menu.js` y `lib/menu-ventas.js`). Si se toca una línea del menú y no se regenera la guía, un test lo avisa.
+Lo que dice `.menu` de cada comando está en su plugin (`plugin.menu`, explicado en [core/README.md](core/README.md#el-menú)), así que uno nuevo entra al menú con su propio archivo. Los temas, sus notas y su orden están en `lib/menu.js`, y el menú de compraventa, en `lib/menu-ventas.js`.
+
+`npm run comandos` vuelve a generar [docs/comandos.md](docs/comandos.md) desde ahí. Si se toca una línea del menú y no se regenera la guía, un test lo avisa.
 
 ## El core
 

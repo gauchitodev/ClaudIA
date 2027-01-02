@@ -22,6 +22,7 @@ const plugin = {};
 plugin.cmd = ["claudia"];
 plugin.onlyGroup = true;
 plugin.conElBotApagado = true; // handle-message.js lets it through with the bot switched off
+plugin.menu = { tema: "config", uso: ".claudia on|off", emoji: "💤", hace: (prefijo) => `Solo los admins del grupo y el dueño: con off apaga el bot del todo en el grupo, sin leer, contestar ni moderar (la lista negra no saca a nadie), hasta .claudia on, que saca a quien haya entrado de la lista negra. Mientras tanto solo andan .claudia, .estado y .enviados. Con ${prefijo}claudia mensajes off queda silenciosa en el grupo: lee y guarda todo, pero no manda nada, no modera ni corre comandos, hasta ${prefijo}claudia mensajes on. Prender y apagar sus mensajes es solo del dueño del bot; con mensajes = "off" en config.toml todos los grupos nacen silenciosos.` };
 
 const LO_QUE_NO_HACE = "no leo ni contesto nada, no modero (la lista negra no saca a nadie, no borro links ni advierto a nadie) y no hago nada por mi cuenta";
 const LOS_PLAZOS = "y los plazos (préstamos y cuotas del banco, elecciones, publicaciones, encargos, changas…) quedan quietos, para seguir desde donde estaban";

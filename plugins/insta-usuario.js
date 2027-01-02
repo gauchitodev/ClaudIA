@@ -6,6 +6,7 @@ import { tarjetaPedida } from "../lib/redes-persona.js";
 const plugin = {};
 plugin.cmd = ["ig"];
 plugin.botAdmin = true;
+plugin.menu = { tema: "extras", uso: ".ig @usuario", emoji: "🤳", hace: "Compartí tu Instagram con el grupo, con el link; con @mención, el de esa persona si lo cargó con .misredes, y solo, el tuyo." };
 
 const IMAGEN = "https://telegra.ph/file/1af5d76a06d74180fac0d.jpg";
 

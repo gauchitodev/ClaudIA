@@ -6,6 +6,7 @@ const plugin = {};
 plugin.cmd = ["rango", "rangos"];
 plugin.comandos = plugin.cmd.map((nombre) => [nombre]);
 plugin.onlyGroup = true;
+plugin.menu = { tema: "extras", uso: ".rango", emoji: "🎖️", hace: "Tu rango por antigüedad y actividad; .rangos muestra la escalera y .toprangos, los de rango más alto del grupo con sus días y mensajes (con nombres o numeros al final, por nombre de WhatsApp o por número)." };
 
 // .rango → your rank and what's left to the next · .rango @person → someone else's · .rangos → the ladder
 plugin.run = async (m, { client, command, text, participants }) => {

@@ -1,5 +1,6 @@
 const plugin = {};
 plugin.cmd = ["info", "infobot", "botinfo"];
+plugin.menu = { tema: "menus", uso: ".info", emoji: "💻", hace: "Sobre el bot: su código es abierto, y dónde está." };
 
 // The bot's code is open, under the MIT license: .info says so and links to it.
 plugin.run = async (m, { client }) => {

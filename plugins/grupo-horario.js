@@ -3,6 +3,7 @@ import { limpiarPalabra } from "../lib/comandos.js";
 
 const plugin = {};
 plugin.cmd = ["horariogrupo", "horario"];
+plugin.menu = { tema: "admins", uso: ".horariogrupo 8:00-22:00", emoji: "🌙", hace: 'Cierra el grupo fuera de ese horario y lo abre solo. "off" lo saca.' };
 plugin.onlyGroup = true;
 plugin.onlyAdmin = true;
 // Without botAdmin: with the bot no longer admin, the schedule can't be kept, and .horariogrupo off is how it's taken

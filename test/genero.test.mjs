@@ -32,10 +32,10 @@ async function correr(sender, text, { mentionedJid = [], citado = null, isAdmin 
 }
 const en = (lid) => ({ mentionedJid: [lid] });
 
-test(".setgenero es .genero, y el menú lo nombra", async () => {
+test(".setgenero es .genero, y el menú lo nombra", () => {
   assert.deepEqual(P.cmd, ["genero", "setgenero"]);
-  const { entradasDelMenu } = await import("../lib/menu.js");
-  assert.ok(entradasDelMenu(".").find((e) => e.cmd === "genero")?.nombrados.includes("setgenero"));
+  assert.match(P.menu.uso, /^\.genero /);
+  assert.match(P.menu.hace, /\.setgenero\b/);
 });
 
 test("leerGenero: hombre o mujer, con sinónimos y sin acentos; borrar lo saca; otra cosa no es nada", () => {

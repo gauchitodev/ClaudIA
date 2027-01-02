@@ -7,6 +7,7 @@ plugin.economia = true;
 plugin.juego = true;
 plugin.casino = true; // .casino off and the .horariojuegos schedule stop these
 plugin.onlyGroup = true;
+plugin.menu = { tema: "casino", uso: ".ruleta 20 rojo", emoji: "🎡", hace: "La primera apuesta abre la mesa; apuestan todos y la bola sale una vez para todas." };
 
 // .ruleta <amount> <bet>: the first bet opens the table; for a few seconds everyone bets, and then the ball drops
 // once for every bet. .ruleta with nothing shows the open table or the help.

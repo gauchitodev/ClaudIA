@@ -4,6 +4,7 @@ const plugin = {};
 plugin.cmd = ["inactivos"];
 plugin.onlyMod = true;
 plugin.onlyGroup = true;
+plugin.menu = { tema: "admins", uso: ".inactivos [días]", emoji: "💤", hace: "Etiqueta a los que no escriben hace 15 días (o los que digas, de 7 a 365) y les da 3 para volver." };
 
 // .inactivos [días]: tags who hasn't written in that many days (INACTIVOS.DIAS if none) and warns them, once the tag
 // went out (lib/inactivos.js). It used to tag only who had never written, and the newly arrived along with them.

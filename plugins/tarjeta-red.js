@@ -9,6 +9,7 @@ const plugin = {};
 plugin.cmd = ["x", "twitter", "threads", "bluesky", "bsky", "mastodon", "facebook", "fb", "youtube", "yt", "twitch", "spotify", "github", "steam", "linkedin", "telegram", "tg"];
 // A command per network, with its other names (.twitter is .x): lib/comandos.js.
 plugin.comandos = agruparPor(plugin.cmd, leerRedPersona);
+plugin.menu = { tema: "extras", uso: ".x @usuario", emoji: "🐦", hace: "Lo mismo con X; y .threads, .bluesky, .mastodon, .facebook, .youtube, .twitch, .spotify, .github, .steam, .linkedin y .telegram, cada uno con su red." };
 
 plugin.run = async (m, { client, text, command, participants }) => {
   const red = leerRedPersona(command);

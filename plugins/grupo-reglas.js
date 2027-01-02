@@ -5,6 +5,10 @@ const plugin = {};
 plugin.cmd = ["reglas", "plantilla"];
 plugin.comandos = plugin.cmd.map((nombre) => [nombre]);
 plugin.onlyGroup = true;
+plugin.menu = [
+  { tema: "extras", uso: ".reglas", emoji: "📋", hace: "Reglas del grupo; .plantilla, el formato para publicar." },
+  { tema: "admins", uso: ".reglas set <texto>", emoji: "📋", hace: "Carga las reglas del grupo; se mandan al que entra. .plantilla set <texto> hace lo mismo con el formato." },
+];
 
 // .reglas / .plantilla show them (anyone) · .reglas set <text>, .reglas borrar (admins) · same for .plantilla
 plugin.run = async (m, { client, command, args, text, textoCompleto, isAdmin }) => {

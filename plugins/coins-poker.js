@@ -18,6 +18,7 @@ plugin.economia = true;
 plugin.juego = true;
 plugin.casino = true;
 plugin.onlyGroup = true;
+plugin.menu = { tema: "casino", uso: ".poker 100", emoji: "🃏", hace: "Texas Hold'em entre los del grupo, de 2 a 6, con las cartas por privado (.cartas): el que abre la mesa la arranca con .poker empezar; en la mesa, .pcheck, .pcall, .praise 20, .allin y .pfold; .levantarme o .pleave te retira con tus fichas, y un admin cierra la mesa con .delpoker (cada uno recupera lo suyo); .poker ayuda, cómo se juega y qué jugada gana." };
 
 // The words after .poker that show the manual, which .poker alone shows only with no table open.
 const AYUDA_PALABRAS = ["ayuda", "manual"];

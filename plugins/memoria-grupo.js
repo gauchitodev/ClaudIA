@@ -9,6 +9,10 @@ plugin.cmd = ["nota", "notas", "recorda"];
 // .nota borrar 2 is .notas borrar 2: the notes are one command (lib/comandos.js).
 plugin.comandos = [plugin.cmd];
 plugin.onlyGroup = true;
+plugin.menu = [
+  { tema: "extras", uso: ".nota <algo>", emoji: "🧠", hace: "Anotale a Claudia un dato o chiste del grupo (también .recordá que <algo>); .notas las lista y .notas borrar <número> saca una." },
+  { tema: "extras", uso: ".notas yo", emoji: "🧠", hace: "Lo que Claudia anotó de vos charlando en este grupo, con hace cuánto; .notas olvidame lo borra todo y, con su número (olvidame 2), una sola cosa." },
+];
 
 // What .nota takes that is .notas' written in the singular: nothing, one of its words alone ("limpiar", "yo",
 // "olvidame"), "borrar", "olvidar" or "olvidame" and a number, or "olvidame todo". Anything else is a note to keep,

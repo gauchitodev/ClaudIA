@@ -22,6 +22,7 @@ const plugin = {};
 plugin.cmd = ["vistazo"];
 plugin.onlyAdmin = true;
 plugin.onlyGroup = true;
+plugin.menu = { tema: "config", uso: ".vistazo [prueba]", emoji: "👀", hace: 'Claudia mira el grupo ya y te cuenta por privado qué decidió; con "prueba" no hace nada.' };
 
 plugin.run = async (m, { client, args, isOwner }) => {
   const opcion = (args[0] || "").toLowerCase();

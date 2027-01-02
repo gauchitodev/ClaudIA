@@ -6,6 +6,7 @@ plugin.cmd = ["d", "demote"];
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
 plugin.onlyAdmin = true;
+plugin.menu = { tema: "admins", uso: ".d @mención", emoji: "🎫", hace: "Quitar admin al participante." };
 
 plugin.run = async (m, { client, text, usedPrefix, command, participants, isOwner, isWaAdmin }) => {
   // Same as .promote: taking WhatsApp admin away is for WhatsApp admins, never for a bot admin, who sits below them.

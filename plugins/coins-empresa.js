@@ -15,6 +15,7 @@ plugin.cmd = ["empresa", "empresas", "fundar", "caja", "bienes", "service", "pue
 plugin.comandos = plugin.cmd.map((nombre) => [nombre]);
 plugin.economia = true;
 plugin.onlyGroup = true;
+plugin.menu = { tema: "coins", uso: ".empresa [@mención]", emoji: "🏭", hace: "El tablero de tu empresa, o el de otra persona: con nivel 10 de tu oficio fundás la suya con .fundar <nombre> (cada oficio tiene la suya, menos el político; .fundar solo te dice cuál). .bienes muestra qué comprar (.comprar semi), .service arregla lo gastado, .caja depositar 100 y .caja retirar 100 mueven la plata, .puestos explica a quién contratar y .empresas lista las del grupo." };
 
 const SIN_EMPRESA = "No tenés empresa. Se funda con .fundar <nombre>, siendo nivel 10 de tu oficio: mirá .fundar";
 

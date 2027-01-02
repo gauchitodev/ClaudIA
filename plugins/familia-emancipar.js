@@ -11,6 +11,7 @@ plugin.comandos = [["emancipar", "emanciparse", "emanciparme"], ["desheredar"]];
 plugin.diversion = true;
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "familia", uso: ".emancipar", emoji: "🧳", hace: "Te vas de tu familia; .desheredar @mención saca a un hijo." };
 
 plugin.run = async (m, { client, text, usedPrefix, command, participants }) => {
   if (command === "desheredar") {

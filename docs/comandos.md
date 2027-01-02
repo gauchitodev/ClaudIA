@@ -1,6 +1,6 @@
 # Comandos de Claudia
 
-_Generado desde `lib/menu.js` y `lib/menu-ventas.js` con `npm run comandos`: no se edita a mano, y un test (`test/guia-comandos.test.mjs`) avisa si quedó viejo._
+_Generado con `npm run comandos` desde el renglón que trae cada plugin (`plugin.menu`), `lib/menu.js` y `lib/menu-ventas.js`: no se edita a mano, y un test (`test/guia-comandos.test.mjs`) avisa si quedó viejo._
 
 Los comandos van con un punto adelante (`.menu`), pegado o con un espacio (`. menu`), y con o sin tildes (`.menú`); también andan `/` y `@`. En un grupo, `.menu` muestra lo más usado ahí y los temas; `.menu <tema>` abre uno y `.menu todo` los trae todos. Con una palabra que no es un tema, `.menu` busca los comandos parecidos, como `.buscarcomando <palabra>`: por el nombre, aunque esté mal escrito, o por lo que hacen; y a un comando que no existe, Claudia le contesta con los más parecidos. No se ofrece lo que el grupo tiene apagado (`.juegos`, `.casino`, `.monedas`, o un juego solo con `.juego`), lo que necesita que Claudia sea admin cuando no lo es, ni lo que el rol de quien pregunta no puede usar. En la charla, Claudia también explica sus comandos si se le pregunta.
 

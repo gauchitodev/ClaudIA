@@ -7,6 +7,7 @@ const plugin = {};
 plugin.cmd = ["listaparejas", "listadeparejas"];
 plugin.diversion = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "pareja", uso: ".listaparejas", emoji: "💑", hace: "Las parejas del grupo, las casadas primero." };
 
 plugin.run = async (m, { client, participants, isOwner }) => {
   if (!m.isGroup && !isOwner) return client.sendText(m.chat, "La lista de parejas se pide en el grupo: escribí .listaparejas allá.", m);

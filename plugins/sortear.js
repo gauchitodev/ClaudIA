@@ -12,6 +12,7 @@ plugin.comandos = [plugin.cmd];
 plugin.juego = true;
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "extras", uso: ".sortear <premio>", emoji: "🏆", hace: "Sortea el premio entre los del grupo; .sortear3 <premio> saca 3 ganadores (hasta .sortear10, y alguien puede salir dos veces)." };
 
 plugin.run = async (m, { client, groupMetadata, command, text }) => {
   if (!text) return client.sendText(m.chat, txt.sortearText, m);

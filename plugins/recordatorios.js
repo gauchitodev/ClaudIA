@@ -3,6 +3,7 @@ import { crearRecordatorio, textoRecordatorios, olvidarRecordatorio } from "../l
 const plugin = {};
 plugin.cmd = ["recordame", "recordar", "recordatorio", "recordatorios", "olvidar"];
 plugin.comandos = [["recordame", "recordar", "recordatorio"], ["recordatorios"], ["olvidar"]];
+plugin.menu = { tema: "extras", uso: ".recordame <cuándo> <texto>", emoji: "⏰", hace: "Ej: .recordame en 2h sacar la pizza · .recordatorios · .olvidar <n>" };
 
 plugin.run = async (m, { client, args, command }) => {
   if (command === "recordatorios") return client.sendText(m.chat, textoRecordatorios(m.sender), m);

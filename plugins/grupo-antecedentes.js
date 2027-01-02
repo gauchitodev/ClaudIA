@@ -10,6 +10,10 @@ import { fechaYHora } from "../lib/tiempo.js";
 const plugin = {};
 plugin.cmd = ["antecedentes"];
 plugin.onlyGroup = true;
+plugin.menu = [
+  { tema: "extras", uso: ".antecedentes", emoji: "📋", hace: "Tus advertencias en este grupo, con fecha, hora, motivo y quién te la dio. Con nombres o numeros al final, por nombre de WhatsApp o por número." },
+  { tema: "admins", uso: ".antecedentes @mención", emoji: "📋", hace: "Las últimas 30 advertencias de alguien acá: fecha y hora, motivo, quién la dio y cuáles siguen vigentes. Con nombres o numeros al final, por nombre de WhatsApp o por número." },
+];
 
 const LIMITE = 30;
 

@@ -8,6 +8,7 @@ import { conexion } from "../lib/conexion.js";
 // For anyone, anywhere: .estado is the moderators' and reads the battery and the groups.
 const plugin = {};
 plugin.cmd = ["ping"];
+plugin.menu = { tema: "extras", uso: ".ping", emoji: "🏓", hace: "¿Está Claudia? Contesta Pong, lo que tarda WhatsApp en responderle y desde cuándo está prendida." };
 
 export const PING = {
   ESPERA_MS: 5000, // how long to wait for WhatsApp's answer

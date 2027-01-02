@@ -6,6 +6,7 @@ plugin.comandos = plugin.cmd.map((nombre) => [nombre]);
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
 plugin.onlyAdmin = true;
+plugin.menu = { tema: "admins", uso: ".setpp", emoji: "📸", hace: "Cambia la foto del grupo; .removepp la saca." };
 
 plugin.run = async (m, { client, command }) => {
   if (command === "setpp") {

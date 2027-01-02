@@ -6,6 +6,7 @@ import { textoUsos } from "../lib/usos.js";
 const plugin = {};
 plugin.cmd = ["usos"];
 plugin.onlyMod = true;
+plugin.menu = { tema: "admins", uso: ".usos", emoji: "📈", hace: "Qué comandos se usan más en el grupo, en los últimos 30 días." };
 
 plugin.run = async (m, { client }) => {
   const { texto, mentions } = await textoUsos(client, { chat: m.isGroup ? m.chat : null });

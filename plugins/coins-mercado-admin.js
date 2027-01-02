@@ -12,6 +12,10 @@ plugin.casino = true; // .casino off stops these
 plugin.aCualquierHora = true; // and the .horariojuegos schedule doesn't, unless .horariojuegos mercados on (handle-message.js)
 plugin.onlyGroup = true;
 plugin.onlyAdmin = true;
+plugin.menu = [
+  { tema: "admins", uso: ".evento <título> | <opciones> | <cierre>", emoji: "📊", hace: "Solo admins: abre un mercado de apuestas. Ej: .evento Peñarol vs Nacional | Peñarol | Empate | Nacional | 20:30. Para un partido de .partidos: .evento partido 12 (el resultado a los 90 minutos) o .evento partido 12 pasa (quién pasa de fase), y el resultado lo cargo yo." },
+  { tema: "admins", uso: ".resolver 7 Nacional", emoji: "📊", hace: 'Solo admins: carga el resultado de un mercado en el que no apostaste; con "anulado", devuelve todo.' },
+];
 
 plugin.run = async (m, { client, text, args, command, chat, isOwner }) => {
 

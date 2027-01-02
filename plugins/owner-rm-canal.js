@@ -7,6 +7,7 @@ import { configuracion } from "../lib/configuracion.js";
 const plugin = {};
 plugin.cmd = ["rmcanal", "delcanal"];
 plugin.onlyOwner = true;
+plugin.menu = { tema: "owner", uso: ".rmcanal", emoji: "📣", hace: "Saca el canal elegido con .setcanal y vuelve al de config.toml, si hay. También .delcanal." };
 
 plugin.run = async (m, { client, usedPrefix = "." }) => {
   const responder = (texto) => client.sendText(m.chat, texto, m);

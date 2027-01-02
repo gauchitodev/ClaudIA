@@ -11,6 +11,7 @@ const plugin = {};
 plugin.cmd = ["estado", "status"];
 plugin.onlyMod = true;
 plugin.conElBotApagado = true; // handle-message.js lets it through with the bot switched off (.claudia off)
+plugin.menu = { tema: "admins", uso: ".estado", emoji: "🤖", hace: "Estado del bot: conexión, IA, descargas, backups, batería." };
 
 plugin.run = async (m, { client }) => {
   const e = await leerEstadoDelBot(client);

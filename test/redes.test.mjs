@@ -121,11 +121,9 @@ test("la bienvenida con las reglas nombra .redes cuando el grupo tiene links", (
 });
 
 test(".redes es de los grupos, está entre los extras y el menú lo nombra para todos y para los admins", async () => {
-  const fs = await import("node:fs");
   const { secciones } = await import("../lib/secciones.js");
   assert.deepEqual([P.onlyGroup, P.onlyAdmin, P.onlyMod], [true, undefined, undefined]);
   assert.ok(["redes", "links", "discord", "sociales"].every((c) => secciones.extras.includes(c)));
-  const menu = fs.readFileSync(new URL("../lib/menu.js", import.meta.url), "utf8");
-  assert.match(menu, /\n▸ \$\{usedPrefix\}redes 🔗 – /);
-  assert.match(menu, /\n▸ \$\{usedPrefix\}redes instagram <link> 🔗 – \\`Solo admins:/);
+  assert.deepEqual(P.menu.map((r) => [r.tema, r.uso, r.emoji]), [["extras", ".redes", "🔗"], ["admins", ".redes instagram <link>", "🔗"]]);
+  assert.match(P.menu[1].hace, /^Solo admins:/);
 });

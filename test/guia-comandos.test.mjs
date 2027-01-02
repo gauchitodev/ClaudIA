@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
+import { loadPlugins } from "../load-functions.js";
 
 // docs/comandos.md (lib/guia-comandos.js, scripts/generar-comandos.mjs): the command guide written from the menus. It
 // is committed, so the one on disk has to be what the menus say today, and every line of the menus has to be in it.
@@ -10,6 +11,7 @@ const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 let Gc, M, MV;
 before(async () => {
+  await loadPlugins(path.join(RAIZ, "plugins")); // the lines are theirs
   Gc = await import("../lib/guia-comandos.js");
   M = await import("../lib/menu.js");
   MV = await import("../lib/menu-ventas.js");
@@ -28,11 +30,11 @@ test("la guía: un tema por tema del menú, una fila por línea ▸, dos celdas 
     assert.ok(texto.includes(`\`.menu ${s.clave}\``), `cómo se abre ${s.clave}`);
   }
   const filas = texto.split("\n").filter((l) => /^\| `/.test(l));
-  const lineas = secciones.flatMap((s) => s.lineas.split("\n").map((l) => l.trim()).filter((l) => l.startsWith("▸")));
+  const lineas = secciones.flatMap((s) => s.renglones);
   assert.equal(filas.length, lineas.length, "una fila por línea del menú");
   assert.ok(filas.length > 100);
   for (const l of texto.split("\n").filter((l) => l.startsWith("|"))) assert.equal(l.split(/(?<!\\)\|/).length, 4, `dos celdas: ${l}`);
-  assert.doesNotMatch(texto, /\$\{usedPrefix\}/, "sin restos de la plantilla");
+  assert.doesNotMatch(texto, /\$\{|undefined/, "sin restos de una plantilla");
   assert.doesNotMatch(texto, /(^|[^*])\*[^*\n]+\*([^*]|$)/m, "sin negritas de WhatsApp sueltas");
   assert.match(texto, /\n## 🗳️ Temáticas y ranking\n\n_Para todos\. Se abre con `\.menu temáticas`, `\.menu ranking`, `\.menu grupo`\._\n/);
   assert.match(texto, /\n## ⚙️ Configuración\n\n_Para moderadores y admins\./);
@@ -44,13 +46,11 @@ test("la guía: un tema por tema del menú, una fila por línea ▸, dos celdas 
   assert.equal((texto.match(/^- /gm) || []).length, MV.SECCIONES_VENTAS.split("\n").filter((l) => l.startsWith("▸")).length);
 });
 
-test("leerLinea: el comando con sus argumentos, el emoji y la descripción", () => {
-  assert.deepEqual(Gc.leerLinea("▸ .bal [@mención] 🪙 – `Tu saldo.`"), { comando: ".bal [@mención]", emoji: "🪙", descripcion: "Tu saldo." });
-  assert.deepEqual(Gc.leerLinea("▸ #quejadelunes 😤 – `Registra tu queja.`"), { comando: "#quejadelunes", emoji: "😤", descripcion: "Registra tu queja." });
-  assert.deepEqual(Gc.leerLinea("▸ .juego mines off ⛔ – `Apaga un solo juego.`"), { comando: ".juego mines off", emoji: "⛔", descripcion: "Apaga un solo juego." });
-  assert.deepEqual(Gc.leerLinea("▸ .x – `Sin emoji.`"), { comando: ".x", emoji: "", descripcion: "Sin emoji." });
-  assert.deepEqual(Gc.leerLinea("▸ .x 10 🎰 – `Con *negrita* y <tope>.`").descripcion, "Con *negrita* y <tope>.", "leer no convierte: convierte la guía");
+test("la guía: el comando con sus argumentos, el emoji si tiene, y qué hace", () => {
   const texto = Gc.textoGuiaComandos();
+  assert.match(texto, /\n\| `#quejadelunes` 😤 \| Registra tu queja de la semana\. \|\n/);
+  assert.match(texto, /\n\| `\.siono <pregunta>` \| ✅ o ❌\. \|\n/);
+  assert.match(texto, /\n\| `\.antivistaunica \/ \.avu on\\\|off` 👁️ \| /, "la barra de on|off no corta la celda");
   assert.match(texto, /\n\| `\.bal \[@mención\]` 🪙 \| Tu saldo de UruCoins, o el de otra persona; \.baltop, /);
   assert.match(texto, /\n\| `\.juego mines off` ⛔ \| Apaga un solo juego en el grupo/);
 });

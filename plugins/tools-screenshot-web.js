@@ -8,6 +8,7 @@ import txt from "../lib/strings.js";
 const plugin = {};
 plugin.cmd = ["ss"];
 plugin.botAdmin = true;
+plugin.menu = { tema: "extras", uso: ".ss <url>", emoji: "🖥️", hace: "Captura de pantalla de una página web." };
 
 // The network, here so the tests can load it.
 export const _dep = { fetch: (...a) => fetch(...a) };

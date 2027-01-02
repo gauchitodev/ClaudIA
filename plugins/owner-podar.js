@@ -8,6 +8,7 @@ import { podarUsos } from "../lib/usos.js";
 const plugin = {};
 plugin.cmd = ["podar", "poda"];
 plugin.onlyOwner = true;
+plugin.menu = { tema: "owner", uso: ".podar", emoji: "🗑️", hace: "Borra el detalle de más de 90 días (actividad por hora, envíos del bot y usos de comandos)." };
 
 plugin.run = async (m, { client }) => {
   const filas = podarActividad();

@@ -9,6 +9,7 @@ const plugin = {};
 plugin.cmd = ["imagen", "foto"];
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "descargas", uso: ".imagen <texto>", emoji: "📷", hace: "Busca una imagen en Google." };
 
 plugin.run = async (m, { client, text, isOwner, chat }) => {
   if (!text) return client.sendText(m.chat, txt.dlImagenNull, m);

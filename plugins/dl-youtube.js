@@ -71,6 +71,11 @@ plugin.cmd = ["play", "audio", "video", "playya", "videoya", "playrdm", "playrdm
 // .play with a song the bot picks (lib/temas-al-azar.js), so whoever blocks .play in a group blocks it too.
 plugin.comandos = [["play", "audio", "playya", "playrdm", "playrdmya"], ["video", "videoya"]];
 plugin.botAdmin = true;
+plugin.menu = [
+  { tema: "descargas", uso: ".audio <artista y título>", alias: ["play", "playya"], emoji: "🎵", hace: "Reproduce música de YouTube." },
+  { tema: "descargas", uso: ".playrdm", alias: ["playrdmya"], emoji: "🎲", hace: "Reproduce una canción al azar, sin repetir hasta que salieron todas." },
+  { tema: "descargas", uso: ".video <nombre>", alias: ["videoya"], emoji: "🎥", hace: "Busca un video de YouTube." },
+];
 
 plugin.run = async (m, { client, args, text, isOwner, command, user }) => {
   // .playya / .videoya: same as .play / .video, but if there's a queue it skips it by paying UruCoins.

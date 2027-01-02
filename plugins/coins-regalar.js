@@ -7,6 +7,7 @@ const plugin = {};
 plugin.cmd = ["regalar", "dar", "transferir", "pay"];
 plugin.economia = true;
 plugin.onlyGroup = true;
+plugin.menu = { tema: "coins", uso: ".regalar @mención 20", emoji: "🎁", hace: "Le pasás coins a alguien (también .dar, .transferir y .pay)." };
 
 plugin.run = async (m, { client, text, args, participants }) => {
   // who to: the mention, or the quoted message's author (with the old regex, ".regalar @persona 20" swallowed the 20)

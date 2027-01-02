@@ -8,6 +8,7 @@ import { leerInterruptor, limpiarPalabra } from "../lib/comandos.js";
 const plugin = {};
 plugin.cmd = ["diario", "historial"];
 plugin.onlyGroup = true;
+plugin.menu = { tema: "config", uso: ".diario on|off", emoji: "📔", hace: 'Claudia lleva un diario del grupo: pocas líneas por día de qué se habló, sin nombrar a nadie, guardadas 14 días. Sin nada, lo muestra (a cualquiera); con "borrar", lo borra entero.', paraTodosEnParte: true };
 
 plugin.run = async (m, { client, args = [], isAdmin, isOwner }) => {
   const estado = leerInterruptor(args[0]);

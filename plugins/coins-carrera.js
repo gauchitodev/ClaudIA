@@ -9,6 +9,7 @@ plugin.economia = true;
 plugin.juego = true;
 plugin.casino = true; // .casino off and the .horariojuegos schedule stop these
 plugin.onlyGroup = true;
+plugin.menu = { tema: "casino", uso: ".carrera 20 3", emoji: "🏇", hace: "La primera apuesta abre la carrera: cinco caballos, con cuotas que cambian en cada una." };
 
 // .carrera <amount> <number or name>: the first bet opens the race; 45 s later it runs for everyone.
 plugin.run = async (m, { client, args, chat }) => {

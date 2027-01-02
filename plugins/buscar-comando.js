@@ -5,6 +5,7 @@ import { textoBuscarComando, bloqueadosEn } from "../lib/menu.js";
 // so does the answer to a command that doesn't exist (handle-message.js). The search is lib/menu.js's.
 const plugin = {};
 plugin.cmd = ["buscarcomando", "buscarcomandos", "buscacomando"];
+plugin.menu = { tema: "menus", uso: ".buscarcomando <palabra>", emoji: "🔎", hace: "Los 5 comandos más parecidos, con para qué sirven: por el nombre, aunque no lo escribas bien, o por lo que hacen. .menu <palabra> también busca, si no es un tema." };
 
 plugin.run = async (m, { client, text, usedPrefix, chat, isBotAdmin = true, isMod, isAdmin, isOwner }) => {
   const bloqueados = bloqueadosEn(m.chat, { isGroup: m.isGroup, datosChat: chat });

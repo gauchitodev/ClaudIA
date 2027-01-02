@@ -255,8 +255,7 @@ test("cumpleaños: .cumple y .setcumple son el mismo comando, el propio o, con @
   const Z = "cumple-setcumple@g.us";
   const { P, correr } = await conSuPlugin(Z);
   assert.deepEqual([P.onlyGroup, P.onlyAdmin, P.onlyMod], [true, undefined, undefined]);
-  const { entradasDelMenu } = await import("../lib/menu.js");
-  assert.ok(entradasDelMenu(".").find((e) => e.cmd === "cumple")?.nombrados.includes("setcumple"), "el menú lo nombra");
+  assert.deepEqual(P.menu.map((r) => [r.tema, /^\.cumple /.test(r.uso), /\.setcumple\b/.test(r.hace)]), [["extras", true, true], ["admins", true, true]], "el menú lo nombra");
   for (const command of ["cumple", "setcumple"]) {
     for (const lid of ["7001@lid", "7002@lid", "7003@lid"]) F.borrarCumple(Z, lid);
     const ana = { mencion: ["7002@lid"] };

@@ -7,6 +7,7 @@ plugin.economia = true;
 plugin.juego = true;
 plugin.casino = true; // .casino off and the .horariojuegos schedule stop these
 plugin.onlyGroup = true;
+plugin.menu = { tema: "casino", uso: ".tragamonedas 20", emoji: "🍒", hace: "Tres rodillos y cinco líneas de pago." };
 
 plugin.run = async (m, { client, args, chat }) => {
   // The amount as people write it here (lib/comandos.js): "1.000" is a thousand, and parseInt read it as 1.

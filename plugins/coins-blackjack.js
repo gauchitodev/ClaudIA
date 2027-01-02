@@ -10,6 +10,7 @@ plugin.economia = true;
 plugin.juego = true;
 plugin.casino = true; // .casino off and the .horariojuegos schedule stop these
 plugin.onlyGroup = true;
+plugin.menu = { tema: "casino", uso: ".blackjack 20", emoji: "🃏", hace: "Contra la banca: .pedir, .plantarse, .doblar, .dividir, .seguro o .rendirse." };
 
 const ACCIONES = { pedir, plantarse, plantarme: plantarse, doblar, dividir, seguro };
 

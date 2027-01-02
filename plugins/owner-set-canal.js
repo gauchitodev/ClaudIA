@@ -10,6 +10,7 @@ import { configuracion } from "../lib/configuracion.js";
 const plugin = {};
 plugin.cmd = ["setcanal"];
 plugin.onlyOwner = true;
+plugin.menu = { tema: "owner", uso: ".setcanal <link del canal>", emoji: "📣", hace: "Elige el canal del bot, el que muestra .mostrarcanal (si no, es el de config.toml); sin link, dice cuál es." };
 
 plugin.run = async (m, { client, args = [], chat = {}, usedPrefix = "." }) => {
   const responder = (texto) => client.sendText(m.chat, texto, m);

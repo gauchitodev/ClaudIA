@@ -12,6 +12,10 @@ import txt from "../lib/strings.js";
 const plugin = {};
 plugin.cmd = ["antilink", "antilink2", "allantilink"];
 plugin.onlyGroup = true;
+plugin.menu = [
+  { tema: "extras", uso: ".antilink", emoji: "🔗", hace: "Qué links se pueden mandar en el grupo, cuáles se borran y quién puede mandar cualquiera." },
+  { tema: "config", uso: ".antilink on|off", emoji: "🔗", hace: "Elimina cualquier link que no esté permitido, de quien no es admin ni moderador. .antilink permitir youtube.com deja pasar los links de un sitio, o de una página (instagram.com/mitienda), con cualquier filtro prendido; con @mención, esa persona puede mandar cualquiera, también de otros grupos. .antilink prohibir spam.com los elimina siempre, y .antilink quitar los saca de las listas. Viene apagado, y sin nada dice cómo está todo." },
+];
 
 // Alone, or asking for what's in it: ".antilink permitidos" wants to see them.
 const ESTADO = new Set(["", "estado", "status", "ver", "lista", "listas", "permitidos", "prohibidos"]);

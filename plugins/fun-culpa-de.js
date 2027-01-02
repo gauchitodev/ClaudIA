@@ -8,6 +8,7 @@ plugin.cmd = ["culpade"];
 plugin.juego = true;
 plugin.ronda = true; // a quick round: counts for the per-person cap (lib/tope-juegos.js)
 plugin.onlyGroup = true;
+plugin.menu = { tema: "juegos", uso: ".culpade", emoji: "🫵", hace: "¿De quién es la culpa? De alguien del grupo, al azar." };
 
 plugin.run = async (m, { client, participants }) => {
   // By the id the group lists them under, LID or number, handed in mentions as well: the "@<digits>" alone becomes

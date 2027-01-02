@@ -127,11 +127,10 @@ test(".misredes respondiendo un mensaje: se cargan las propias; las de quien lo 
 });
 
 test(".misredes es de los grupos, está entre los extras y el menú la nombra, junto con el perfil", async () => {
-  const fs = await import("node:fs");
   const { secciones } = await import("../lib/secciones.js");
+  const Perfil = (await import("../plugins/perfil.js")).default;
   assert.deepEqual([P.onlyGroup, P.onlyAdmin, P.onlyMod], [true, undefined, undefined]);
   assert.ok(secciones.extras.includes("misredes"));
-  const menu = fs.readFileSync(new URL("../lib/menu.js", import.meta.url), "utf8");
-  assert.match(menu, /\n▸ \$\{usedPrefix\}misredes instagram @usuario 🔗 – /);
-  assert.match(menu, /cumple, redes, reputación/);
+  assert.deepEqual([P.menu.uso, P.menu.emoji], [".misredes instagram @usuario", "🔗"]);
+  assert.match(Perfil.menu.hace, /cumple, redes, reputación/);
 });

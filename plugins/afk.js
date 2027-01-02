@@ -5,6 +5,7 @@ const plugin = {};
 plugin.cmd = ["afk"];
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "extras", uso: ".afk <motivo>", emoji: "💤", hace: "Avisás que vas a estar inactivo." };
 
 plugin.run = async (m, { client, text, args, user }) => {
   if (!text) return client.sendText(m.chat, txt.afk, m);

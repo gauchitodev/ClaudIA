@@ -8,6 +8,7 @@ import txt from "../lib/strings.js";
 // private they all run. Not one more of config-on-off.js: which apps there are isn't the bot's to know beforehand.
 const plugin = {};
 plugin.cmd = ["apps"];
+plugin.menu = { tema: "extras", uso: ".apps", emoji: "🐝", hace: "Las apps de la colmena que tiene esta Claudia, si está en una: comandos que corren en el servidor de la colmena. En un grupo, un admin prende o apaga cada una con .apps <app> on|off." };
 
 // How an app's commands are typed: its example when it has one, its name when not.
 const comoSeUsa = (app) => app.comandos.map((c) => `.${c.uso || c.nombre}`).join(" · ");

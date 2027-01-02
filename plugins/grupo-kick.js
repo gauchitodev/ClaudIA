@@ -9,6 +9,10 @@ plugin.cmd = ["k", "kick", "rifle", "andate", "morite", "chau"];
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
 plugin.onlyMod = true;
+plugin.menu = [
+  { tema: "admins", uso: ".kick @mención", emoji: "❌", hace: "Expulsa a un participante. También .k y .rifle" },
+  { tema: "admins", uso: ".k inactivos", emoji: "☠️", hace: "Solo admins: saca a los avisados que siguieron callados. Primero te dice por privado quiénes, y con tu confirmación saca solo a esos." },
+];
 
 plugin.run = async (m, { client, participants, text, groupMetadata, usedPrefix, command, isOwner, isWaAdmin, isAdmin }) => {
   try {

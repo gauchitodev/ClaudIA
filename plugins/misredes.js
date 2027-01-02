@@ -8,6 +8,7 @@ import { fijarRedPersona, borrarRedPersona, textoRedesPersona } from "../lib/red
 const plugin = {};
 plugin.cmd = ["misredes"];
 plugin.onlyGroup = true;
+plugin.menu = { tema: "extras", uso: ".misredes instagram @usuario", emoji: "🔗", hace: "Tus redes en tu perfil de este grupo (Instagram, X, TikTok, Threads, Bluesky, Mastodon, Discord…), por usuario o por link; .misredes las muestra, .misredes @mención las de otro y .misredes borrar instagram la saca." };
 
 plugin.run = async (m, { client, text, participants, isAdmin, isOwner }) => {
   // The words, the mention's digits aside: a username ("@xuru") has none, so it stays.

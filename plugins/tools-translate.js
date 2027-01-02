@@ -4,6 +4,7 @@ import txt from "../lib/strings.js";
 const plugin = {};
 plugin.cmd = ["traducir", "translate"];
 plugin.botAdmin = true;
+plugin.menu = { tema: "extras", uso: ".traducir <texto>", emoji: "🌐", hace: "Lo traduce al castellano (o respondé a un mensaje)." };
 
 plugin.run = async (m, { client, text: unaLinea, textoCompleto }) => {
   // The text as it was typed, line breaks included (textoCompleto, lib/comandos.js); whoever calls it directly may

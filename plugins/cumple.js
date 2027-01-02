@@ -6,6 +6,10 @@ const plugin = {};
 plugin.cmd = ["cumple", "setcumple", "cumples", "cumpleanos"];
 plugin.comandos = [["cumple", "setcumple"], ["cumples", "cumpleanos"]];
 plugin.onlyGroup = true;
+plugin.menu = [
+  { tema: "extras", uso: ".cumple 08/10/1997", emoji: "🎂", hace: "Anotá tu cumple, con el año (también .setcumple); .cumple @mención muestra el de otro, y un admin se lo anota con .cumple @mención 08/10/1997. Con .cumples (o .cumpleaños) ves los del grupo y cuántos cumple cada uno, por nombre de WhatsApp y sin arrobar; con alias o numero al final, por apodo o por número." },
+  { tema: "admins", uso: ".cumple @mención 08/10/1997", emoji: "🎂", hace: "Solo admins: anota o corrige el cumple de alguien, con el año. Respondiendo un mensaje suyo, .setcumple 08/10/1997." },
+];
 
 // .cumple 08/10/1997 records yours, with the year · .cumple shows it · .cumple borrar · .cumple @persona shows someone
 // else's, and with the date after it an admin notes it or changes it, as .genero does with the gender (.delcumple

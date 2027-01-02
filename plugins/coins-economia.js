@@ -9,6 +9,10 @@ plugin.cmd = ["economia", "ajustar"];
 plugin.comandos = plugin.cmd.map((nombre) => [nombre]);
 plugin.onlyGroup = true;
 plugin.onlyAdmin = true;
+plugin.menu = [
+  { tema: "admins", uso: ".economia [días]", emoji: "🪙", hace: "Panel de UruCoins: circulación, entradas y salidas por rubro." },
+  { tema: "owner", uso: ".ajustar @mención 50", emoji: "🪙", hace: "Corrección de UruCoins a mano (negativo para sacar)." },
+];
 
 // .economia [days]: dashboard for admins · .ajustar @x 50 [reason] or .ajustar @x -50 [reason]:
 // manual correction, owner only

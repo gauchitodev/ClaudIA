@@ -162,7 +162,7 @@ test("con el tope de notas, dice con qué comando hacer lugar", async () => {
 
 test("el menú las nombra así: .nota para anotar y .notas para verlas y para lo de cada uno; .memoria no figura", async () => {
   const M = await import("../lib/menu.js");
-  const entradas = M.entradasDelMenu(".");
+  const entradas = M.entradasDelMenu(".", M.seccionesDelMenu(".", { Notas }));
   const lineas = entradas.filter((e) => ["nota", "notas", "recorda", "memoria"].includes(e.cmd));
   assert.deepEqual(lineas.map((e) => e.cmd), ["nota", "notas"]);
   assert.deepEqual(lineas[0].nombrados, ["nota", "recorda", "notas", "notas"]);

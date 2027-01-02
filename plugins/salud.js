@@ -5,6 +5,7 @@ import { textoSalud } from "../lib/salud.js";
 const plugin = {};
 plugin.cmd = ["salud"];
 plugin.onlyMod = true;
+plugin.menu = { tema: "admins", uso: ".salud", emoji: "🩺", hace: "Qué tan estable vengo y qué tan en riesgo está mi número, cada cosa de 0 a 100." };
 
 plugin.run = async (m, { client }) => {
   await client.sendText(m.chat, textoSalud(), m);

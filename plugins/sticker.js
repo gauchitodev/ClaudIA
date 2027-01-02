@@ -10,6 +10,7 @@ const plugin = {};
 plugin.cmd = ["s", "sticker", "stiker"];
 plugin.convertidores = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "convertidores", uso: ".s", emoji: "🃏", hace: "Convierte una imagen o un video en sticker; si el video tiene sonido, el sticker también." };
 
 plugin.run = async (m, { client, isAdmin, isOwner, chat }) => {
   // The same rule as .r: a sticker of someone else's view-once would get around it.

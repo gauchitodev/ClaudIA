@@ -6,6 +6,7 @@ const plugin = {};
 plugin.cmd = ["consumo", "gastoia"];
 plugin.onlyAdmin = true;
 plugin.conElBotApagado = true;
+plugin.menu = { tema: "admins", uso: ".consumo", emoji: "🧮", hace: "Solo admins: cuánto costó la IA del bot en los últimos 30 días, por modelo y con lo que daría el mes; .consumo 7 para otro período." };
 
 plugin.run = async (m, { client, args }) => {
   const dias = Math.min(365, Math.max(1, parseInt(args[0], 10) || 30));

@@ -14,6 +14,7 @@ plugin.botAdmin = true;
 // Admins only, not moderators: ten messages in a row at someone is a burst the bot shouldn't hand out lightly.
 // .cancelar goes with it: it only stops a .llamar.
 plugin.onlyAdmin = true;
+plugin.menu = { tema: "admins", uso: ".llamar @mención", emoji: "🤚", hace: "Menciona 10 veces a un usuario; .cancelar lo corta." };
 
 plugin.run = async (m, { client, text, command, participants, aLlamar }) => {
   if (command === "cancelar") {

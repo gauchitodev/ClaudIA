@@ -9,6 +9,7 @@ plugin.cmd = ["config"];
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
 plugin.onlyAdmin = true;
+plugin.menu = { tema: "admins", uso: ".config", emoji: "⚙️", hace: "Ver la configuración actual del bot en el grupo" };
 
 plugin.run = async (m, { client, groupMetadata, chat }) => {
   const { isBanned, adminMode, adultMode, antiGroups, antiChannels, allAntiLinks, antiInstagram, antiTiktok, antiTelegram, antiLiveLocation, antiViewOnce, antiStickerSonido, antiFlood, games, welcome, detect, antiDelete: del, reactions, mentions, mostrarCanal, canalVeces, canalCada, canalReenviado, canalEtiqueta, preguntaDia, triviaRelampago, changas, espias, encargos, pueblo, eco, recapSemanal, horarioJuegos, casino, diversion, convertidores, compraventa, charla, saludos, saludoCumple, monedas, ascensos, horarioGrupo, horarioGrupoFalla, reglas, iniciativa, antiStatus, stickersAuto, voz, catalogoAuto, mercadosSolos, mercadosEnHorario, tags, tagsSoloAdmins, tagsSacarse, playCorto } = chat;

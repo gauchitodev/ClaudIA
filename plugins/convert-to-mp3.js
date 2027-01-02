@@ -7,6 +7,7 @@ const plugin = {};
 plugin.cmd = ["tomp3", "toaudio", "mp3"];
 plugin.convertidores = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "convertidores", uso: ".tomp3", emoji: "🔖", hace: "Convierte un video o nota de voz a audio MP3." };
 
 plugin.run = async (m, { client, isAdmin, isOwner }) => {
   // Converting someone else's view-once would hand it back to the group (see lib/vista-unica.js).

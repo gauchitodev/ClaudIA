@@ -12,6 +12,7 @@ const plugin = {};
 plugin.cmd = ["toptrivia", "toptrivias"];
 plugin.juego = true;
 plugin.onlyGroup = true;
+plugin.menu = { tema: "juegos", uso: ".toptrivia", emoji: "🧠", hace: "Ranking de la trivia: quiénes acertaron más este mes en el grupo, y con qué porcentaje (con nombres o numeros al final, por nombre de WhatsApp o por número). .toptrivia total, desde que se cuentan." };
 
 plugin.run = async (m, { client, text, participants }) => {
   const { modo, texto: pedido } = modoDeNombre(text);

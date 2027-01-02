@@ -14,6 +14,7 @@ plugin.cmd = ["kiss", "beso", "besar"];
 plugin.juego = true;
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "juegos", uso: ".besar @mención", emoji: "💋", hace: "Un beso para alguien del grupo." };
 
 plugin.run = async (m, { client, text, usedPrefix, command, participants }) => {
   const who = await lidMencionadoActual(client, m, text, participants);

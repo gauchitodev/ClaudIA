@@ -13,6 +13,7 @@ import { ETIQUETA_MAX, borrarEtiqueta, canalDelBot, etiquetaDelCanal, gruposConE
 const plugin = {};
 plugin.cmd = ["setcanaltag"];
 plugin.onlyAdmin = true;
+plugin.menu = { tema: "config", uso: ".setcanaltag [texto]", emoji: "📣", hace: "Lo que sale arriba de lo reenviado desde el canal en el grupo (donde está .canalreenviado on), en lugar de su nombre, como .setcanaltag HOLAAAAAA; sin texto, vuelve al de siempre. Por privado, el owner pone el de los grupos que no eligieron uno." };
 
 plugin.run = async (m, { client, text = "", chat = {}, usedPrefix = ".", isOwner = false }) => {
   const responder = (texto) => client.sendText(m.chat, texto, m);

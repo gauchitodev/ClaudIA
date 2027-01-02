@@ -105,11 +105,9 @@ test("los comandos de las otras redes: .x, .github, .bsky, .tg y compañía, cad
   assert.equal((await correr(Red, "https://youtu.be/abc", { command: "yt" })).msg.text, "▶️ Eso es un video: para bajarlo, .video <link> (o .play, el audio). Para mandar tu canal: .yt @usuario");
   assert.equal((await correr(Red, "https://tiktok.com/@x", { command: "facebook" })).msg.text, "❌ Ese link no es de Facebook: tiene que ser de facebook.com o fb.com o fb.me.");
   // every command answers to a network of the catalog, and they're all among the extras, with the menu's line
-  const fs = await import("node:fs");
   const { secciones } = await import("../lib/secciones.js");
+  const Ig = (await import("../plugins/insta-usuario.js")).default;
   for (const c of Red.cmd) assert.ok(RP.leerRedPersona(c), c);
   assert.ok(Red.cmd.every((c) => secciones.extras.includes(c)));
-  const menu = fs.readFileSync(new URL("../lib/menu.js", import.meta.url), "utf8");
-  assert.match(menu, /\n▸ \$\{usedPrefix\}x @usuario 🐦 – /);
-  assert.match(menu, /\n▸ \$\{usedPrefix\}ig @usuario 🤳 – /);
+  assert.deepEqual([Red, Ig].map(({ menu }) => [menu.tema, menu.uso, menu.emoji]), [["extras", ".x @usuario", "🐦"], ["extras", ".ig @usuario", "🤳"]]);
 });

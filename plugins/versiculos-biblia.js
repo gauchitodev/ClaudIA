@@ -10,6 +10,7 @@ plugin.cmd = ["versiculo", "biblia", "salmo", "salmos"];
 plugin.comandos = [plugin.cmd];
 plugin.diversion = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "biblia", uso: ".versiculo [Libro cap:vers]", emoji: "📖", hace: "Un versículo al azar, o el que pidas: .versiculo Levítico 18:22, Juan 3:16-17, Salmos 23 (el capítulo) o Proverbios (uno de ese libro). .salmo 23 es ese salmo; .salmos, uno al azar." };
 
 plugin.run = async (m, { client, command, args = [], usedPrefix = "." }) => {
   let pedido = args.join(" ").trim();

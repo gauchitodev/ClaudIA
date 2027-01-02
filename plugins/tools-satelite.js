@@ -17,6 +17,7 @@ plugin.cmd = Object.keys(COMANDOS);
 // The sticker is the same picture: a command per band (lib/comandos.js).
 plugin.comandos = agruparPor(plugin.cmd, (nombre) => COMANDOS[nombre].banda);
 plugin.botAdmin = true;
+plugin.menu = { tema: "extras", uso: ".satinf", emoji: "🛰️", hace: "Video del satélite GOES-19 con las últimas 8 horas de la región, en infrarrojo; .satvis en luz visible (de día). Como sticker, .ssatinf y .ssatvis." };
 
 plugin.run = async (m, { client, command, usedPrefix }) => {
   const { banda, sticker } = COMANDOS[command];

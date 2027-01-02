@@ -12,6 +12,7 @@ plugin.ronda = true; // a quick round: counts for the per-person cap (lib/tope-j
 plugin.botAdmin = true;
 // Its guesses are plain letters: taken before any other game sees them (hooksEnOrden, load-functions.js).
 plugin.jugadas = true;
+plugin.menu = { tema: "juegos", uso: ".ahorcado", emoji: "💬", hace: "Adivina la palabra en 8 intentos, letra por letra o entera con .ahorcador <palabra>." };
 
 plugin.run = async (m, { client }) => {
   // With a game on, they may have meant .ahorcador, one letter away.

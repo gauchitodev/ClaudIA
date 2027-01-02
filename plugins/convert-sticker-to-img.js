@@ -12,6 +12,7 @@ const plugin = {};
 plugin.cmd = ["toimg", "img", "jpg"];
 plugin.convertidores = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "convertidores", uso: ".img", hace: "Convierte un sticker en imagen; de uno animado, el primer cuadro." };
 
 plugin.run = async (m, { client }) => {
   if (!m.quoted) return client.sendText(m.chat, txt.stickerToImgNull, m);

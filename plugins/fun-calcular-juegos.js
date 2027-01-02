@@ -9,6 +9,7 @@ plugin.comandos = [["love"], ["gay2"], ["lesbiana"], ["zorra", "zorro"], ["pajer
 plugin.juego = true;
 plugin.ronda = true; // a quick round: counts for the per-person cap (lib/tope-juegos.js)
 plugin.botAdmin = true;
+plugin.menu = { tema: "juegos", uso: ".love @mención", emoji: "💘", hace: "Porcentajes en joda (.love, .gay2, .puto, .infiel y otros), de alguien mencionado o tuyos." };
 
 plugin.run = async (m, { client, command, text, chat, participants }) => {
   // With nobody mentioned, the game is about whoever wrote it.

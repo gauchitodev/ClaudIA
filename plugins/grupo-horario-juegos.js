@@ -5,6 +5,7 @@ const plugin = {};
 plugin.cmd = ["horariojuegos", "juegoshorario"];
 plugin.onlyGroup = true;
 plugin.onlyAdmin = true;
+plugin.menu = { tema: "config", uso: ".horariojuegos 20:00-23:00", emoji: "🕒", hace: 'El casino, el ta-te-ti y el 4 en línea solo en ese horario (por grupo); los mercados de apuestas, a cualquier hora, salvo con .horariojuegos mercados on. En ese horario, los juegos de preguntas no esperan aunque el grupo esté charlando. Con "off" se saca.' };
 
 // .horariojuegos 20:00-23:00 sets the window · .horariojuegos off clears it ·
 // .horariojuegos with nothing shows the current one · .horariojuegos mercados on puts the betting markets in the

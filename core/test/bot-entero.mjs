@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { proto } from "@whiskeysockets/baileys";
-import { crearDespachador, crearRegistro } from "../index.js";
+import { crearDespachador, crearMenu, crearRegistro } from "../index.js";
 import { crearWhatsApp } from "../whatsapp/index.js";
 import { _dep as RED, RECONEXION } from "../whatsapp/reconexion.js";
 import { abrirSesion, faltaVincular } from "../whatsapp/sesion.js";
@@ -89,10 +89,11 @@ const envolver = async ({ contenido }, mandar) => {
 };
 const whatsapp = crearWhatsApp({ ...opciones, envolver, baileys: { waWebSocketUrl: servidor.url, connectTimeoutMs: 30_000, defaultQueryTimeoutMs: 5000 } });
 const registro = crearRegistro();
-const plugin = (nombre, bandera) => (registro.plugins[nombre] = { cmd: [nombre], ...(bandera && { [bandera]: true }), run: (m, { client }) => client.sendText(m.chat, `${nombre}, @${m.sender.split("@")[0]}`, m) });
+const plugin = (nombre, bandera) => (registro.plugins[nombre] = { cmd: [nombre], ...(bandera && { [bandera]: true }), menu: { uso: `.${nombre}` }, run: (m, { client }) => client.sendText(m.chat, `${nombre}, @${m.sender.split("@")[0]}`, m) });
 plugin("hola");
 plugin("cerrar", "onlyAdmin");
 plugin("respaldo", "onlyOwner");
+registro.plugins.menu = crearMenu({ registro, titulo: "Mi bot" });
 const atender = crearDespachador({ registro, transporte: whatsapp.transporte, quienEs: whatsapp.quienEs, textos: { onlyAdmin: "solo los admins", onlyOwner: "solo el dueño" } });
 
 const abiertas = () => eventos.filter(([que]) => que === "abrir").length;
@@ -122,6 +123,7 @@ resultado.bot = { jid, lid };
 // Who the owners are, asked as it opens.
 await hasta(() => whatsapp.owners.ownersConfirmados.size === 1, 5000);
 resultado.primera = { hola: await contesta(OTRA, ".hola"), cerrar: [await contesta(OTRA, ".cerrar"), await contesta(ADMIN, ".cerrar")], respaldo: [await contesta(ADMIN, ".respaldo"), await contesta(DUENIA, ".respaldo")] };
+resultado.menu = [await contesta(OTRA, ".menu"), await contesta(ADMIN, ".menu"), await contesta(DUENIA, ".menu")];
 resultado.grupo = whatsapp.grupos.enCache(GRUPO)?.subject;
 resultado.consultasAlGrupo = pedidos.filter((p) => p === "w:g2 get").length;
 

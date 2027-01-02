@@ -10,6 +10,7 @@ plugin.cmd = ["rechazar"];
 plugin.diversion = true;
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "pareja", uso: ".rechazar @mención", emoji: "❌", hace: "Rechaza su petición de pareja. También respondiendo a esa petición con .rechazar." };
 
 plugin.run = async (m, { client, text, usedPrefix, command, participants }) => {
   const who = await aQuienResponde(client, m, text, participants);

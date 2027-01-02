@@ -1,4 +1,4 @@
-import { textoElecciones, forzarElecciones, anotarCandidato, bajarCandidato, votar, boleta, prometer, denunciarCoima, firmarJuicio, eleccionEnCurso, faseDe, cuando } from "../lib/elecciones.js";
+import { ELECCION, textoElecciones, forzarElecciones, anotarCandidato, bajarCandidato, votar, boleta, prometer, denunciarCoima, firmarJuicio, eleccionEnCurso, faseDe, cuando } from "../lib/elecciones.js";
 import { puebloActivo } from "../lib/pueblo.js";
 import { chatsConOpcion, getChat } from "../database-functions.js";
 import { idsDe, buscarEnGrupo, identidadDelGrupo, lidMencionadoActual } from "../lib/identidad.js";
@@ -18,6 +18,7 @@ plugin.cmd = ["elecciones", "candidato", "votar", "prometer", "denunciarcoima", 
 plugin.comandos = plugin.cmd.map((nombre) => [nombre]);
 plugin.economia = true;
 plugin.conHorario = true;
+plugin.menu = { tema: "coins", uso: ".elecciones", emoji: "🗳️", hace: `Las elecciones del pueblo: una vez por mes eligen intendente. Arranca el 1 con la campaña (${ELECCION.CAMPANA_DIAS} días): los políticos de nivel ${ELECCION.CANDIDATO_NIVEL} o más se anotan con .candidato y una frase (.candidato baja para bajarse). Después se vota ${ELECCION.VOTACION_DIAS} días, secreto, por privado: me escribís .votar y te paso la boleta (votan los que tienen oficio y cobraron alguna vez). El escrutinio sale en el grupo y en El Eco; si nadie se presenta, sigue el del pueblo. Reelección una sola vez seguida, y la gestión del que va por la reelección le suma o le resta unos votos. Coimas: .prometer @mención 50 (si te las prometen, .denunciarcoima). Y .juiciopolitico junta firmas para voltear al intendente antes de tiempo. El dueño del bot las apura un paso por vez con .elecciones forzar (abre la campaña, cierra las listas o cuenta).` };
 
 const responder = (client, m, r) => client.sendText(m.chat, r.ok ? r.mensaje : `❌ ${r.error}`, m, r.mentions?.length ? { mentions: r.mentions } : {});
 

@@ -5,6 +5,7 @@ import { reiniciarDesde } from "../lib/actualizar.js";
 const plugin = {};
 plugin.cmd = ["reiniciar"];
 plugin.onlyOwner = true;
+plugin.menu = { tema: "owner", uso: ".reiniciar", emoji: "🔁", hace: "Reinicia el bot (si hay una actualización en curso, cuando termina) y avisa en el mismo chat cuando vuelve." };
 
 plugin.run = async (m, { client }) => {
   try {

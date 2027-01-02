@@ -5,6 +5,7 @@ import { textoClimaDe } from "../lib/clima.js";
 const plugin = {};
 plugin.cmd = ["clima", "tiempo"];
 plugin.botAdmin = true;
+plugin.menu = { tema: "extras", uso: ".clima [ciudad]", emoji: "🌦️", hace: "Clima de ahora y de mañana; sin ciudad, Montevideo." };
 
 plugin.run = async (m, { client, text }) => {
   await client.sendPresenceUpdate?.("composing", m.chat);

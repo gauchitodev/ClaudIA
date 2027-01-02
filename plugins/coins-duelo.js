@@ -11,6 +11,7 @@ plugin.economia = true;
 plugin.juego = true;
 plugin.casino = true; // .casino off and the .horariojuegos schedule stop these
 plugin.onlyGroup = true;
+plugin.menu = { tema: "casino", uso: ".duelo @mención 20", emoji: "⚔️", hace: "Uno contra uno, a dado, carta o pelea (.pelea @mención 20, con .golpe, .patada, .cubrirse y .curar); el otro responde .acepto o .rechazo." };
 
 const ACCIONES = new Set(["golpe", "patada", "cubrirse", "curar"]);
 

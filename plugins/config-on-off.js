@@ -2,10 +2,50 @@ import { updateChat, updateSettings, isCommandBlacklisted } from "../database-fu
 import txt from "../lib/strings.js";
 import { leerInterruptor, limpiarPalabra, agruparPor } from "../lib/comandos.js";
 import { cambiarJuego } from "../lib/juegos-apagados.js";
+import { limiteEnPalabras } from "../lib/antiflood.js";
 
 const plugin = {};
 plugin.cmd = ["antiestados", "antistatus", "modoadmin", "adminmode", "welcome", "detect", "delete", "antieliminar", "modoadulto", "18", "adultmode", "mentions", "menciones", "bc", "banchat", "autoread", "antiprivate", "antiprivado", "anticanales", "antigrupos", "antitiktok", "antitt", "antitelegram", "antitg", "antiinstagram", "antiig", "antiubicacion", "antivistaunica", "antiviewonce", "avu", "antistickersonido", "antiflood", "reactions", "reacciones", "juegos", "games", "preguntadeldia", "triviarelampago", "recapsemanal", "charla", "saludos", "saludocumple", "monedas", "ascensos", "casino", "diversion", "convertidores", "compraventa", "respuestastickers", "playcorto", "catalogoauto", "mercadosauto"];
 plugin.botAdmin = true;
+plugin.menu = [
+  { tema: "config", uso: ".modoadmin on|off", emoji: "🛡️", hace: "Bot únicamente para admins y moderadores, menos .notagall, .sitagall, .noaura y .siaura." },
+  { tema: "config", uso: ".antigrupos on|off", emoji: "🔗", hace: "Elimina links de otros grupos de WhatsApp y saca del grupo a quien los manda." },
+  { tema: "config", uso: ".anticanales on|off", emoji: "🔗", hace: "Elimina links de canales de WhatsApp." },
+  { tema: "config", uso: ".antitiktok on|off", emoji: "🔗", hace: "Elimina links de TikTok." },
+  { tema: "config", uso: ".antiinstagram on|off", emoji: "🔗", hace: "Elimina links de Instagram." },
+  { tema: "config", uso: ".antitelegram on|off", emoji: "🔗", hace: "Elimina links de Telegram." },
+  { tema: "config", uso: ".antiubicacion on|off", emoji: "📍", hace: "Borra la ubicación en tiempo real que comparte quien no es admin ni moderador." },
+  { tema: "config", uso: ".antivistaunica / .avu on|off", emoji: "👁️", hace: "Borra las fotos, los videos y los audios de ver una vez que manda quien no es admin ni moderador." },
+  { tema: "config", uso: ".antistickersonido on|off", emoji: "🔇", hace: "Borra los stickers con sonido que manda quien no es admin ni moderador (los mudos, no) y hace que los de Claudia salgan mudos." },
+  { tema: "config", uso: ".antiflood on|off", emoji: "🌊", hace: `A quien manda ${limiteEnPalabras()} sin ser admin ni moderador le pide que afloje y, si sigue, le pone una advertencia (a la tercera, afuera). No borra nada.` },
+  { tema: "config", uso: ".antiestados on|off", emoji: "📵", hace: "Avisa y expulsa a quien menciona al grupo en un estado (si Claudia es admin; a mods y admins no)." },
+  { tema: "config", uso: ".welcome on|off", emoji: "👋", hace: "Da la bienvenida a nuevos participantes." },
+  { tema: "config", uso: ".detect on|off", emoji: "👀", hace: "Avisa cuando hay nuevos admins, o se hacen cambios en el grupo." },
+  { tema: "config", uso: ".antieliminar on|off", emoji: "🗑️", hace: "Reenvía mensajes eliminados en el chat." },
+  { tema: "config", uso: ".18 on|off", emoji: "🔞", hace: "Búsquedas +18 en .imagen." },
+  { tema: "config", uso: ".juegos on|off", emoji: "🎮", hace: "Prende o apaga todos los juegos; con el nombre de uno, solo ese: .juegos mines off." },
+  { tema: "config", uso: ".casino on|off", emoji: "🎰", hace: "El casino y las apuestas, aparte del resto de los juegos." },
+  { tema: "config", uso: ".diversion on|off", emoji: "🎈", hace: "Los comandos para divertirse: parejas y familias, frases (.orsi, .say), horóscopo, versículos, las temáticas (#quejadelunes y sus listas) y el ranking del mes (.ranking y su anuncio)." },
+  { tema: "config", uso: ".convertidores on|off", emoji: "🔄", hace: "Los stickers y los convertidores: .s, .ttp, .emojimix, .img, .tts, .vn, .tomp3, .qr y los demás, y los efectos de audio." },
+  { tema: "config", uso: ".respuestastickers on|off", emoji: "🃏", hace: "Que Claudia mande stickers sola (al contestar y cuando mira el grupo)." },
+  { tema: "config", uso: ".playcorto on|off", emoji: "🎵", hace: "Respuesta corta de .play y .video: si hay descargas antes que la tuya te digo cuántas, y después va la canción (o el video), sin la vista previa ni el mensaje del final. Viene apagada." },
+  { tema: "config", uso: ".charla on|off", emoji: "💬", hace: "Charla automática de Claudia cuando la nombran." },
+  { tema: "config", uso: ".saludos on|off", emoji: "👋", hace: "Saludo automático cuando alguien dice hola." },
+  { tema: "config", uso: ".saludocumple on|off", emoji: "🎂", hace: "Claudia saluda el día de su cumpleaños a quien lo anotó con .cumple." },
+  { tema: "config", uso: ".monedas on|off", emoji: "🪙", hace: "Economía de UruCoins del grupo." },
+  { tema: "config", uso: ".ascensos on|off", emoji: "🎖️", hace: "Avisos de ascenso de rango." },
+  { tema: "config", uso: ".compraventa on|off", emoji: "🏷️", hace: "Publicar y buscar ventas (.vendo, #vendo, .catalogo, .avisame…) y calificar a quien te vendió (.calificar, .reputacion). Viene prendida; .modo amigos la apaga y .modo compraventa la prende." },
+  { tema: "config", uso: ".catalogoauto on|off", emoji: "🛒", hace: "En modo compraventa, el catálogo con los teléfonos sale solo cada 4 horas, de 11 a 21, si el grupo estuvo escribiendo." },
+  { tema: "config", uso: ".mercadosauto on|off", emoji: "⚽", hace: "Los mercados que abro sola un día antes de cada partido de Peñarol o Nacional; vienen apagados." },
+  { tema: "config", uso: ".reacciones on|off", emoji: "💚", hace: "El bot reacciona a mensajes." },
+  { tema: "config", uso: ".preguntadeldia on|off", emoji: "💬", hace: "Pregunta del día para arrancar charla." },
+  { tema: "config", uso: ".triviarelampago on|off", emoji: "⚡", hace: "Trivias sorpresa con premio." },
+  { tema: "config", uso: ".recapsemanal on|off", emoji: "📅", hace: "Resumen automático los domingos." },
+  { tema: "owner", uso: ".menciones on|off", emoji: "👤", hace: "Que en el grupo anden los arrobazos a todos (.tagall, .tagall2, .ht, .ht2, los de Claudia y los de las encuestas); apagados, solo los hace el owner." },
+  { tema: "owner", uso: ".antiprivado on|off", emoji: "🚪", hace: "El bot no atiende por privado a nadie más que al owner, salvo .backupgrupo y .restaurargrupo a quien maneja un grupo (ojo: las cartas del póker, .cartas, van por privado)." },
+  { tema: "owner", uso: ".autoread on|off", emoji: "👀", hace: "Marca como leído lo que le llega." },
+  { tema: "owner", uso: ".bc on|off", emoji: "🔇", hace: "Banea el chat: el bot deja de atender ahí (a vos no)." },
+];
 
 // Each command's switch, with its field in the database: the names of one switch are one command (lib/comandos.js), so
 // blocking .antitiktok holds .antitt (.bladd), and .welcome doesn't take the others with it.

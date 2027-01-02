@@ -6,6 +6,7 @@ const plugin = {};
 plugin.cmd = ["actividad"];
 plugin.onlyGroup = true;
 plugin.onlyMod = true;
+plugin.menu = { tema: "admins", uso: ".actividad", emoji: "📊", hace: "Cuánto se habla en el grupo y a qué hora, de los últimos 7 días." };
 
 plugin.run = async (m, { client }) => {
   const r = textoActividad(m.chat);

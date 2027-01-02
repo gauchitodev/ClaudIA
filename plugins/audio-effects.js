@@ -13,6 +13,10 @@ plugin.cmd = ["bass", "blown", "deep", "earrape", "fast", "fat", "nightcore", "r
 plugin.comandos = plugin.cmd.map((nombre) => [nombre]);
 plugin.convertidores = true;
 plugin.botAdmin = true;
+plugin.menu = [
+  { tema: "audio", uso: ".robot", emoji: "🤖", hace: "Voz de robot. Y también .tupai .slow .smooth .bass .blown" },
+  { tema: "audio", uso: ".deep", emoji: "🎚️", hace: "Voz grave. Y también .earrape .fast .fat .nightcore .reverse" },
+];
 
 plugin.run = async (m, { client, command, isAdmin, isOwner }) => {
   // An effect on someone else's view-once would hand it back to the group (see lib/vista-unica.js).

@@ -12,6 +12,7 @@ plugin.cmd = ["ex", "miex", "exs"];
 plugin.diversion = true;
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "pareja", uso: ".ex", emoji: "🔙", hace: "Mira tus parejas anteriores. Con nombres o numeros al final, por nombre de WhatsApp o por número." };
 
 plugin.run = async (m, { client, text, usedPrefix, command, participants }) => {
   const { modo, texto } = modoDeNombre(text);

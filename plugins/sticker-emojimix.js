@@ -8,6 +8,7 @@ const plugin = {};
 plugin.cmd = ["emojimix"];
 plugin.convertidores = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "convertidores", uso: ".emojimix <emoji>+<emoji>", emoji: "🧑‍🍳", hace: "Mezcla dos emojis en un sticker: .emojimix 😎+🔥." };
 
 plugin.run = async (m, { client, text, usedPrefix }) => {
   const texto = text?.trim() || m.quoted?.text || "";

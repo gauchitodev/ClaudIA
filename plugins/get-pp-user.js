@@ -7,6 +7,7 @@ plugin.cmd = ["gpu", "getppuser"];
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
 plugin.onlyMod = true;
+plugin.menu = { tema: "admins", uso: ".gpu", emoji: "📸", hace: "Obtiene la foto de perfil de un participante." };
 
 plugin.run = async (m, { client, text, usedPrefix, command, participants }) => {
   // It used to build "<digits>@lid" from whatever was typed: with a phone number, that is a LID which doesn't exist.

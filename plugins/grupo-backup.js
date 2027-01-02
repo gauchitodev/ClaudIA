@@ -21,6 +21,7 @@ plugin.cmd = ["backupgrupo"];
 // By private it isn't the bot's owner's to close for whoever runs a group (handle-message.js): not with the privates
 // closed (.antiprivado), nor for someone banned from the bot.
 plugin.deQuienManejaUnGrupo = true;
+plugin.menu = { tema: "admins", uso: ".backupgrupo", emoji: "🗄️", hace: "Solo quien creó el grupo (si ya no está, cualquiera de sus admins): te manda por privado un archivo con todo lo que el bot guarda de este grupo, y nada de ningún otro. Por privado, uno por cada grupo tuyo. Con .backupgrupo semanal on te lo manda solo todas las semanas, y con off deja de hacerlo." };
 
 const SOLO_CREADOR = "🗄️ El backup de este grupo lo pide quien lo creó.";
 const SOLO_ADMINS = "🗄️ El backup de este grupo lo pide cualquiera de sus admins de WhatsApp.";

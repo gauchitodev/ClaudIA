@@ -4,6 +4,7 @@ import { textoPerfil } from "../lib/perfil.js";
 const plugin = {};
 plugin.cmd = ["perfil", "ficha"];
 plugin.onlyGroup = true;
+plugin.menu = { tema: "extras", uso: ".perfil @mención", emoji: "👤", hace: "Tu ficha en el grupo: rango y rol, antigüedad, coins, laburo, racha, ranking, duelos, pareja y familia, cumple, redes, reputación, publicaciones, ítems y apodo; con @mención, la de otra persona." };
 
 // .perfil → your record · .perfil @person, or replying to one of their messages → that person's
 plugin.run = async (m, { client, text, participants }) => {

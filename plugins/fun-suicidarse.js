@@ -7,6 +7,7 @@ plugin.cmd = ["suicidarse", "matarse", "suicidio", "suicidarme", "matarme"];
 plugin.diversion = true;
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "extras", uso: ".suicidarse", emoji: "💀", hace: "Te expulsa del grupo a vos (sí, de verdad)." };
 
 plugin.run = async (m, { client, text, isOwner, participants }) => {
   if (isOwner) return;

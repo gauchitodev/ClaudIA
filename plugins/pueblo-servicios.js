@@ -9,6 +9,7 @@ plugin.cmd = ["servicio", "servicios", "cobro", "trato", "regateo", "resena"];
 plugin.comandos = [["servicio", "servicios"], ["cobro"], ["trato"], ["regateo"], ["resena"]];
 plugin.economia = true;
 plugin.onlyGroup = true;
+plugin.menu = { tema: "coins", uso: ".servicio", emoji: "🔧", hace: "Los servicios entre vecinos, en los grupos con pueblo: si se te rompe algo de la empresa o volvés lastimado de un encargo, te ofrezco a la gente del grupo con el oficio (mecánico, enfermero…), con su nivel, apodo y reseñas, y al del pueblo. Elegís con .servicio 2, el elegido pide precio con .cobro 80 (o .cobro no), y vos .trato (trato hecho) o .regateo 60; después, .reseña 1 a 5." };
 
 const responder = (client, m, r) => client.sendText(m.chat, r.ok ? r.texto : `❌ ${r.error}`, m, r.mentions?.length ? { mentions: r.mentions } : {});
 

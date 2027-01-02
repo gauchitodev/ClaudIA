@@ -10,6 +10,7 @@ plugin.economia = true;
 plugin.juego = true;
 plugin.casino = true;
 plugin.onlyGroup = true;
+plugin.menu = { tema: "casino", uso: ".mines 20 3", emoji: "💣", hace: "Grilla con minas: .destapar B3 sube el multiplicador y .retirar cobra; con una mina perdés." };
 
 plugin.run = async (m, { client, args, command }) => {
   let r;

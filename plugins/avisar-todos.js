@@ -52,6 +52,7 @@ async function conectado(signal) {
 
 const plugin = {};
 plugin.cmd = ["avisartodos", "broadcast"];
+plugin.menu = { tema: "owner", uso: ".avisartodos <texto>", emoji: "📣", hace: "El mismo aviso a todos los grupos, de a uno y con pausa; .avisartodos cancelar lo corta." };
 
 plugin.run = async (m, { client, text: unaLinea, textoCompleto, isOwner }) => {
   // The text as it was typed, line breaks included (textoCompleto, lib/comandos.js); whoever calls it directly may

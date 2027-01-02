@@ -5,6 +5,7 @@ plugin.comandos = [plugin.cmd];
 plugin.onlyGroup = true;
 plugin.onlyMod = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "admins", uso: ".pin [24h|7d|30d]", emoji: "📌", hace: "Respondiendo a un mensaje, lo fija para todos (7 días si no decís). .unpin lo saca." };
 
 // The only durations WhatsApp offers for a pin, in seconds. With none, 7 days, like WhatsApp itself.
 const DURACIONES = [

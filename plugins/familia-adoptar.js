@@ -10,6 +10,7 @@ plugin.cmd = ["adoptar"];
 plugin.diversion = true;
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "familia", uso: ".adoptar @mención", emoji: "🍼", hace: "Un matrimonio adopta a alguien, que responde con .si o .no." };
 
 plugin.run = async (m, { client, text, usedPrefix, command, participants }) => {
   const who = await lidMencionadoActual(client, m, text, participants);

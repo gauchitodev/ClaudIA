@@ -7,6 +7,7 @@ plugin.cmd = ["serie", "pelicula"];
 plugin.comandos = plugin.cmd.map((nombre) => [nombre]);
 plugin.diversion = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "extras", uso: ".serie [género]", emoji: "🎬", hace: "Recomienda una serie (o una película, con .pelicula) del género que digas, o una cualquiera con random." };
 
 const generosDisponibles = ["acción", "accion", "comedia", "comedy", "aventura", "adventure", "animación", "animacion", "kids", "ciencia ficción", "ciencia ficcion", "sci-fi", "misterio", "terror", "drama", "romance", "bélica", "belica", "crimen", "familia", "family", "suspenso", "suspense", "documental", "historia", "history", "horror"];
 

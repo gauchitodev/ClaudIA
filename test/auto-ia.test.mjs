@@ -137,6 +137,8 @@ test("pedido a Claudia: le dice quién pregunta y qué comandos no puede usar, p
   };
   const fuera = () => prompt.match(/No puede usar estos comandos[^:]*: (.*?)\. No se los recomiendes/)?.[1].split(", ") ?? [];
   const PREGUNTA = "claudia, ¿cómo hago para mencionar a todos?";
+  const pluginsAntes = cargados.plugins;
+  cargados.plugins = { ...pluginsAntes, "grupo-kick.js": (await import("../plugins/grupo-kick.js")).default };
   try {
     await pedir(PREGUNTA, { isAdmin: false, isMod: false });
     assert.match(prompt, /Quien te escribe no es admin ni moderador del grupo/);
@@ -175,6 +177,7 @@ test("pedido a Claudia: le dice quién pregunta y qué comandos no puede usar, p
     }
   } finally {
     globalThis.fetch = fetchAntes;
+    cargados.plugins = pluginsAntes;
   }
 });
 

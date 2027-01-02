@@ -11,6 +11,7 @@ plugin.cmd = ["pareja"];
 plugin.diversion = true;
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "pareja", uso: ".pareja @mención", emoji: "❤‍🔥", hace: "Pedile a alguien que sea tu pareja en el grupo." };
 
 plugin.run = async (m, { client, text, usedPrefix, command, participants }) => {
   const who = await lidMencionadoActual(client, m, text, participants);

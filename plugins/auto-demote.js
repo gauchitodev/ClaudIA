@@ -4,6 +4,7 @@ const plugin = {};
 plugin.cmd = ["ad"];
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "admins", uso: ".ad", emoji: "🔽", hace: "Te sacás a vos mismo el admin de WhatsApp." };
 
 plugin.run = async (m, { client, isAdmin, participants }) => {
   if (isAdmin) {

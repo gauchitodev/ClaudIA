@@ -3,6 +3,7 @@ plugin.cmd = ["getpp"];
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
 plugin.onlyMod = true;
+plugin.menu = { tema: "admins", uso: ".getpp", emoji: "📸", hace: "Obtiene la foto de perfil actual del grupo." };
 
 plugin.run = async (m, { client }) => {
   const pp = await client.profilePictureUrl(m.chat, "image").catch((_) => null);

@@ -4,6 +4,7 @@ const plugin = {};
 plugin.cmd = ["listabanuser", "listabaneados"];
 plugin.botAdmin = true;
 plugin.onlyOwner = true;
+plugin.menu = { tema: "owner", uso: ".listabanuser", emoji: "📋", hace: "Quiénes están baneados del bot." };
 
 plugin.run = async (m, { client, isOwner }) => {
   // fetch every user

@@ -4,6 +4,7 @@ import { configuracion } from "../lib/configuracion.js";
 const plugin = {};
 plugin.cmd = ["resumen", "quemeperdi"];
 plugin.onlyGroup = true;
+plugin.menu = { tema: "extras", uso: ".resumen [tiempo]", emoji: "📝", hace: "Resumen con IA de lo que se habló: sin nada, los últimos 15 min; .resumen 2h o .resumen 30m, hasta 6 h." };
 
 // .resumen [tiempo]: an AI summary of what the group said lately (15 minutes unless they say, 6 hours at most). The
 // work is lib/resumen.js's, which keeps the summaries made and the limit, so saving this file doesn't reset them.

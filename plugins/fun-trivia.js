@@ -9,6 +9,7 @@ plugin.juego = true;
 plugin.ronda = true; // a quick round: counts for the per-person cap (lib/tope-juegos.js)
 plugin.pregunta = true; // a question round: waits longer between rounds while the group is chatting (lib/charla-grupo.js)
 plugin.botAdmin = true;
+plugin.menu = { tema: "juegos", uso: ".trivia", emoji: "❔", hace: "Pregunta con cuatro opciones; respondé con la letra." };
 
 plugin.run = async (m, { client }) => {
   const abierta = rondaDe(m.chat);

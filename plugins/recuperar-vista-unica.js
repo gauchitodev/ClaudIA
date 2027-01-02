@@ -7,6 +7,7 @@ const plugin = {};
 plugin.cmd = ["r", "recovery", "recuperar"];
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "extras", uso: ".r", emoji: "👁️", hace: "Reenvía la foto o el video de ver una vez que respondés; los de otra persona, solo admins." };
 
 plugin.run = async (m, { client, isAdmin, isOwner }) => {
   if (!puedeRecuperarCitado(m, { isAdmin, isOwner })) return client.sendText(m.chat, txt.recoveryOnceRestrict, m);

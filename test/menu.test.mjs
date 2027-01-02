@@ -381,9 +381,38 @@ test(".menu: manda el índice citando y reacciona; con el modo blacklist marca l
   assert.ok(ultimoEnviado().msg.react);
 });
 
+// Each line is its plugin's (plugin.menu): a command added with its file alone is in the menu, in the search and in what
+// Claudia tells people to use, and one whose plugin didn't load is in none, where it used to be offered all the same.
+test("menú: un plugin nuevo trae su renglón, con solo su archivo, y el de uno que no cargó no está", () => {
+  const { "fun-aura": aura, ...sinAura } = cargados.plugins;
+  assert.ok(aura);
+  const nuevo = { cmd: ["ajedrez"], juego: true, menu: { tema: "juegos", uso: ".ajedrez @mención", emoji: "♟️", hace: "Una partida de ajedrez.", tras: "trivia" }, run() {} };
+  const deOwner = { cmd: ["reinicioduro"], onlyOwner: true, menu: { tema: "owner", uso: ".reinicioduro", hace: "Reinicia todo." }, run() {} };
+  // In a topic only some see, and its plugin doesn't ask for the role.
+  const deAdmins = { cmd: ["avisar"], menu: { tema: "admins", uso: ".avisar", hace: "Avisa a los demás admins." }, run() {} };
+  const plugins = { ...sinAura, ajedrez: nuevo, duro: deOwner, avisar: deAdmins };
+  const linea = "▸ .ajedrez @mención ♟️ – `Una partida de ajedrez.`";
+  const juegos = (opciones) => menu({ pedido: "juegos", ...opciones }).split("\n");
+  const conNuevo = juegos({ plugins });
+  assert.equal(conNuevo[conNuevo.indexOf(linea) - 1], juegos().find((l) => l.startsWith("▸ .trivia ")));
+  assert.deepEqual(conNuevo.filter((l) => l !== linea), juegos().filter((l) => !l.startsWith("▸ .aura ")), "lo demás, igual");
+  assert.deepEqual(M.comandosParecidos("ajedres", { ...MIEMBRO, isGroup: true, datosChat: ABIERTO, plugins }), [linea]);
+  usar(G, "ajedrez", 30);
+  assert.equal(masUsados({ plugins }).lineas[0], linea, "en lo más usado, como cualquiera");
+  // At the end of its topic when it says no place, and for who sees the topic.
+  assert.equal(menu({ pedido: "owner", ...OWNER, plugins }).split("\n").at(-3), "▸ .reinicioduro – `Reinicia todo.`");
+  assert.deepEqual(M.sinPermisoEn("Probá .ajedrez, .avisar o .reinicioduro.", { plugins }), ["avisar", "reinicioduro"]);
+  assert.deepEqual(M.sinPermisoEn("Probá .ajedrez, .avisar o .reinicioduro.", { ...MOD, plugins }), ["reinicioduro"]);
+  // A topic no one has here, of a plugin that only one install has: one more, the last, for everyone.
+  const liga = { ...plugins, liga: { cmd: ["fixture"], menu: { tema: "liga", uso: ".fixture", emoji: "⚽", hace: "Los partidos del domingo." }, run() {} } };
+  assert.match(menu({ pedido: "liga", plugins: liga }), /^📁 \*Liga\*\n▸ \.fixture ⚽ – `Los partidos del domingo\.`\n┈/);
+  assert.match(menu({ plugins: liga }), / · 📁 liga\n/);
+  assert.match(menu({ pedido: "lgia", plugins: liga }), /📁 \.menu liga/, "también mal escrito");
+});
+
 // .info tells that the bot's code is open, and where (plugins/info-bot.js); its line still said "Cómo instalar el bot".
 test("menú: la línea de .info dice lo que cuenta .info", () => {
-  const linea = M.seccionesDelMenu(".").flatMap((s) => s.lineas.split("\n")).find((l) => l.includes(".info 💻"));
+  const linea = M.entradasDelMenu(".").find((e) => e.cmd === "info").linea;
   assert.match(linea, /código es abierto/);
   assert.doesNotMatch(linea, /instalar/);
 });

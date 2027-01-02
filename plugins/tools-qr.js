@@ -16,6 +16,7 @@ const plugin = {};
 plugin.cmd = ["qr"];
 plugin.convertidores = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "convertidores", uso: ".qr <texto o link>", emoji: "📱", hace: "Lo convierte en un código QR (o respondé a un mensaje)." };
 
 // The limit counts characters as people see them, an emoji with its skin tone or a flag being one, and it caps the
 // bytes too, which are what fills a code: 500 letters fit, and 500 emojis, of four bytes or more each, don't. 1500

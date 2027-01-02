@@ -8,6 +8,7 @@ plugin.cmd = ["blgrupos", "blsecciones", "blon", "bloff", "bladd", "bldel", "blr
 // .blrm and .blremove are .bldel; each of the others is a command of its own (lib/comandos.js).
 plugin.comandos = [["blgrupos"], ["blsecciones"], ["blon"], ["bloff"], ["bladd"], ["bldel", "blrm", "blremove"], ["bllist"]];
 plugin.onlyOwner = true;
+plugin.menu = { tema: "owner", uso: ".bladd <comando>", emoji: "🔒", hace: "Lista negra de comandos del grupo: .blon la activa y .bloff la apaga, .bladd mines bloquea uno, con todos sus nombres (o una sección entera, .bladd +juegos; .blsecciones las lista), .bldel (o .blrm, .blremove) lo saca y .bllist la muestra. Desde privado, con el número del grupo en .blgrupos." };
 
 // Temporary in-memory map: it keeps the last numbered group listing each owner saw, through a reload of this file
 // (lib/estado-de-plugins.js).

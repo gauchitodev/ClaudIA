@@ -293,9 +293,10 @@ test(".enviados: a un admin, lo de su grupo; el general, con todo o por privado,
   // And the menus say the same: the group's one among the admins' commands, the general one among the owner's. So
   // does Claudia's manual, and she doesn't recommend it to a moderator or to a member (sinPermisoEn).
   const M = await import("../lib/menu.js");
-  const lineasDe = (clave) => M.seccionesDelMenu(".").find((s) => s.clave === clave).lineas;
-  assert.match(lineasDe("admins"), /^▸ \.enviados 🤖 – `Solo admins: /m);
-  assert.match(lineasDe("owner"), /^▸ \.enviados todo 🤖 – `/m);
+  const lineas = M.entradasDelMenu(".", M.seccionesDelMenu(".", { "owner-enviados": P })).map((e) => [e.seccion.clave, e.linea]);
+  assert.deepEqual(lineas.map(([tema]) => tema), ["admins", "owner"]);
+  assert.match(lineas[0][1], /^▸ \.enviados 🤖 – `Solo admins: /);
+  assert.match(lineas[1][1], /^▸ \.enviados todo 🤖 – `/);
   const { MANUAL } = await import("../lib/manual-claudia.js");
   assert.match(MANUAL, / \.enviados \(admins\): cuánto mandaste vos en ese grupo[^\n]*? con \.enviados todo o por privado, es solo del owner\./);
   const plugins = { "owner-enviados": P };

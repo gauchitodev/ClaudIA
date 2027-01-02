@@ -12,6 +12,7 @@ plugin.cmd = ["changa", "changas", "anotarme"];
 plugin.comandos = [["changa", "changas"], ["anotarme"]];
 plugin.economia = true;
 plugin.onlyGroup = true;
+plugin.menu = { tema: "coins", uso: ".changa", emoji: "🧰", hace: "La changa abierta del grupo: un laburo que necesita equipo. Se anotan con .anotarme o reaccionando al mensaje; si se junta la gente en 30 minutos cobran todos, y si no, nadie. .changa 3 50 Mudanza de la abuela publica una pagándola de tu bolsillo (3 personas, 50 a cada una), y un admin prende las que publico yo cada tanto con .changas on." };
 
 plugin.run = async (m, { client, command, args = [], isAdmin, isOwner }) => {
   if (command.toLowerCase() === "anotarme") {

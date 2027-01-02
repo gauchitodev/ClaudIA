@@ -45,6 +45,7 @@ const plugin = {};
 plugin.cmd = ["horoscopo"];
 plugin.diversion = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "extras", uso: ".horoscopo <signo>", emoji: "🔮", hace: "Tu horóscopo del día." };
 
 plugin.run = async (m, { client, text }) => {
   const caption = `🌠 \`INGRESE SU SIGNO\` 🌠\n\n${Object.entries(SIGNOS)

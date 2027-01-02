@@ -5,6 +5,11 @@ const plugin = {};
 plugin.cmd = ["adminbot", "adminbots", "moderador", "moderadores", "mod", "mods", "roles"];
 plugin.comandos = [["adminbot"], ["moderador", "mod"], ["adminbots", "moderadores", "mods", "roles"]];
 plugin.onlyGroup = true;
+plugin.menu = [
+  { tema: "admins", uso: ".adminbot @mención", emoji: "🛡️", hace: 'Admin del bot solo en este grupo: configura, economía, juegos y modera. Con "quitar" se saca.' },
+  { tema: "admins", uso: ".moderador @mención", emoji: "🧹", hace: 'Moderador del bot en este grupo: advertir, silenciar, expulsar, fijar, borrar mensajes, inactivos, antecedentes de otros, tagall y ht. Con "quitar" se saca.' },
+  { tema: "admins", uso: ".roles", emoji: "📋", hace: "Quiénes tienen rol del bot en este grupo.", paraTodosEnParte: true },
+];
 
 // .adminbot @person / .moderador @person grant the role (in this group only) · with "quitar" before the mention they
 // revoke it · .roles (or either one with no arguments) lists who holds a role. Who may grant what is decided by

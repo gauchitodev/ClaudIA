@@ -10,6 +10,7 @@ const plugin = {};
 plugin.cmd = ["clearantecedentes", "limpiarantecedentes"];
 plugin.onlyGroup = true;
 plugin.onlyAdmin = true;
+plugin.menu = { tema: "admins", uso: ".clearantecedentes @mención", emoji: "🧹", hace: "Solo admins: borra los antecedentes de alguien y sus advertencias vigentes." };
 
 plugin.run = async (m, { client, text, usedPrefix, command, participants, isOwner, isWaAdmin }) => {
   const { quien, lid, jid, mencionado, participante } = await destinatarioActual(client, m, text, participants);

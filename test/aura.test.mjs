@@ -9,7 +9,7 @@ import { conexion } from "../lib/conexion.js";
 // of aura of the month. Votes reach the bot as reactions (lib/reacciones.js), where a reaction taken back, or
 // switched, used to die before counting anything.
 
-let F, A, R, Aura, NoAura, mesDe, MESES, juegoDelMensaje, secciones, seccionesDelMenu;
+let F, A, R, Aura, NoAura, mesDe, MESES, juegoDelMensaje, secciones;
 const BOT = "bot@lid"; // clienteFalso's
 const BOT_JID = "bot@s.whatsapp.net";
 const lid = (n) => `7${String(n).padStart(9, "0")}@lid`;
@@ -31,7 +31,6 @@ before(async () => {
   ({ mesDe, MESES } = await import("../lib/hashtags.js"));
   ({ juegoDelMensaje } = await import("../lib/mensajes-de-juego.js"));
   ({ secciones } = await import("../lib/secciones.js"));
-  ({ seccionesDelMenu } = await import("../lib/menu.js"));
   for (let n = 1; n <= 20; n++) F.initDataDB({ chat: "aura@g.us", sender: lid(n), senderJid: num(n), pushName: nombre(n) });
 });
 
@@ -351,6 +350,6 @@ test(".aura muestra el ranking del mes por nombre, sin arrobar, con la corona, e
 });
 
 test("el menú lo ofrece entre los juegos, con el premio que da lib/aura.js", () => {
-  const juegos = seccionesDelMenu(".").find((s) => s.clave === "juegos");
-  assert.match(juegos.lineas, /\n▸ \.aura @mención ✨ – `Batalla de aura: si acepta \(\.aura si\), el grupo vota con 🔵 o 🔴 y el que gana suma 1\.000 de aura del mes\. \.aura sola muestra el ranking \(con nombres o numeros al final, por nombre de WhatsApp o por número\); \.noaura te saca de las batallas y \.siaura te vuelve a poner\.`\n/);
+  assert.deepEqual([Aura.menu.tema, Aura.menu.uso, Aura.menu.emoji], ["juegos", ".aura @mención", "✨"]);
+  assert.equal(Aura.menu.hace, "Batalla de aura: si acepta (.aura si), el grupo vota con 🔵 o 🔴 y el que gana suma 1.000 de aura del mes. .aura sola muestra el ranking (con nombres o numeros al final, por nombre de WhatsApp o por número); .noaura te saca de las batallas y .siaura te vuelve a poner.");
 });

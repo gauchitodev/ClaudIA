@@ -1,4 +1,4 @@
-import { desafiarAura, aceptarAura, rechazarAura, retadoEn, textoAura } from "../lib/aura.js";
+import { AURA, miles, desafiarAura, aceptarAura, rechazarAura, retadoEn, textoAura } from "../lib/aura.js";
 import { mencionadoActual, comoLoEsperan, esElBot } from "../lib/identidad.js";
 import { marcarMensajeDeJuego } from "../lib/mensajes-de-juego.js";
 import { modoDeNombre, nombrandoPor } from "../lib/menciones.js";
@@ -13,6 +13,7 @@ plugin.cmd = ["aura"];
 plugin.juego = true;
 plugin.ronda = true; // a quick round: counts for the per-person cap (lib/tope-juegos.js) // .juegos off and .modo compraventa stop it
 plugin.onlyGroup = true;
+plugin.menu = { tema: "juegos", uso: ".aura @mención", emoji: "✨", hace: `Batalla de aura: si acepta (.aura si), el grupo vota con 🔵 o 🔴 y el que gana suma ${miles(AURA.PREMIO)} de aura del mes. .aura sola muestra el ranking (con nombres o numeros al final, por nombre de WhatsApp o por número); .noaura te saca de las batallas y .siaura te vuelve a poner.` };
 
 // The answer, read as the command's name is (lib/comandos.js): ".aura sí!" was no answer, and "sí" is "si".
 const RESPUESTAS = { si: "si", no: "no" };

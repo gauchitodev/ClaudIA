@@ -5,6 +5,7 @@ const plugin = {};
 plugin.cmd = ["quejas", "quejadelunes"];
 plugin.diversion = true;
 plugin.onlyGroup = true;
+plugin.menu = { tema: "temáticas", uso: ".quejas", emoji: "😤", hace: "Lista de quejas de la semana." };
 
 plugin.run = async (m, { client }) => {
   const semana = semanaDe(Date.now());

@@ -4,6 +4,7 @@ import { estadoDe } from "../lib/estado-de-plugins.js";
 const plugin = {};
 plugin.cmd = ["recap"];
 plugin.onlyGroup = true;
+plugin.menu = { tema: "extras", uso: ".recap", emoji: "📅", hace: "Resumen de la semana en curso; el domingo a la noche sale solo, si el grupo no lo apagó." };
 
 // How long a group waits between two .recap. Each one asked the AI about up to 150 of the week's messages (some 9.000
 // tokens) and mentioned some ten people: twenty in a row, or a script, were twenty of each. In lib/estado-de-plugins.js,

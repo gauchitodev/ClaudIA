@@ -15,6 +15,7 @@ const esperaIa = estadoDe("tools-ia", () => new Map()); // chat -> when she was 
 const plugin = {};
 plugin.cmd = ["gemini", "ia", "ai", "bot"];
 plugin.botAdmin = true;
+plugin.menu = { tema: "ia", uso: ".ia <texto>", emoji: "🤖", hace: "Pregunta a la IA (también .ai y .gemini)." };
 
 plugin.run = async (m, { client, text: unaLinea, textoCompleto }) => {
   // The text as it was typed, line breaks included (textoCompleto, lib/comandos.js); whoever calls it directly may

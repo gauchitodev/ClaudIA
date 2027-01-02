@@ -9,6 +9,7 @@ plugin.cmd = ["parentesco", "pariente"];
 plugin.diversion = true;
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "familia", uso: ".parentesco @mención", emoji: "🧬", hace: "Qué es esa persona tuya; con dos menciones, qué es una de la otra." };
 
 plugin.run = async (m, { client, text, usedPrefix, participants }) => {
   const lids = await lidsMencionadosActual(client, m, text, participants);

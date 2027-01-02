@@ -9,6 +9,7 @@ plugin.cmd = ["unwarn", "quitaradvertencia"];
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
 plugin.onlyMod = true;
+plugin.menu = { tema: "admins", uso: ".unwarn @mención", emoji: "🤚", hace: "Quitar advertencia a un participante. Un admin se saca las que se puso él; el creador del grupo y el dueño del bot, cualquiera de las suyas." };
 
 plugin.run = async (m, { client, text, usedPrefix, command, participants, isOwner, isWaAdmin, isAdmin }) => {
   const { quien, lid, jid, mencionado, participante } = await destinatarioActual(client, m, text, participants);

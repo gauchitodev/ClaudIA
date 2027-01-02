@@ -26,6 +26,7 @@ const plugin = {};
 plugin.cmd = ["addowner", "removeowner", "aowner", "rowner"];
 plugin.comandos = [["addowner", "aowner"], ["removeowner", "rowner"]];
 plugin.onlyOwner = true;
+plugin.menu = { tema: "owner", uso: ".addowner <número>", emoji: "🥷", hace: "Suma un owner del bot (queda en config.toml); .removeowner lo saca." };
 
 plugin.run = async (m, { client, text, usedPrefix, command, participants }) => {
   // config.toml stores the bare phone number, so of the two identities it's the number we need, as they have it now.

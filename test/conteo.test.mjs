@@ -146,8 +146,8 @@ test(".conteo: en un grupo que muestra a la gente por número, el admin arroba c
 test(".conteo: lo puede pedir cualquiera, sin que el bot sea admin, y el menú lo muestra a todos", async () => {
   assert.equal(Conteo.onlyGroup, true);
   for (const permiso of ["onlyMod", "onlyAdmin", "onlyOwner", "botAdmin"]) assert.equal(Conteo[permiso], undefined, permiso);
-  const { entradasDelMenu } = await import("../lib/menu.js");
-  const linea = entradasDelMenu(".").filter((e) => e.cmd === "conteo");
+  const { entradasDelMenu, seccionesDelMenu } = await import("../lib/menu.js");
+  const linea = entradasDelMenu(".", seccionesDelMenu(".", { Conteo })).filter((e) => e.cmd === "conteo");
   assert.deepEqual(
     linea.map((e) => e.seccion.para),
     ["todos"],

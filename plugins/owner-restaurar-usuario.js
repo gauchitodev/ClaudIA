@@ -5,6 +5,7 @@ import txt from "../lib/strings.js";
 const plugin = {};
 plugin.cmd = ["rd", "resetuser", "userreset", "restaurarusuario"];
 plugin.onlyOwner = true;
+plugin.menu = { tema: "owner", uso: ".rd @mención", emoji: "🔄", hace: "Resetea datos de participante." };
 
 plugin.run = async (m, { client, text, usedPrefix, command, participants }) => {
   // deleteUser deletes by LID, so the LID is what's needed: it used to be built by hand from whatever was typed.

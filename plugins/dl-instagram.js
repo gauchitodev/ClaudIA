@@ -12,6 +12,7 @@ plugin.cmd = ["instagram", "igdl"];
 // One command: the name it was called by only goes into the answers (lib/comandos.js).
 plugin.comandos = [plugin.cmd];
 plugin.botAdmin = true;
+plugin.menu = { tema: "descargas", uso: ".igdl <enlace de Instagram>", emoji: "📷", hace: "Descarga la foto o el video. Con un usuario (.igdl @usuario), una @mención o solo, manda el perfil de Instagram, como .ig." };
 
 plugin.run = async (m, { client, text, command, participants }) => {
   const url = (text || "").trim().split(/\s+/)[0];

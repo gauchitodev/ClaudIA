@@ -9,6 +9,7 @@ const plugin = {};
 plugin.cmd = ["juego"];
 plugin.onlyGroup = true;
 plugin.onlyAdmin = true;
+plugin.menu = { tema: "config", uso: ".juego mines off", emoji: "⛔", hace: "Apaga un solo juego en el grupo (o lo prende con on); sin nada, cómo está cada uno." };
 
 plugin.run = async (m, { client, args = [], usedPrefix = ".", chat }) => {
   try {

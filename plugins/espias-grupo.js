@@ -13,6 +13,7 @@ plugin.cmd = ["espias", "denunciar"];
 plugin.comandos = plugin.cmd.map((nombre) => [nombre]);
 plugin.economia = true;
 plugin.onlyGroup = true;
+plugin.menu = { tema: "coins", uso: ".espias", emoji: "🕵️", hace: "La misión secreta: el que quiera jugar me escribe por privado .espia y le doy un emoji secreto. Cada tanto aviso en el grupo que llegó un sobre para un emoji: a su dueño le mando la misión por privado, con el horario, y es lograr que alguien del grupo diga una palabra antes de cierta hora, sin decírsela. Si sospechan quién es, .denunciar @mención: acertar paga y errar cuesta. Un admin la prende con .espias on." };
 
 const sinVariante = (e) => String(e || "").replace(/️/g, "");
 

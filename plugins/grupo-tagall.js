@@ -6,6 +6,7 @@ plugin.cmd = ["tagall", "todos"];
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
 plugin.onlyMod = true;
+plugin.menu = { tema: "admins", uso: ".tagall", emoji: "👈", hace: "Mención a todos, menos a quienes usaron .notagall. Con -f (solo admins) les llega igual." };
 
 // .tagall <message>: mentions everyone except whoever opted out with .notagall, and says how many that is.
 // .tagall -f <message> reaches them too. Only admins and the owner (isAdmin covers WhatsApp admins, bot admins and the

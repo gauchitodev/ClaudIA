@@ -16,6 +16,7 @@ import txt from "../lib/strings.js";
 const plugin = {};
 plugin.cmd = ["eco", "diariodelpueblo"];
 plugin.economia = true;
+plugin.menu = { tema: "coins", uso: ".eco", emoji: "📰", hace: "El Eco, el diario del pueblo: los domingos a la noche sale aparte de la recap, con tapa dibujada y los titulares de la semana (quién fundó empresa, quién se fundió en la timba, espías descubiertos, encargos épicos, apodos nuevos, eventos, el intendente). .eco muestra cómo viene la tapa de esta semana y los titulares del último número; un admin lo apaga con .eco off y lo prende con .eco on. Por privado, .eco te manda el último número de cada pueblo donde estás." };
 
 export const ESPERA_MS = 10 * 60 * 1000;
 const ultimaVez = new Map();

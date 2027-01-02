@@ -4,6 +4,11 @@ import { COINS, monedasActivas } from "../lib/urucoins.js";
 import { esComando } from "../lib/comandos.js";
 
 const plugin = (m) => m;
+plugin.menu = [
+  { tema: "temáticas", uso: "#quejadelunes", emoji: "😤", hace: "Registra tu queja de la semana." },
+  { tema: "temáticas", uso: "#historiasrandom", emoji: "🎲", hace: "Registra una historia random." },
+  { tema: "temáticas", uso: "#recomendado", emoji: "⭐", hace: "Registra una recomendación." },
+];
 
 plugin.before = async (m, { client, chat }) => {
   try {

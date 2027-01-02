@@ -14,6 +14,7 @@ const plugin = {};
 plugin.cmd = ["ttp2", "attp2"];
 plugin.convertidores = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "convertidores", uso: ".ttp2 <texto>", emoji: "🔖", hace: "Convierte texto en sticker RGB." };
 
 // Animated sticker: the text in 16 rainbow colours, one frame every 100 ms, assembled with ffmpeg.
 plugin.run = async (m, { client, text }) => {

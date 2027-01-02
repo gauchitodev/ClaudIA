@@ -7,6 +7,7 @@ const plugin = {};
 plugin.cmd = ["coins", "urucoins", "saldo", "bal", "balance"];
 plugin.economia = true;
 plugin.onlyGroup = true;
+plugin.menu = { tema: "coins", uso: ".bal [@mención]", emoji: "🪙", hace: "Tu saldo de UruCoins, o el de otra persona; .baltop, los más ricos del grupo (con nombres o numeros al final, por nombre de WhatsApp o por número)." };
 
 // Your balance and how much you can bet per play (the fixed cap or 20 % of your balance, whichever is larger), or with
 // .bal @persona (or replying to one of their messages) someone else's, named without tagging them, as .mitimba does.

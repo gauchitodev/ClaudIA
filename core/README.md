@@ -30,7 +30,7 @@ npm ci
 
 ```js
 // bot.js
-import { crearCargador, crearDespachador, crearRegistro } from "claudia-core";
+import { crearCargador, crearDespachador, crearMenu, crearRegistro } from "claudia-core";
 import { crearWhatsApp } from "claudia-core/whatsapp";
 
 const whatsapp = crearWhatsApp({ owners: ["59899111222"] });
@@ -39,6 +39,7 @@ const registro = crearRegistro();
 const cargador = crearCargador({ registro });
 await cargador.loadPlugins("./plugins/");
 cargador.watchPlugins("./plugins/");
+registro.plugins.menu = crearMenu({ registro }); // .menu, con lo que dice cada plugin
 
 const atender = crearDespachador({
   registro,
@@ -61,13 +62,14 @@ El bot termina con 1 cuando hay que volver a arrancarlo, y con 0 cuando no: What
 
 Los audios necesitan FFmpeg instalado. Lo que pasa por `tmp/` lo vacía el bot, cuando le convenga.
 
-Todo lo que reciben `crearWhatsApp` y `crearDespachador` está explicado arriba de cada función (`whatsapp/index.js`, `despachador.js`). Si les llega un nombre que no conocen, el bot no arranca: una etapa mal escrita dejaría afuera, sin avisar, los pasos que callan a un silenciado o a un baneado.
+Todo lo que reciben `crearWhatsApp`, `crearDespachador` y `crearMenu` está explicado arriba de cada función (`whatsapp/index.js`, `despachador.js`, `menu.js`). Si les llega un nombre que no conocen, el bot no arranca: una etapa mal escrita dejaría afuera, sin avisar, los pasos que callan a un silenciado o a un baneado.
 
 ## Escribir un plugin
 
 ```js
 // plugins/hola.js
 const plugin = { cmd: ["hola", "saludar"], onlyGroup: true };
+plugin.menu = { tema: "charla", uso: ".hola [nombre]", emoji: "👋", hace: "Saluda a alguien, o a todos." };
 plugin.run = async (m, { client, text }) => client.sendText(m.chat, `¡Hola, ${text || "gente"}!`, m);
 export default plugin;
 ```
@@ -79,7 +81,32 @@ export default plugin;
 | `run(m, c)` | Lo que hace el comando. `c` trae `client`, `command`, `text`, `args` y lo que devuelven `datosDe` y `quienEs`. |
 | `before(m, c)` | Un hook: ve los mensajes, sean comandos o no. |
 | `onlyOwner`, `onlyGroup`, `botAdmin`, `onlyAdmin`, `onlyMod` | Quién puede usarlo y dónde. |
+| `menu` | Lo que dice el menú de sus comandos: un renglón, o una lista. |
 | `moderacion`, `trasModeracion`, `jugadas`, `alFinal` | Cuándo le toca a su `before` (`hooksEnOrden`, en `registro.js`). |
+
+### El menú
+
+El menú se arma con lo que trae cada plugin, cuando alguien lo pide. Un comando nuevo aparece con solo agregar su archivo, y uno que no cargó no aparece.
+
+| De un renglón | Qué es |
+|---|---|
+| `tema` | En qué tema va. Sin él, en «Comandos». |
+| `uso` | Cómo se escribe, con el punto adelante: `.clima <ciudad>`. |
+| `emoji` | El que va al lado. |
+| `hace` | Para qué sirve: un texto, o una función que lo arma cada vez y recibe el prefijo. |
+| `tras` | El comando que va justo antes en el tema. Sin él, al final. |
+
+`crearMenu` arma el `.menu`: muestra todo, o un tema solo (`.menu juegos`), y a cada uno lo que su rol le deja usar. Los temas salen de los renglones. Para darles orden, título, emoji o una nota se le pasan en `temas`:
+
+```js
+crearMenu({
+  registro,
+  titulo: "🤖 *Mi bot*",
+  temas: [{ clave: "juegos", titulo: "Para jugar", emoji: "🎮", nota: "De a uno por vez.", orden: ["ttt", "dado"] }],
+});
+```
+
+Un bot que quiera un menú a su manera, como ClaudIA, lo arma con `temasDelMenu(registro.plugins, { temas, prefijo })`, que devuelve los temas con sus renglones.
 
 ## Las piezas
 

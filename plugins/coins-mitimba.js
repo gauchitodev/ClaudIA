@@ -9,6 +9,7 @@ const plugin = {};
 plugin.cmd = ["mitimba"];
 plugin.economia = true;
 plugin.onlyGroup = true;
+plugin.menu = { tema: "coins", uso: ".mitimba [@mención]", emoji: "🎲", hace: "Cuánto apostaste en cada juego y cómo te fue; .timba, los que más apuestan en el grupo." };
 
 plugin.run = async (m, { client, args, text, participants }) => {
   const soloMes = /^mes$/i.test(args[0] || "");

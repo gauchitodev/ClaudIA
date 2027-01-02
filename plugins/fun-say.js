@@ -8,6 +8,7 @@ plugin.diversion = true;
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
 plugin.onlyMod = true;
+plugin.menu = { tema: "admins", uso: ".say <texto>", emoji: "🗣️", hace: "El bot lo repite como propio." };
 
 plugin.run = async (m, { client, text: unaLinea, textoCompleto }) => {
   // The text as it was typed, line breaks included (textoCompleto, lib/comandos.js); whoever calls it directly may

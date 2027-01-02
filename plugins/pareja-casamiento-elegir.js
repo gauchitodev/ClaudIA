@@ -7,6 +7,7 @@ plugin.cmd = ["casarse", "casarme", "boda", "matrimonio", "casar"];
 plugin.diversion = true;
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "pareja", uso: ".casarse", emoji: "💍", hace: "Pedile casamiento a tu pareja, que responde con .si o .no." };
 
 plugin.run = async (m, { client, usedPrefix }) => {
   const r = proponerCasamiento(m.sender);

@@ -13,6 +13,11 @@ const plugin = {};
 plugin.cmd = ["ln", "ln2", "vln", "listanegra"];
 plugin.comandos = [["ln"], ["ln2"], ["vln", "listanegra"]];
 plugin.onlyAdmin = true;
+plugin.menu = [
+  { tema: "admins", uso: ".ln @mención <motivo>", emoji: "🚫", hace: "Lista negra del grupo: no puede entrar acá (a admins no). .ln 3 <motivo> le cambia el motivo al 3 de .vln." },
+  { tema: "admins", uso: ".ln2 @mención", emoji: "☑️", hace: "Sacar de la lista negra del grupo (o .ln2 y su número en .vln)." },
+  { tema: "admins", uso: ".vln", emoji: "📋", hace: "Ver la lista negra del grupo. Con nombres o numeros al final, por nombre de WhatsApp o por número." },
+];
 
 // The last list .vln showed in each group, number → entry, so ".ln2 <number>" takes off the one that was on screen even
 // after another came off (the numbers move up), and ".ln <number> <motivo>" changes their reason. In memory, for a

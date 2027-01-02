@@ -6,6 +6,7 @@ const plugin = {};
 plugin.cmd = ["setpareja"];
 plugin.diversion = true;
 plugin.onlyOwner = true;
+plugin.menu = { tema: "owner", uso: ".setpareja @a @b", emoji: "💞", hace: 'Los pone de pareja de una; con "| 3 días", desde hace cuánto.' };
 
 plugin.run = async (m, { client, text, participants }) => {
   const personas = await dosPersonasActual(client, m, text, participants);

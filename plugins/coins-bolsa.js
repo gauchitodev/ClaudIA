@@ -12,6 +12,10 @@ plugin.cmd = ["gente", "disponible", "nodisponible", "ofrecerchanga", "agarrar"]
 plugin.comandos = plugin.cmd.map((nombre) => [nombre]);
 plugin.economia = true;
 plugin.onlyGroup = true;
+plugin.menu = [
+  { tema: "coins", uso: ".gente", emoji: "👥", hace: "La bolsa de trabajo: la gente del grupo con su oficio y nivel, y si busca laburo, está libre, labura (y dónde) o es patrón. .disponible [lo que buscás] te anota como que buscás laburo (los patrones te ven en .puestos y .empresas, con el .contratar listo para copiar y lo que rendís en cada puesto; te digo en qué empresas rinde más tu oficio y te aviso de las changas de un día) y .nodisponible te saca." },
+  { tema: "coins", uso: ".ofrecerchanga 50 Descargar el camión", emoji: "🧰", hace: "Para patrones: una changa de un día, que paga la caja de la empresa (con bolsillo después de la paga, la pagás vos), de 10 a 100. La agarra el primero que conteste .agarrar y cobra en el momento; si nadie la agarra en 8 horas, la plata vuelve." },
+];
 
 plugin.run = async (m, { client, command, args = [], text, participants }) => {
   const cmd = command.toLowerCase();

@@ -8,6 +8,7 @@ plugin.diversion = true;
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
 plugin.onlyMod = true;
+plugin.menu = { tema: "admins", uso: ".fr @mención <texto>", emoji: "💬", hace: "Manda un mensaje citando uno inventado de esa persona; parece real, por eso es de moderadores." };
 
 plugin.run = async (m, { client, text, usedPrefix, command, participants }) => {
   if (!text) return client.sendText(m.chat, `Uso incorrecto.\nEjemplo:\n${usedPrefix}${command} *textoDelBot* @usuario *textoFake*`, m);

@@ -8,6 +8,7 @@ const plugin = {};
 plugin.cmd = ["ranking", "rankingmensual"];
 plugin.diversion = true;
 plugin.onlyGroup = true;
+plugin.menu = { tema: "temáticas", uso: ".ranking", emoji: "🏆", hace: "Ranking del mes por reacciones. Con nombres o numeros al final, cada uno por su nombre de WhatsApp o por su número." };
 
 // With "nombres" or "numeros", everyone by their WhatsApp name or by their number (lib/menciones.js).
 plugin.run = async (m, { client, text }) => {

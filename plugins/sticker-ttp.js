@@ -9,6 +9,7 @@ const plugin = {};
 plugin.cmd = ["ttp"];
 plugin.convertidores = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "convertidores", uso: ".ttp <texto>", emoji: "✏️", hace: "Convierte texto en sticker." };
 
 plugin.run = async (m, { client, text }) => {
   if (!text && !m.quoted) return client.sendText(m.chat, "Ingresa un texto.", m);

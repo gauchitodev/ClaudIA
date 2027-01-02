@@ -8,6 +8,7 @@ plugin.cmd = ["apellido"];
 plugin.diversion = true;
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "familia", uso: ".apellido <apellido>", emoji: "📜", hace: "El matrimonio elige apellido y los hijos lo heredan." };
 
 plugin.run = async (m, { client, text, usedPrefix, command }) => {
   if (!text?.trim()) {

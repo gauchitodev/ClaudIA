@@ -7,6 +7,7 @@ plugin.onlyGroup = true;
 plugin.botAdmin = true;
 // Admins only, not moderators: mentioning the whole group ten times in a row is the closest thing to spam the bot does.
 plugin.onlyAdmin = true;
+plugin.menu = { tema: "admins", uso: ".ht2", emoji: "👈", hace: 'Igual que ".ht" pero x10 veces seguidas.' };
 
 plugin.run = async (m, { client, text: unaLinea, textoCompleto, participants, isOwner, chat }) => {
   // The text as it was typed, line breaks included (textoCompleto, lib/comandos.js); whoever calls it directly may

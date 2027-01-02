@@ -7,6 +7,7 @@ const plugin = {};
 plugin.cmd = ["vn", "ptt"];
 plugin.convertidores = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "convertidores", uso: ".vn", emoji: "🎙️", hace: "Convierte el audio o video que respondés en nota de voz." };
 
 plugin.run = async (m, { client, isAdmin, isOwner }) => {
   // Converting someone else's view-once would hand it back to the group (see lib/vista-unica.js).

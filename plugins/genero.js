@@ -9,6 +9,7 @@ import { leerGenero, generoDe, ponerGenero } from "../lib/genero.js";
 const plugin = {};
 plugin.cmd = ["genero", "setgenero"];
 plugin.onlyGroup = true;
+plugin.menu = { tema: "extras", uso: ".genero mujer", emoji: "🚻", hace: "Hombre o mujer, para que Claudia te trate así y tu perfil lo diga; .genero borrar lo saca. Un admin se lo pone a otro con .genero @mención mujer. También .setgenero." };
 
 const TRATO = { mujer: "en femenino", hombre: "en masculino" };
 

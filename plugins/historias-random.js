@@ -5,6 +5,7 @@ const plugin = {};
 plugin.cmd = ["historias"];
 plugin.diversion = true;
 plugin.onlyGroup = true;
+plugin.menu = { tema: "temáticas", uso: ".historias", emoji: "🎲", hace: "Lista de historias random de la semana." };
 
 plugin.run = async (m, { client }) => {
   const semana = semanaDe(Date.now());

@@ -13,6 +13,7 @@ plugin.cmd = ["pueblo", "impuesto", "intendente"];
 plugin.comandos = plugin.cmd.map((nombre) => [nombre]);
 plugin.economia = true;
 plugin.onlyGroup = true;
+plugin.menu = { tema: "coins", uso: ".pueblo", emoji: "🏘️", hace: "El pueblo del grupo: un mundo común donde los oficios, las empresas, las changas, los encargos, los espías y la timba se afectan entre sí. Tiene prosperidad, seguridad, humor, clima, intendente (lo elige el grupo una vez por mes, .elecciones; .intendente dice quién es, y él fija el impuesto con .impuesto 12) y personajes que se acuerdan de todo; cada tanto pasa algo grande (temporal, fiesta, paro…), y los domingos sale El Eco del pueblo con tapa (.eco). Un admin lo prende con .pueblo on y le pone nombre con .pueblo nombre <nombre>." };
 
 const mandar = (client, m, texto, mentions = []) => client.sendText(m.chat, texto, m, mentions.length ? { mentions } : {});
 

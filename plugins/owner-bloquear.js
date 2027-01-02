@@ -4,6 +4,7 @@ const plugin = {};
 plugin.cmd = ["bloquear", "desbloquear"];
 plugin.comandos = plugin.cmd.map((nombre) => [nombre]);
 plugin.onlyOwner = true;
+plugin.menu = { tema: "owner", uso: ".bloquear @mención", emoji: "🚫", hace: "Bloquea a esa persona en WhatsApp (o por su número); .desbloquear lo deshace." };
 
 plugin.run = async (m, { client, text, usedPrefix, command, participants }) => {
   // The number as they have it now (numeroActual): a LID is what it used to be handed, of someone with no number known.

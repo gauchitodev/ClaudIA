@@ -15,6 +15,7 @@ const plugin = {};
 plugin.cmd = ["res"];
 plugin.convertidores = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "convertidores", uso: ".res 500", emoji: "📐", hace: "Cambia el tamaño de la imagen que respondés: .res 500 o .res 300x600." };
 
 // .res 500 (height, keeping the aspect ratio) or .res 300x600, replying to an image
 plugin.run = async (m, { client, text, usedPrefix, command, isAdmin, isOwner }) => {

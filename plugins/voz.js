@@ -8,6 +8,7 @@ import { limpiarPalabra } from "../lib/comandos.js";
 const plugin = {};
 plugin.cmd = ["voz", "voice"];
 plugin.onlyGroup = true;
+plugin.menu = { tema: "config", uso: ".voz on|aveces|siempre|off", emoji: "🎙️", hace: "Claudia contesta con nota de voz: on, cuando le hablan por nota de voz; aveces, eso y alguna respuesta corta de vez en cuando; siempre, todo lo que dice (las respuestas largas van por texto). Sin nada, muestra cómo viene.", paraTodosEnParte: true };
 
 const OPCIONES = { on: "audios", prender: "audios", activar: "audios", audios: "audios", audio: "audios", siempre: "siempre", todo: "siempre", aveces: "aveces", "a veces": "aveces", "de vez en cuando": "aveces", off: "", apagar: "", desactivar: "", no: "" };
 

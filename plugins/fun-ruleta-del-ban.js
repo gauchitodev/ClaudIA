@@ -11,6 +11,7 @@ plugin.diversion = true;
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
 plugin.onlyAdmin = true;
+plugin.menu = { tema: "admins", uso: ".ruletadelban", emoji: "☠️", hace: "Elimina un participante al azar." };
 
 plugin.run = async (m, { client, groupMetadata, isOwner, isWaAdmin }) => {
   // The bot and any admin are left out (including the group's creator, whom WhatsApp won't let you remove), and so is

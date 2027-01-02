@@ -4,6 +4,7 @@ import { modoDeNombre, nombrandoPor } from "../lib/menciones.js";
 const plugin = {};
 plugin.cmd = ["conteo"];
 plugin.onlyGroup = true;
+plugin.menu = { tema: "extras", uso: ".conteo", emoji: "🏆", hace: "Los 10 que más hablan en el grupo y, abajo, los que más hablaron de los que ya no están: por apodo y sin arrobar; con nombres o numeros al final, por nombre de WhatsApp o por número. Si lo pide un admin o moderador sin nada más, arroba a los que están (con alias, no)." };
 
 // .conteo: the ten who talk most in the group and, below, the ones who left (lib/conteo.js). Anyone can ask, and it
 // tags nobody: by nickname, or with "nombres" or "numeros" by WhatsApp name or by the number the group shows each one

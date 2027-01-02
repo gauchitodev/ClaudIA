@@ -34,6 +34,7 @@ const plugin = {};
 plugin.cmd = ["restaurargrupo"];
 // By private, as .backupgrupo: it isn't the bot's owner's to close for whoever runs a group (handle-message.js).
 plugin.deQuienManejaUnGrupo = true;
+plugin.menu = { tema: "admins", uso: ".restaurargrupo", emoji: "♻️", hace: "De quien puede pedir el backup, y por privado: respondiendo con esto al archivo de .backupgrupo, te dice qué trae y, con .restaurargrupo confirmar, deja todo lo del grupo como estaba ese día. Con .restaurargrupo en lo carga en otro grupo tuyo, al que pasa lo que se muda de un grupo a otro. Antes te manda un backup de cómo está ahora el grupo en el que lo carga." };
 
 export const RESTAURAR_GRUPO = {
   CONFIRMAR_MS: 5 * 60 * 1000, // how long a file that was read waits to be confirmed

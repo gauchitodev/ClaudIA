@@ -4,6 +4,7 @@ import { hacerBackup, enviarBackupAlOwner, tamano } from "../lib/backup.js";
 const plugin = {};
 plugin.cmd = ["backup"];
 plugin.onlyOwner = true;
+plugin.menu = { tema: "owner", uso: ".backup", emoji: "🗄️", hace: "Copia de la base y te la manda por privado." };
 
 plugin.run = async (m, { client }) => {
   try {

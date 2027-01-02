@@ -8,6 +8,7 @@ plugin.cmd = ["terminar"];
 plugin.diversion = true;
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "pareja", uso: ".terminar", emoji: "😔", hace: "Termina con tu pareja actual." };
 
 plugin.run = async (m, { client }) => {
   // narcissistic owners who don't allow anyone to break up with them.

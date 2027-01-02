@@ -5,6 +5,10 @@ import txt from "../lib/strings.js";
 const plugin = {};
 plugin.cmd = ["banuser", "unbanuser"];
 plugin.comandos = plugin.cmd.map((nombre) => [nombre]);
+plugin.menu = [
+  { tema: "admins", uso: ".unbanuser @mención", emoji: "☑️", hace: "Solo admins: le levanta el ban del bot (vale en todos los grupos) y le devuelve la música si se quedó sin ella por pedirla muchas veces." },
+  { tema: "owner", uso: ".banuser", emoji: "🚫", hace: "Banea al participante, no podrá usar el bot (si maneja un grupo, por privado le siguen andando .backupgrupo y .restaurargrupo)." },
+];
 
 // Banning is the owner's; lifting a ban, a group's admins' too (isAdmin: the owner, WhatsApp's admins and the bot's).
 // A ban is from the whole bot, so an admin who lifts it lifts it in every group.

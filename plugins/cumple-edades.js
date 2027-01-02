@@ -8,6 +8,7 @@ import { leerEntero } from "../lib/comandos.js";
 const plugin = {};
 plugin.cmd = ["agedist", "distedad", "edades"];
 plugin.onlyGroup = true;
+plugin.menu = { tema: "extras", uso: ".agedist [n]", emoji: "📊", hace: "Cómo se reparten las edades del grupo según los cumples anotados, en tramos de 5 años (o de n: .agedist 2) y por generación. También .distedad y .edades." };
 
 plugin.run = async (m, { client, text, usedPrefix = ".", participants }) => {
   const pedido = String(text || "").trim();

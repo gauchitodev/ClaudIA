@@ -11,6 +11,7 @@ plugin.cmd = ["notagall", "sitagall"];
 plugin.comandos = plugin.cmd.map((nombre) => [nombre]);
 plugin.onlyGroup = true;
 plugin.fueraDelModoAdmin = true; // handle-message.js lets it through .modoadmin
+plugin.menu = { tema: "extras", uso: ".notagall", emoji: "🔕", hace: "Los .tagall y .ht no te arroban en este grupo; .sitagall para volver." };
 
 plugin.run = async (m, { client, command }) => {
   const salir = command === "notagall";

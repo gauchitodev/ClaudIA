@@ -8,6 +8,10 @@ plugin.cmd = ["redes", "links", "sociales", "discord"];
 // .discord is .redes discord: one command (lib/comandos.js).
 plugin.comandos = [plugin.cmd];
 plugin.onlyGroup = true;
+plugin.menu = [
+  { tema: "extras", uso: ".redes", emoji: "🔗", hace: "Las redes y links del grupo (Instagram, Discord, el canal…); .redes instagram muestra una sola. .links y .discord siguen andando." },
+  { tema: "admins", uso: ".redes instagram <link>", emoji: "🔗", hace: "Solo admins: carga una red del grupo (instagram, facebook, x, tiktok, youtube, twitch, spotify, discord, telegram, canal, grupo, web); .redes borrar instagram la saca." },
+];
 
 plugin.run = async (m, { client, text, command, isAdmin, isOwner, isBotAdmin }) => {
   const palabras = String(text || "").trim().split(/\s+/).filter(Boolean);

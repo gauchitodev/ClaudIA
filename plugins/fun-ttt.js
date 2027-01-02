@@ -10,6 +10,7 @@ plugin.juego = true;
 plugin.conHorario = true;
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "juegos", uso: ".ttt", emoji: "🕹️", hace: "TaTeTi; .delttt borra la sala." };
 
 plugin.run = async (m, { client, text, chat }) => {
 

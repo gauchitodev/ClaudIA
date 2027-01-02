@@ -11,6 +11,7 @@ plugin.comandos = [["ap", "aprobar"], ["pendientes"]];
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
 plugin.onlyAdmin = true;
+plugin.menu = { tema: "admins", uso: ".ap", emoji: "☑️", hace: "Aprueba los pedidos pendientes para entrar, de a uno; .ap 5 aprueba solo los primeros 5, y .pendientes los lista." };
 
 // A reaction that fails (one that would wait too long isn't sent, lib/ritmo.js) mustn't stop the run.
 async function reaccionar(m, emoji) {

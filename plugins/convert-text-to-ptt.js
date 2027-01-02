@@ -12,6 +12,7 @@ const plugin = {};
 plugin.cmd = ["tts"];
 plugin.convertidores = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "convertidores", uso: ".tts <texto>", emoji: "🔖", hace: "Convierte texto a audio, con la voz de Claudia si está instalada (edge-tts); .tts -en para otro idioma." };
 
 plugin.run = async (m, { client, args }) => {
   // Only for text, typed or in the message it replies to. Replying to an audio, someone's voice note, it answered it

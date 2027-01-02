@@ -7,6 +7,7 @@ const plugin = {};
 plugin.cmd = ["tourl", "upload"];
 plugin.convertidores = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "convertidores", uso: ".tourl", emoji: "🔗", hace: "Sube la imagen o el video que respondés a tmpfiles.org y devuelve el link (lo abre cualquiera que lo tenga)." };
 
 plugin.run = async (m, { client, isAdmin, isOwner }) => {
   // Someone else's view-once would end up behind a public link (see lib/vista-unica.js).

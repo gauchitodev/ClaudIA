@@ -8,6 +8,7 @@ import { nombreDe, modoDeNombre, nombrandoPor } from "../lib/menciones.js";
 const plugin = {};
 plugin.cmd = ["listaadv", "listaadvertidos", "advertidos"];
 plugin.onlyMod = true;
+plugin.menu = { tema: "admins", uso: ".listaadv", emoji: "📋", hace: "Quiénes tienen advertencias en el grupo y cuántas lleva cada uno, sin arrobar, por nombre de WhatsApp; con alias o numero al final, por apodo o por número." };
 
 plugin.run = async (m, { client, text }) => {
   // By WhatsApp name, as .cumples goes: a nickname from the shop can be anything, and a list of warned people has to

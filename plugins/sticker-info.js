@@ -9,6 +9,7 @@ const plugin = {};
 plugin.cmd = ["infosticker"];
 plugin.onlyGroup = true;
 plugin.onlyAdmin = true;
+plugin.menu = { tema: "admins", uso: ".infosticker", emoji: "🔍", hace: "Solo admins: respondiendo a un sticker, qué vio y qué escuchó Claudia en él, y cuántas veces lo mandaron en el grupo." };
 
 function ficha({ estado, veces, muestra, conSonido, suena, ver, oir, recien }, usedPrefix) {
   const lineas = [muestra ? `👁️ *Vi:* ${muestra}` : `👁️ No lo pude mirar porque ${ver}.`];

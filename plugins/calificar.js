@@ -8,6 +8,7 @@ plugin.comandos = plugin.cmd.map((nombre) => [nombre]);
 plugin.onlyGroup = true;
 // Off with the group's marketplace (.compraventa off, .modo amigos: handle-message.js).
 plugin.compraventa = true;
+plugin.menu = { tema: "admins", uso: ".calificaciones @mención", emoji: "⭐", hace: 'Lista numerada; con "borrar N" o "editar N 4 comentario" corregís una maliciosa.', paraTodosEnParte: true };
 
 // .calificar @persona 5 <comentario> (o respondiendo a un mensaje suyo) · .reputacion [@persona] ·
 // .calificaciones [@person] lists them numbered · .calificaciones borrar N · .calificaciones editar N <stars> [comment]

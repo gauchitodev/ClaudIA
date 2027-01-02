@@ -13,6 +13,7 @@ plugin.cmd = ["contratar", "despedir", "firmar", "contraoferta", "rechazaroferta
 plugin.comandos = [["contratar"], ["despedir"], ["firmar"], ["contraoferta"], ["rechazaroferta"], ["ofertas"], ["sueldo", "sueldos"]];
 plugin.economia = true;
 plugin.onlyGroup = true;
+plugin.menu = { tema: "coins", uso: ".contratar @mención camionero 40", emoji: "🤝", hace: "El patrón ofrece un puesto y un sueldo por día: la otra persona firma con .firmar, regatea con .contraoferta 50 o la baja con .rechazaroferta (.ofertas muestra las que hay). Cada puesto es un oficio: al firmar pasa a ser el suyo y sube de nivel en eso, y rinde más quien viene del oficio (+15 %) o de uno afín (+5 %). Su .cobrar pasa a pagarlo la caja de la empresa, y su jornada le factura. .contratar claudia camionero trae un empleado mío, más caro y que rinde menos; .sueldo muestra lo que paga cada patrón y .sueldo @mención 60 cambia un sueldo (bajarlo lo firma el empleado, que con .sueldo 60 pide aumento); .despedir @mención paga indemnización, y .renunciar deja el puesto." };
 
 const DE_CLAUDIA = ["claudia", "npc", "bot"];
 const sinAcentos = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");

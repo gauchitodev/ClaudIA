@@ -7,6 +7,7 @@ plugin.cmd = ["hidetag", "ht"];
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
 plugin.onlyMod = true;
+plugin.menu = { tema: "admins", uso: ".ht", emoji: "👈", hace: "Mención oculta a todos, menos a quienes usaron .notagall." };
 
 plugin.run = async (m, { client, text: unaLinea, textoCompleto, participants, isAdmin, isOwner, chat }) => {
   // The text as it was typed, line breaks included (textoCompleto, lib/comandos.js); whoever calls it directly may

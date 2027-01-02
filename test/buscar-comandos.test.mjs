@@ -60,7 +60,7 @@ test("una palabra en un texto: la misma, sus formas y, desde siete letras, un er
   assert.ok(conError > 0 && conError < 0.7, `${conError}`);
 });
 
-test("buscar: un nombre mal escrito o empezado, y lo que hace el comando", () => {
+test("buscar: un nombre mal escrito o empezado, lo que hace el comando y lo que se le pone", () => {
   for (const [buscado, primero] of [
     ["stikcer", "s"],
     ["clmia", "clima"],
@@ -75,6 +75,7 @@ test("buscar: un nombre mal escrito o empezado, y lo que hace el comando", () =>
     ["como hago un sticker", "s"],
     ["algo para la musica", "audio"],
     ["descargar video de youtube", "video"],
+    ["url", "ss"], // ".ss <url>", which doesn't say it in what it does
   ])
     assert.equal(encontrados(buscado)[0], primero, buscado);
   assert.deepEqual(encontrados("stick").slice(0, 2), ["s", "stickerazar"]);

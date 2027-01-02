@@ -14,6 +14,7 @@ plugin.juego = true;
 plugin.ronda = true; // a quick round: counts for the per-person cap (lib/tope-juegos.js)
 plugin.pregunta = true; // a question round: waits longer between rounds while the group is chatting (lib/charla-grupo.js)
 plugin.botAdmin = true;
+plugin.menu = { tema: "juegos", uso: ".acertijo", emoji: "❔", hace: "Un acertijo, 30 segundos y 3 intentos cada uno; la respuesta vale con o sin artículo (pez o un pez)." };
 
 // chat -> the riddle in play, kept where a reload of this file doesn't lose it (lib/estado-de-plugins.js)
 const acertijos = estadoDe("fun-acertijos", () => ({}));

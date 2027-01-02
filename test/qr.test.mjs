@@ -189,9 +189,9 @@ test(".qr: el pie muestra hasta 60 caracteres, enteros, y si sigue, los primeros
 
 test(".qr: solo donde Claudia es admin, como las otras herramientas; está en el menú y en la sección de los convertidores", async () => {
   assert.deepEqual([Plugin.cmd, Plugin.botAdmin], [["qr"], true]);
-  const { seccionesDelMenu } = await import("../lib/menu.js");
   const { getComandosDeSeccion } = await import("../lib/secciones.js");
-  assert.match(seccionesDelMenu(".").find((s) => s.clave === "convertidores").lineas, /^▸ \.qr </m);
+  assert.equal(Plugin.menu.tema, "convertidores");
+  assert.match(Plugin.menu.uso, /^\.qr </);
   assert.ok(getComandosDeSeccion("convertidores").includes("qr"));
 });
 

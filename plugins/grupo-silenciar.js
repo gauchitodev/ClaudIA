@@ -13,6 +13,10 @@ plugin.comandos = [["silenciar", "mute", "silencio", "hacesilencio"], QUITAN_SIL
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
 plugin.onlyMod = true;
+plugin.menu = [
+  { tema: "admins", uso: ".silenciar @mención", emoji: "🔇", hace: "Silencia un participante. También .mute" },
+  { tema: "admins", uso: ".desilenciar @mención", emoji: "🔇", hace: "Desilencia un participante. También .unmute" },
+];
 
 plugin.run = async (m, { client, text, usedPrefix, command, participants, isOwner, isWaAdmin }) => {
   // Like the rest of the moderation: the identity is resolved before writing, and the mute belongs to this group.

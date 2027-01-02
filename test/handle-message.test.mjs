@@ -1561,7 +1561,8 @@ test("el despachador: a lo que no es un comando no le contesta, y a lo que parec
 // A command that doesn't exist gets the menu lines most like it that whoever wrote can use there (comandosParecidos,
 // lib/menu.js): Ana is a member, so not .kick, which is the admins'.
 test("el despachador: a un comando que no existe le sugiere los parecidos que se pueden usar ahí", async () => {
-  cargados.plugins = { "sticker.js": { cmd: ["s", "sticker", "stiker"], run: async () => {} }, "kick.js": { cmd: ["kick"], onlyAdmin: true, botAdmin: true, run: async () => {} } };
+  const enElMenu = { s: { tema: "convertidores", uso: ".s", emoji: "🃏", hace: "Convierte una imagen en sticker." }, kick: { tema: "admins", uso: ".kick @persona", hace: "Lo saca del grupo." } };
+  cargados.plugins = { "sticker.js": { cmd: ["s", "sticker", "stiker"], menu: enElMenu.s, run: async () => {} }, "kick.js": { cmd: ["kick"], onlyAdmin: true, botAdmin: true, menu: enElMenu.kick, run: async () => {} } };
   const client = cliente();
   const mandar = async (texto) => {
     globalThis.enviados = [];
@@ -1582,9 +1583,8 @@ test("el despachador: a un comando que no existe le sugiere los parecidos que se
     F.removeFromChatBlacklist(GRUPO, "s");
     F.updateChat(GRUPO, { blacklistMode: 0 });
   }
-  // With the real plugins of the stickers, flags and all, three at most. Only those: with every plugin, the hooks run too.
-  const deStickers = ["s", "stickerazar", "ttp", "ttp2", "img", "wm", "emojimix"];
-  cargados.plugins = Object.fromEntries(Object.entries(carpeta).filter(([, p]) => !p.before && p.cmd?.some((c) => deStickers.includes(c))));
+  // With the real plugins, flags and all, three at most. Not the ones with a hook, which would run too.
+  cargados.plugins = Object.fromEntries(Object.entries(carpeta).filter(([, p]) => !p.before));
   const [respuesta] = await mandar(".sticke");
   assert.equal(respuesta.split("\n").filter((l) => l.startsWith("▸")).length, 3, respuesta);
 });

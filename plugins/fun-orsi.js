@@ -8,6 +8,7 @@ export const FRASES = ["No se", "Estamos analizando", "Es un caso aislado", "Ac�
 const plugin = {};
 plugin.cmd = ["orsi"];
 plugin.diversion = true;
+plugin.menu = { tema: "extras", uso: ".orsi", emoji: "🎙️", hace: "Una respuesta al estilo Orsi." };
 
 // .orsi → one of the quotes, at random
 plugin.run = async (m, { client }) => {

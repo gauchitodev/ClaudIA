@@ -9,6 +9,7 @@ plugin.cmd = ["mipareja"];
 plugin.diversion = true;
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "pareja", uso: ".mipareja", emoji: "👩‍❤️‍💋‍👨", hace: "Mira el estado de tu pareja actual." };
 
 plugin.run = async (m, { client }) => {
   const exs = exParejasDe(m.sender);

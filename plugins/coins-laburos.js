@@ -9,6 +9,7 @@ plugin.cmd = ["laburos", "laburo", "trabajo", "trabajos", "cobrar", "renunciar",
 plugin.comandos = [["laburos", "laburo", "trabajo", "trabajos"], ["cobrar"], ["renunciar"], ["elegir"]];
 plugin.economia = true;
 plugin.onlyGroup = true;
+plugin.menu = { tema: "coins", uso: ".laburos", emoji: "💼", hace: "Los 25 oficios por rubro y cuánto paga hoy cada uno; .laburos campo (o ruta, barrio, noche, oficina, vocacion) cuenta los de un rubro y la empresa que funda cada uno. .laburo <oficio> agarra uno, .cobrar cobra el sueldo del día y .renunciar lo deja; lo que aprendiste en cada oficio queda guardado para cuando vuelvas. Con el pueblo prendido, algunos cobros vienen con una escena del oficio: se contesta con el número (o .elegir 2), y lo que elegís paga más o menos y te hace fama, y un apodo." };
 
 plugin.run = async (m, { client, command, args }) => {
   const cmd = command.toLowerCase();

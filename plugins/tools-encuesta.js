@@ -5,6 +5,7 @@ const plugin = {};
 plugin.cmd = ["encuesta"];
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "extras", uso: ".encuesta pregunta - opción - opción", emoji: "📊", hace: "Arma una encuesta: la pregunta y de 2 a 12 opciones, separadas con guiones." };
 
 plugin.run = async (m, { client, text, usedPrefix, participants, chat, isMod, isOwner }) => {
   if (!text) return client.sendText(m.chat, txt.encuestaNull(usedPrefix), m);

@@ -4,6 +4,7 @@ const plugin = {};
 plugin.cmd = ["reportar"];
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "extras", uso: ".reportar", emoji: "🛑", hace: "Respondé al mensaje que querés reportar a los admins." };
 
 plugin.run = async (m, { client, participants }) => {
   if (!m.quoted) return client.sendText(m.chat, txt.reportarNull, m);

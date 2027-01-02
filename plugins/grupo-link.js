@@ -5,6 +5,7 @@ const plugin = {};
 plugin.cmd = ["enlace", "link"];
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "extras", uso: ".link", emoji: "🔗", hace: "El link de invitación del grupo (también .enlace)." };
 
 plugin.run = async (m, { client }) => {
   try {

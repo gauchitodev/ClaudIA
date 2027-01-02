@@ -6,6 +6,7 @@ const plugin = {};
 plugin.cmd = ["wm"];
 plugin.convertidores = true;
 plugin.botAdmin = true;
+plugin.menu = { tema: "convertidores", uso: ".wm pack|autor", emoji: "🏷️", hace: "Cambia el nombre del pack y el autor del sticker que respondés." };
 
 plugin.run = async (m, { client, text }) => {
   if (!m.quoted) return client.sendText(m.chat, txt.wmNull, m);

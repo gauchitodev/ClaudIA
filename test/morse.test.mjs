@@ -191,8 +191,8 @@ test(".morse y .tmorse: sin texto explican cómo se usan; sin nada que pasar, lo
 
 test(".morse: solo donde Claudia es admin, como las otras herramientas; está en el menú y en la sección de los convertidores", async () => {
   assert.deepEqual([Plugin.cmd, Plugin.botAdmin], [["morse", "tmorse", "traducirmorse"], true]);
-  const { seccionesDelMenu } = await import("../lib/menu.js");
   const { getComandosDeSeccion } = await import("../lib/secciones.js");
-  assert.match(seccionesDelMenu(".").find((s) => s.clave === "convertidores").lineas, /^▸ \.morse </m);
+  assert.equal(Plugin.menu.tema, "convertidores");
+  assert.match(Plugin.menu.uso, /^\.morse </);
   for (const cmd of Plugin.cmd) assert.ok(getComandosDeSeccion("convertidores").includes(cmd), cmd);
 });

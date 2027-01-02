@@ -19,6 +19,7 @@ plugin.conHorario = true;
 plugin.onlyGroup = true;
 // Its moves are plain messages: taken before any other game sees them (hooksEnOrden, load-functions.js).
 plugin.jugadas = true;
+plugin.menu = { tema: "juegos", uso: ".4enlinea", emoji: "🔴", hace: "4 en línea entre dos; se juega mandando el número de la columna. Con .4enlinea 100, por UruCoins. .rendirse abandona y .del4enlinea borra la mesa." };
 
 const mencion = (id) => `@${String(id).split("@")[0]}`;
 

@@ -13,6 +13,7 @@ plugin.cmd = ["encargo", "encargos", "ruta", "camino", "ayudo", "saboteo"];
 plugin.comandos = [["encargo", "encargos"], ["ruta", "camino"], ["ayudo"], ["saboteo"]];
 plugin.economia = true;
 plugin.onlyGroup = true;
+plugin.menu = { tema: "coins", uso: ".encargos", emoji: "🚨", hace: "El encargo urgente: cada tanto etiqueto a alguien que esté charlando y le tiro un encargo de su oficio, con una hora de plazo y 2 o 3 caminos, cada uno con su chance y su premio; elige con el número o con .ruta 2, y si no elige va por el peor. Mientras corre, los demás pueden apostar a que llega o no (.apuesto si 50, .apuesto no 50), darle una mano (.ayudo 30 le sube la chance) o complicársela (.saboteo 30 se la baja, y si se descubre toca multa). Un admin los prende con .encargos on." };
 
 const responder = (client, m, r) => client.sendText(m.chat, r.ok ? r.texto : `❌ ${r.error}`, m, r.mentions?.length ? { mentions: r.mentions } : {});
 

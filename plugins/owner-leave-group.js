@@ -7,6 +7,7 @@ const plugin = {};
 plugin.cmd = ["leave"];
 plugin.onlyGroup = true;
 plugin.onlyOwner = true;
+plugin.menu = { tema: "owner", uso: ".leave", emoji: "👋🏻", hace: "El bot se saldrá del grupo; antes le deja el backup del grupo, por privado, a quien lo creó (si no está, a sus admins)." };
 
 plugin.run = async (m, { client }) => {
   if (!m.isGroup) return client.sendText(m.chat, "No es un grupo", m);

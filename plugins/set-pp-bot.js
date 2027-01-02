@@ -31,6 +31,7 @@ const updatePictureProfile = async (content, client) => {
 const plugin = {};
 plugin.cmd = ["setppbot"];
 plugin.onlyOwner = true;
+plugin.menu = { tema: "owner", uso: ".setppbot", emoji: "📷", hace: "Establece foto de perfil al bot." };
 
 plugin.run = async (m, { client }) => {
   const q = m.quoted ? m.quoted : m;

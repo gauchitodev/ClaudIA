@@ -6,6 +6,7 @@ plugin.cmd = ["p", "promote"];
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
 plugin.onlyAdmin = true;
+plugin.menu = { tema: "admins", uso: ".p @mención", emoji: "🎫", hace: "Dar admin al participante." };
 
 plugin.run = async (m, { client, text, usedPrefix, command, participants, isOwner, isWaAdmin }) => {
   // Making someone a WhatsApp admin is for WhatsApp admins. A bot admin sits below them (lib/roles.js), and with this

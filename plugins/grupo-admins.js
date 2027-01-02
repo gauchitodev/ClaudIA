@@ -5,6 +5,7 @@ plugin.cmd = ["admins"];
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
 plugin.onlyMod = true;
+plugin.menu = { tema: "admins", uso: ".admins <mensaje>", emoji: "🪧", hace: "Llama a los admins con un mensaje." };
 
 plugin.run = async (m, { client, participants, args, text }) => {
   if (!text) return client.sendText(m.chat, txt.adminsReason, m);

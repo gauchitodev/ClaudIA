@@ -10,6 +10,7 @@ plugin.cmd = ["advertir", "adv", "warn"];
 plugin.onlyGroup = true;
 plugin.botAdmin = true;
 plugin.onlyMod = true;
+plugin.menu = { tema: "admins", uso: ".advertir @mención <motivo>", emoji: "🤚", hace: "Advertir a un participante. Un admin o el dueño del bot se puede advertir a sí mismo, con la misma regla: a la tercera, afuera." };
 
 plugin.run = async (m, { client, text, usedPrefix, command, participants, isOwner, isWaAdmin, isAdmin }) => {
   const { quien, lid, jid, mencionado, participante } = await destinatarioActual(client, m, text, participants);

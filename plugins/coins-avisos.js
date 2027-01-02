@@ -8,6 +8,7 @@ plugin.cmd = ["avisos", "vetar"];
 plugin.comandos = plugin.cmd.map((nombre) => [nombre]);
 plugin.economia = true;
 plugin.onlyGroup = true;
+plugin.menu = { tema: "coins", uso: ".avisos", emoji: "📢", hace: "Los avisos y chismes pagos que salen el domingo en El Eco; un admin saca uno con .vetar <número>, y se le devuelve la plata a quien lo pagó." };
 
 const mandar = (client, m, texto, mentions = []) => client.sendText(m.chat, texto, m, mentions.length ? { mentions } : {});
 

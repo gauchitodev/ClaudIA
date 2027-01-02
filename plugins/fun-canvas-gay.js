@@ -8,6 +8,7 @@ plugin.cmd = ["gay"];
 plugin.juego = true;
 plugin.ronda = true; // a quick round: counts for the per-person cap (lib/tope-juegos.js)
 plugin.botAdmin = true;
+plugin.menu = { tema: "canvas", uso: ".gay @mención", emoji: "🌈", hace: "Su foto de perfil con un filtro. También .trans, .bi, .simp, .licenciahot y .cárcel." };
 
 plugin.run = async (m, { client, text, usedPrefix, command, participants }) => {
   // It used to build "<digits>@lid" from whatever was typed: with a phone number, that is a LID which doesn't exist.

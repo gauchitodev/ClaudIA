@@ -6,6 +6,7 @@ const plugin = {};
 plugin.cmd = ["sacarsticker", "borrarsticker"];
 plugin.onlyGroup = true;
 plugin.onlyAdmin = true;
+plugin.menu = { tema: "admins", uso: ".sacarsticker", emoji: "🃏", hace: "Solo admins: respondiendo a un sticker, Claudia no lo manda más en el grupo." };
 
 plugin.run = async (m, { client, usedPrefix, command }) => {
   if (!m.quoted || !/sticker/i.test(m.quoted.mediaType || m.quoted.mtype || "")) return client.sendText(m.chat, `Respondé al sticker que querés que no mande más con ${usedPrefix}${command}.`, m);

@@ -17,6 +17,11 @@ const plugin = {};
 plugin.cmd = ["tag", "tags"];
 plugin.comandos = [["tag"], ["tags"]];
 plugin.onlyGroup = true;
+plugin.menu = [
+  { tema: "extras", uso: ".tag #backend #node", emoji: "🔖", hace: "Ponete tags en este grupo, hasta 10, para que te encuentren; .tag muestra los tuyos, .tag @mención los de otro y .tag borrar #node saca uno (.tag borrar todo, todos). Un admin se los pone a otros con .tag #backend @mención, de a varios también." },
+  { tema: "extras", uso: ".tags #backend #node", emoji: "🔖", hace: "Quiénes del grupo tienen los dos tags; #backend o #frontend, alguno; #backend -#php, el primero sin el segundo. Van por nombre y sin arrobar; con --alias, por apodo; con --numero, por número; con --nametag (admins), arrobados. Sin nada, los tags que hay y cuánta gente tiene cada uno." },
+  { tema: "config", uso: ".tags on|off", emoji: "🔖", hace: "Los tags de .tag. Vienen prendidos; apagarlos no borra los que hay. Con .tags soloadmins on los ponen solo los admins, y con .tags sacarse off nadie más se saca los suyos. .tag #tag @mención se lo pone a esa persona (o a varias), .tag borrar #tag @mención se lo saca y .tags borrar #tag, a todo el grupo." },
+];
 
 const BORRAR = /^(borrar|quitar|sacar)(?=\s|$)\s*/i;
 // The dashes as modoDeNombre takes them: the iPhone turns "--" into one long one.

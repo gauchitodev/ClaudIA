@@ -11,6 +11,11 @@ plugin.juego = true;
 plugin.casino = true; // .casino off stops these
 plugin.aCualquierHora = true; // and the .horariojuegos schedule doesn't, unless .horariojuegos mercados on (handle-message.js)
 plugin.onlyGroup = true;
+plugin.menu = [
+  { tema: "casino", uso: ".apuestas", emoji: "📊", hace: "Las apuestas disponibles: elegí una con .apuestas 7 y respondé a su tarjeta con .apostar Nacional 20. Los avisos de los partidos también se pueden responder. Cada tarjeta dice si es el resultado a los 90 minutos o quién clasifica. Unas tres horas antes del cierre vuelvo a mostrar cada apuesta, con su pozo." },
+  { tema: "casino", uso: ".apostar Nacional 20", emoji: "📊", hace: "Respondiendo a la tarjeta de una apuesta: elegí equipo u opción y cantidad. Sin responder: .apostar 7 Nacional 20. Las cuotas cambian hasta el cierre y el cobro incluye lo apostado; el pozo se reparte entre quienes aciertan, según cuánto pusieron. Si nadie acierta, se devuelve todo. También siguen andando .jugar 7 Nacional 20, .mercados y .mercado 7." },
+  { tema: "casino", uso: ".partidos", emoji: "⚽", hace: "Los partidos de la semana del Uruguayo, la Libertadores, la Sudamericana y la selección, con el número para abrirles apuestas; .partidos libertadores (o uruguayo, sudamericana, seleccion) muestra todos los de esa." },
+];
 
 const numeroDe = (texto) => /^\d+$/.test(texto || "") && Number.isSafeInteger(Number(texto)) && Number(texto) > 0 ? Number(texto) : null;
 

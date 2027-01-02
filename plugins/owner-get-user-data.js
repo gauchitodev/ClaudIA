@@ -9,6 +9,7 @@ plugin.cmd = ["id"];
 // the bot knows. An admin asks about the people in that group: otherwise, in a group of their own with the bot, they'd
 // get the number behind a LID from any other group, or whose a number is.
 plugin.onlyAdmin = true;
+plugin.menu = { tema: "admins", uso: ".id @mención", emoji: "🆔", hace: "Número, nombre y LID de alguien del grupo, y el id del chat." };
 
 plugin.run = async (m, { client, text, usedPrefix, command, participants, isOwner }) => {
   const { quien, lid, jid, mencionado, participante, numero, porQue } = await numeroActual(client, m, text, participants);
