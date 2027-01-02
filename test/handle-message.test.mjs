@@ -1558,6 +1558,42 @@ test("el despachador: a lo que no es un comando no le contesta, y a lo que parec
   assert.deepEqual(corrieron, []);
 });
 
+// Marking what arrives as read is on unless the owner turns it off (.autoread). When WhatsApp didn't answer, the message
+// went unheard: a link that had to be deleted stayed, and a command got no answer.
+test("el despachador: un mensaje que no se pudo marcar como leído se atiende igual, y sin esperar", async () => {
+  const hecho = [];
+  cargados.plugins = {
+    "moderacion.js": { moderacion: true, before: async (m) => hecho.push(`modera ${m.text}`) },
+    "probar.js": { cmd: ["probar"], run: async () => hecho.push("corre") },
+  };
+  const client = cliente();
+  const { error } = console;
+  const dicho = [];
+  console.error = (...partes) => void dicho.push(partes.join(" "));
+  const mandar = async (leer) => {
+    hecho.length = 0;
+    client.readMessages = (keys) => (hecho.push(`lee ${keys.length}`), leer());
+    let plazo;
+    const tarde = new Promise((r) => (plazo = setTimeout(r, 3000, "sigue esperando")));
+    const fin = await Promise.race([llega(client, ANA, ".probar").hecho, tarde]);
+    clearTimeout(plazo);
+    return [...hecho, ...(fin ? [fin] : [])];
+  };
+  const falla = async () => {
+    throw new Error("Timed Out");
+  };
+  try {
+    assert.deepEqual(await mandar(falla), ["lee 1", "modera .probar", "corre"]);
+    assert.deepEqual(dicho, ["[leído] no se pudo marcar como leído: Timed Out"]);
+    assert.deepEqual(await mandar(() => new Promise(() => {})), ["lee 1", "modera .probar", "corre"], "sin contestar nunca");
+    F.updateSettings(BOT, { autoRead: 0 });
+    assert.deepEqual(await mandar(falla), ["modera .probar", "corre"], "con .autoread off no lo marca");
+  } finally {
+    F.updateSettings(BOT, { autoRead: 1 });
+    console.error = error;
+  }
+});
+
 // A command that doesn't exist gets the menu lines most like it that whoever wrote can use there (comandosParecidos,
 // lib/menu.js): Ana is a member, so not .kick, which is the admins'.
 test("el despachador: a un comando que no existe le sugiere los parecidos que se pueden usar ahí", async () => {

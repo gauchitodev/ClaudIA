@@ -95,7 +95,13 @@ function descartar({ m }) {
 
 // ---------- who isn't listened to ----------
 
-const leer = ({ client, m, botSettings }) => (botSettings.autoRead && m.message ? client.readMessages([m.key]) : undefined);
+// Marked as read, unless the owner turned it off (.autoread). Not awaited: it's nothing the message needs, and WhatsApp
+// may not answer. One that failed took the whole message with it, the moderation too, and one that took long (up to
+// 60 s, Baileys's defaultQueryTimeoutMs) held up the chat's next ones.
+function leer({ client, m, botSettings }) {
+  if (!botSettings.autoRead || !m.message) return;
+  client.readMessages([m.key]).catch((e) => console.error("[leído] no se pudo marcar como leído:", e?.message || e));
+}
 
 // Muted user. What they take back still leaves Claudia's memory: muted after writing, their deletion never got there,
 // since no hook sees their messages.
