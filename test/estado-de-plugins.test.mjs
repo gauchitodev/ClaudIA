@@ -70,7 +70,7 @@ test("fun-ahorcado.js: guardado el archivo en plena partida, la letra igual cuen
   const viejo = await recargar("fun-ahorcado.js");
   await viejo.run(mensaje(chat, ""), { client });
   // Its games live in lib/ahorcado.js, which isn't reloaded.
-  const { partidas, partidaDe } = await import("../lib/ahorcado.js");
+  const { letraDe, partidas, partidaDe } = await import("../lib/ahorcado.js");
   const juego = partidaDe(chat, "a@lid");
   t.after(() => {
     clearTimeout(juego.timeout);
@@ -78,7 +78,8 @@ test("fun-ahorcado.js: guardado el archivo en plena partida, la letra igual cuen
   });
   const nuevo = await recargar("fun-ahorcado.js");
   await nuevo.before(mensaje(chat, juego.palabra[0]), { client });
-  assert.deepEqual(juego.letrasProbadas, [juego.palabra[0]], "el módulo nuevo jugó la letra en la partida abierta");
+  // Whichever word came out: the letters are kept without their accents, and "árboles" starts with one.
+  assert.deepEqual(juego.letrasProbadas, [letraDe(juego.palabra[0])], "el módulo nuevo jugó la letra en la partida abierta");
 });
 
 test("grupo-llamar.js: guardado el archivo con un .llamar en curso, .cancelar lo encuentra", async () => {
