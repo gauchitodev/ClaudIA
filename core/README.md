@@ -81,8 +81,47 @@ export default plugin;
 | `run(m, c)` | Lo que hace el comando. `c` trae `client`, `command`, `text`, `args` y lo que devuelven `datosDe` y `quienEs`. |
 | `before(m, c)` | Un hook: ve los mensajes, sean comandos o no. |
 | `onlyOwner`, `onlyGroup`, `botAdmin`, `onlyAdmin`, `onlyMod` | Quién puede usarlo y dónde. |
+| `estado` | Lo que recuerda de un mensaje a otro: una función que lo arma la primera vez. |
 | `menu` | Lo que dice el menú de sus comandos: un renglón, o una lista. |
 | `moderacion`, `trasModeracion`, `jugadas`, `alFinal` | Cuándo le toca a su `before` (`hooksEnOrden`, en `registro.js`). |
+
+### Qué trae un mensaje
+
+| De `m` | Qué es |
+|---|---|
+| `text`, `sender`, `chat`, `isGroup` | Qué dice, quién lo mandó y dónde. |
+| `quoted` | El mensaje al que responde. |
+| `adjunto` | Lo que trae además del texto: `{ tipo, contenido, unaVez, bytes, segundos }`. El tipo es `foto`, `video`, `gif`, `audio`, `sticker`, `archivo`, `ubicacion`, `contacto` o `encuesta`. El tamaño y la duración son los que dice quien lo mandó. |
+| `edicion` | Si corrige otro mensaje: `{ id, contenido, texto }`, el `id` de ese mensaje y lo que dice ahora. |
+| `borrado` | Si borra otro mensaje: `{ id }`. |
+| `pieza` | Si es parte de otro, como cada foto de un álbum: `{ de, album }`. |
+
+Lo que no corresponde es `null`. Una edición y un borrado llegan a `before` como cualquier mensaje, pero con `m.text` vacío. Antes de darle valor a una edición conviene mirar que `m.sender` sea quien escribió el original: eso lo cuida el WhatsApp de cada uno, no el core.
+
+Una foto de «ver una vez» le llega al bot sin nada adentro. Solo la ve cuando alguien la cita, en `m.quoted.adjunto`, con `unaVez` en `true`. Quién puede recuperarla lo decide cada bot:
+
+```js
+if (m.quoted?.adjunto?.unaVez && !isAdmin) return client.sendText(m.chat, "Esa foto era para ver una sola vez.", m);
+```
+
+### Lo que recuerda un plugin
+
+Cada vez que se guarda el archivo de un plugin, `watchPlugins` lo carga de nuevo y sus variables empiezan de cero. Lo que tiene que seguir, como una partida a medias, va en `estado`:
+
+```js
+// plugins/turno.js
+const plugin = { cmd: ["turno"], onlyGroup: true, estado: () => new Map() };
+plugin.run = async (m, { client, estado }) => {
+  const turno = (estado.get(m.chat) || 0) + 1;
+  estado.set(m.chat, turno);
+  return client.sendText(m.chat, `Tenés el turno ${turno}.`, m);
+};
+export default plugin;
+```
+
+`run` y `before` reciben siempre el mismo, aunque se recargue el archivo. Dura hasta que se reinicia el bot: lo que tenga que durar más va en una base de datos. Y si el plugin pasa a guardar otra cosa, hay que reiniciar, porque sigue recibiendo lo que ya había.
+
+El resto del bot lo encuentra por el nombre del archivo, con `registro.estadoDe("turno", () => new Map())`.
 
 ### El menú
 
@@ -118,12 +157,13 @@ El motor (`claudia-core`) y la mitad de WhatsApp (`claudia-core/whatsapp`) no se
 | `conexion` | El socket de ahora, cómo anda la conexión y quién es el bot. |
 | `transporte` | Los mensajes de WhatsApp como los pide el despachador, y quién es cada uno en el grupo. |
 | `wa-socket` | El cliente (`sendText`, `sendFile`…) y los mensajes (`m.text`, `m.quoted`, `m.download()`, `m.react()`…). |
+| `contenido` | Qué trae un mensaje: su texto, su adjunto, qué corrige o borra y de qué es parte. |
 | `envios`, `ritmo`, `difusion` | Lo que manda el bot: cuándo le toca salir y dónde se calla. |
 | `cache-grupos` | Quién está en cada grupo y quién es admin, sin preguntarle a WhatsApp cada vez. |
 | `identidad`, `owners`, `libreta` | Quién es quién, por su LID y por su número, y quiénes son los dueños. |
 | `sesion`, `instancia` | La sesión guardada, y que no haya dos bots usándola. |
 | `reconexion`, `reenvios`, `tandas`, `ediciones` | Cuánto esperar para volver, lo que piden mandar de nuevo, el orden de lo que llega junto y las ediciones que llegan cifradas. |
-| `vista-unica`, `ffmpeg` | Las fotos de «ver una vez» y los audios. |
+| `vista-unica`, `ffmpeg` | Cuáles son las fotos de «ver una vez», y los audios. |
 | `version-wa`, `version-baileys`, `baileys` | Con qué versiones corre, y lo que un bot necesita de Baileys. |
 
 Baileys se pide siempre por `claudia-core/whatsapp/baileys`, nunca directo: con dos copias, un mensaje hecho por una no le sirve a la otra.

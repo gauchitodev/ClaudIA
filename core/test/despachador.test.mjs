@@ -192,6 +192,49 @@ test("core: sin nada que esperar, los pasos de un mensaje van de corrido, sin el
   await deCorrido(".eco", llega, [...sigue, "pluginsPara", "conComando"], ["correr", "run"]);
 });
 
+// plugin.estado: what it keeps between one message and the next, its hook's and its command's the same.
+test("core: un plugin recibe con cada mensaje lo que guarda, lo suyo y nada más, y el que no guarda nada no recibe nada", async () => {
+  const recibido = [];
+  const guarda = (nombre) => ({
+    cmd: [nombre],
+    estado: () => ({ de: nombre, vistos: 0 }),
+    before: async (m, { estado }) => void estado.vistos++,
+    run: async (m, { estado }) => void recibido.push({ ...estado }),
+  });
+  const { decir, registro } = bot({ plugins: { a: guarda("a"), b: guarda("b"), nada: { cmd: ["nada"], run: async (m, c) => void recibido.push("estado" in c) } } });
+  for (const texto of [".a", "hola", ".b", ".nada"]) await decir(texto);
+  assert.deepEqual(recibido, [{ de: "a", vistos: 1 }, { de: "b", vistos: 3 }, false]);
+  assert.equal(registro.estadoDe("a", () => "otro").vistos, 4, "está en el registro, con el nombre del plugin");
+});
+
+// A hook that takes long, and the plugin after it saved meanwhile.
+test("core: un plugin que se recarga a mitad de un mensaje sigue con lo que guardaba", async () => {
+  const vistos = [];
+  const version = (n) => ({ cmd: ["cuenta"], estado: () => ({ veces: 0 }), before: async (m, { estado }) => void vistos.push([`v${n}`, ++estado.veces]), run: async (m, { estado }) => void vistos.push([`comando v${n}`, ++estado.veces]) });
+  const { decir, registro } = bot({ plugins: { lento: { before: async () => void (registro.plugins.cuenta = version(2)) }, cuenta: version(1) } });
+  await decir("hola");
+  await decir(".cuenta");
+  assert.deepEqual(vistos, [["v1", 1], ["v2", 2], ["comando v2", 3]]);
+});
+
+test("core: si lo que guarda un plugin no se puede armar, los demás siguen; y uno de afuera no guarda nada", async () => {
+  const errores = [];
+  const error = console.error;
+  console.error = (...partes) => errores.push(partes.map((p) => p?.message || p).join(" "));
+  try {
+    const corrio = [];
+    const roto = { estado: () => { throw new Error("no pude"); }, before: async () => void corrio.push("roto") };
+    const deAfuera = { estado: () => ({}), run: async (m, c) => void corrio.push(["afuera", "estado" in c]) };
+    const { decir } = bot({ plugins: { roto, sano: { before: async () => void corrio.push("sano") }, eco }, buscarAfuera: ({ command }) => (command === "app" ? deAfuera : null) });
+    assert.deepEqual(await decir(".eco hola"), ["eco:hola:1"]);
+    await decir(".app");
+    assert.deepEqual(corrio, ["sano", "sano", ["afuera", false]]);
+    assert.deepEqual(errores, ["[hooks] ERROR: no pude", "[hooks] ERROR: no pude"]);
+  } finally {
+    console.error = error;
+  }
+});
+
 // Left out without a word, the steps of a stage with a typo are the ones that keep the muted and the banned quiet.
 test("core: un nombre que no conoce no deja armar el bot, y dice cuáles son", () => {
   const registro = crearRegistro();

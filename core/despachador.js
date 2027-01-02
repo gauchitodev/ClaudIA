@@ -34,7 +34,7 @@ const ETAPAS = ["alLlegar", "conDatos", "conPermisos", "trasModeracion", "antesD
 const AL = ["descartar", "noExiste", "correr"];
 
 // A bot's dispatcher: atender(client, message).
-//   registro    its plugins (crearRegistro).
+//   registro    its plugins (crearRegistro), and what each keeps (plugin.estado).
 //   transporte  { recibir, normalizar, atraso, deAntes, esAviso, botEsAdmin }: the messages as their network brings them.
 //   datosDe     what's kept of who wrote and where, for the steps and the plugins: whatever it returns gets to them.
 //   quienEs     what they are there: { isOwner, isAdmin, isMod, isBotAdmin… }, the same way.
@@ -83,13 +83,21 @@ export function crearDespachador(opciones) {
     return false;
   };
 
-  // What a plugin gets along with the message: a copy of its own of everything known by then.
-  const paraPlugin = ({ m, ...resto }) => resto;
+  // The name of each plugin that keeps something (plugin.estado), noted as they're listed: one loaded again halfway
+  // through a message isn't in the registry any more by its turn. One from outside (buscarAfuera) keeps nothing here.
+  const nombres = new WeakMap();
+  const anotados = (lista) => {
+    for (const plugin of lista) if (plugin.estado) nombres.set(plugin, Object.keys(registro.plugins).find((nombre) => registro.plugins[nombre] === plugin));
+    return lista;
+  };
+
+  // What a plugin gets along with the message: a copy of its own of everything known by then, and what it keeps.
+  const paraPlugin = (plugin, { m, ...resto }) => (nombres.has(plugin) ? { ...resto, estado: registro.estadoDe(nombres.get(plugin), plugin.estado) } : resto);
 
   // A hook that throws takes only itself down.
   const correrHook = async (plugin, c) => {
     try {
-      await plugin.before(c.m, paraPlugin(c));
+      await plugin.before(c.m, paraPlugin(plugin, c));
     } catch (e) {
       console.error("[hooks] ERROR:", e);
     }
@@ -142,7 +150,7 @@ export function crearDespachador(opciones) {
 
       // The hooks, the moderation first. What it deleted (m.moderado) reaches no other, but for the ones that ask for
       // it (plugin.trasModeracion), and doesn't run as a command.
-      const losQueVen = hooksDe(c, hooksEnOrden(registro.plugins));
+      const losQueVen = hooksDe(c, anotados(hooksEnOrden(registro.plugins)));
       const hooks = esPromesa(losQueVen) ? await losQueVen : losQueVen;
       for (const plugin of hooks.filter((p) => p.moderacion)) await correrHook(plugin, c);
       fin = seCorta("trasModeracion", c);
@@ -159,7 +167,7 @@ export function crearDespachador(opciones) {
       const pedido = parsearComando(m.text, leer());
       if (!pedido) return;
       Object.assign(c, { usedPrefix: pedido.prefijo, command: pedido.comando, args: pedido.args, text: pedido.texto, textoCompleto: pedido.textoCompleto });
-      let candidatos = losQueAtienden(c.command, registro.plugins);
+      let candidatos = anotados(losQueAtienden(c.command, registro.plugins));
       // Not after "@": that's a mention, unless a plugin declares the word.
       if (!candidatos.length && c.usedPrefix !== "@") {
         const buscado = buscarAfuera(c);
@@ -189,7 +197,7 @@ export function crearDespachador(opciones) {
         const contado = corrioAlguno ? null : al.correr?.(c);
         if (esPromesa(contado)) await contado;
         corrioAlguno = true;
-        await envolver(c, () => plugin.run(m, paraPlugin(c)));
+        await envolver(c, () => plugin.run(m, paraPlugin(plugin, c)));
       }
       if (!corrioAlguno && avisar) await envolver(c, avisar);
     } catch (e) {

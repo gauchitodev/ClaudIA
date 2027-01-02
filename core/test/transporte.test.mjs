@@ -33,7 +33,7 @@ function bot({ participants = [{ id: ADMIN, admin: "admin" }, { id: CUALQUIERA }
   const atender = crearDespachador({ registro, transporte: whatsapp.transporte, quienEs: whatsapp.quienEs, textos });
   const dice = (text, { de = CUALQUIERA, chat = G, numero, fromMe = false, mas = {} } = {}) =>
     atender(client, Object.assign(proto.WebMessageInfo.create({ key: { remoteJid: chat, fromMe, id: `M${Math.random()}`, participant: de, participantAlt: numero }, messageTimestamp: Math.floor(Date.now() / 1000), message: { conversation: text } }), { _upsertType: "notify", _llegada: Date.now(), ...mas }));
-  return { whatsapp, client, corridos, respuestas, estado, dice };
+  return { whatsapp, registro, client, corridos, respuestas, estado, dice };
 }
 
 test("transporte: cada uno puede lo suyo: cualquiera, un admin de WhatsApp y el dueño del bot", async () => {
@@ -103,4 +103,16 @@ test("transporte: a quien no es nadie no se lo atiende, pero un aviso del grupo 
   await llega({ key: { remoteJid: G, id: "1", participant: "123@bot" }, message: { conversation: "soy una IA" } });
   await llega({ key: { remoteJid: G, id: "2" }, messageStubType: WAMessageStubType.GROUP_CHANGE_SUBJECT, messageStubParameters: ["Otro nombre"] });
   assert.deepEqual(vistos, [WAMessageStubType.GROUP_CHANGE_SUBJECT]);
+});
+
+// The client's memory takes that part off each message as it comes in, ahead of every hook.
+test("transporte: un plugin sabe de qué álbum es una foto, aunque esa parte ya no esté en el mensaje", async () => {
+  const b = bot();
+  await b.dice("hola"); // the group's first message waits for what WhatsApp says of it, and keeps that part meanwhile
+  const vistos = [];
+  b.registro.plugins.mira = { before: async (m) => void vistos.push([m.adjunto.tipo, m.pieza, m.message.messageContextInfo ?? null]) };
+  const foto = (mas) => proto.Message.decode(proto.Message.encode(proto.Message.create({ imageMessage: { caption: "la playa" }, ...mas })).finish());
+  await b.dice("", { mas: { message: foto({ messageContextInfo: { messageAssociation: { associationType: 1, parentMessageKey: { id: "TAPA" } } } }) } });
+  await b.dice("", { mas: { message: foto() } });
+  assert.deepEqual(vistos, [["foto", { de: "TAPA", album: true }, null], ["foto", null, null]]);
 });

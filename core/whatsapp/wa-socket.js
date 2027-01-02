@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileTypeFromBuffer } from "file-type";
 import { makeWASocket as _makeWaSocket, proto, BufferJSON, downloadContentFromMessage, jidDecode, areJidsSameUser, generateForwardMessageContent, generateWAMessageFromContent, WAMessageStubType, extractMessageContent } from "@whiskeysockets/baileys";
 import { soloConocidos } from "../conocidos.js";
+import { adjuntoEn, borradoDe, edicionDe, piezaDe } from "./contenido.js";
 import { crearFfmpeg } from "./ffmpeg.js";
 
 // Protos as Baileys 7 leaves them: only create(), encode() and decode() stay, create() in place of fromObject(), and
@@ -709,6 +710,12 @@ export function serialize() {
             },
             enumerable: true,
           },
+          // What's attached to it, as m.adjunto.
+          adjunto: {
+            get() {
+              return adjuntoEn(quoted);
+            },
+          },
           vM: {
             get() {
               return proto.WebMessageInfo.create({
@@ -815,6 +822,33 @@ export function serialize() {
     mentionedJid: {
       get() {
         return (this.msg?.contextInfo?.mentionedJid?.length && this.msg.contextInfo.mentionedJid) || [];
+      },
+      enumerable: true,
+    },
+    // What it brings besides its text (contenido.js), each null when it isn't one or brings none: { tipo, contenido,
+    // unaVez, bytes, segundos }, { id, contenido, texto }, { id } and { de, album }.
+    adjunto: {
+      get() {
+        return adjuntoEn(this.message);
+      },
+      enumerable: true,
+    },
+    edicion: {
+      get() {
+        return edicionDe(this.message);
+      },
+      enumerable: true,
+    },
+    borrado: {
+      get() {
+        return borradoDe(this.message);
+      },
+      enumerable: true,
+    },
+    // As it came in (_pieza, transporte.js), since pushMessage takes that part off the message.
+    pieza: {
+      get() {
+        return this._pieza || piezaDe(this.message);
       },
       enumerable: true,
     },

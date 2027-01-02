@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { crearCargador, crearRegistro } from "../index.js";
+import { crearCargador, crearDespachador, crearRegistro } from "../index.js";
 
 // The loader, with a folder of plugins of its own.
 
@@ -44,6 +44,30 @@ test("cargador: un archivo guardado a medias deja andando la versión que andaba
   fs.rmSync(path.join(dir, "uno.js"));
   await cargador.recargarPlugin("uno.js", "rename", dir);
   assert.deepEqual(registro.plugins, {});
+});
+
+// Its file imported again is a new module, with its variables starting over: what a plugin declares goes on.
+test("cargador: al recargar un plugin sigue lo que declaró guardar, y sus variables empiezan de nuevo", async (t) => {
+  const contador = (dice) => `let suelta = 0;
+export default { cmd: ["cuenta"], estado: () => ({ veces: 0 }), run: async (m, { client, estado }) => client.sendText(m.chat, "${dice} " + ++estado.veces + " " + ++suelta) };`;
+  const { dir, escribir, registro, cargador } = carpetaCon(t, { "cuenta.js": contador("van") });
+  const dichos = [];
+  const atender = crearDespachador({ registro });
+  const contar = () => atender({ sendText: async (chat, texto) => void dichos.push(texto) }, { chat: "sala", sender: "ana", text: ".cuenta" });
+  await cargador.loadPlugins(dir);
+  await contar();
+  await contar();
+  escribir("cuenta.js", contador("ya van"));
+  await cargador.recargarPlugin("cuenta.js", "change", dir);
+  await contar();
+  // Some editors save by taking the file away and putting another in its place.
+  fs.rmSync(path.join(dir, "cuenta.js"));
+  await cargador.recargarPlugin("cuenta.js", "rename", dir);
+  await contar();
+  escribir("cuenta.js", contador("otra vez:"));
+  await cargador.recargarPlugin("cuenta.js", "rename", dir);
+  await contar();
+  assert.deepEqual(dichos, ["van 1 1", "van 2 2", "ya van 3 1", "otra vez: 4 1"]);
 });
 
 // The folder's real watch (fs.watch), with a short wait.

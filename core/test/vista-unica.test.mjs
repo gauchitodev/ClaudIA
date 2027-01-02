@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { proto } from "@whiskeysockets/baileys";
-import { esVistaUnica, esVistaUnicaRecibida, puedeRecuperarCitado } from "../whatsapp/vista-unica.js";
+import { esVistaUnica, esVistaUnicaRecibida } from "../whatsapp/vista-unica.js";
 
 // "View once" (vista-unica.js), as decoded protobufs, the way Baileys delivers the messages: a decoded protobuf has
 // every field on its prototype as an enumerable null, which is what a hand-rolled check can trip on.
@@ -52,16 +52,4 @@ test("esVistaUnicaRecibida: por la marca de su clave, o por lo que trae si algun
   assert.equal(esVistaUnicaRecibida({ key: {}, message: FORMATOS.V1 }), true);
   assert.equal(esVistaUnicaRecibida({ key: {}, message: foto() }), false);
   assert.equal(esVistaUnicaRecibida(null), false);
-});
-
-test("puedeRecuperarCitado: el ver una vez, su autor por cualquiera de sus ids, los admins y el owner; lo demás, cualquiera", () => {
-  const responde = (citado, mas = {}) => ({ sender: "caro@lid", senderJid: "59899000003@s.whatsapp.net", msg: { contextInfo: { quotedMessage: citado } }, quoted: { sender: "beto@lid" }, ...mas });
-  assert.equal(puedeRecuperarCitado(responde(foto())), true, "una foto común");
-  assert.equal(puedeRecuperarCitado({ msg: {} }), true, "no responde a nada");
-  assert.equal(puedeRecuperarCitado(responde(FORMATOS.V2)), false);
-  assert.equal(puedeRecuperarCitado(responde(FORMATOS.V2), { isAdmin: true }), true);
-  assert.equal(puedeRecuperarCitado(responde(FORMATOS.V2), { isOwner: true }), true);
-  assert.equal(puedeRecuperarCitado(responde(FORMATOS.V2, { quoted: { sender: "caro@lid" } })), true);
-  assert.equal(puedeRecuperarCitado(responde(FORMATOS.V2, { quoted: { sender: "59899000003@s.whatsapp.net" } })), true);
-  assert.equal(puedeRecuperarCitado(responde(FORMATOS.V2, { quoted: {} })), false, "no se sabe de quién es");
 });

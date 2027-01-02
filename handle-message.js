@@ -14,7 +14,6 @@ import { anotarPresencia, anotarCierreDe } from "./lib/inactivos.js";
 import { guardarAtrasado, aplicarAMemoria } from "./lib/memoria-corta.js";
 import txt from "./lib/strings.js";
 import { cargados } from "./lib/plugins-cargados.js";
-import { piezaDe } from "./lib/antiflood.js";
 import { comandosParecidos, bloqueadosEn, MENU } from "./lib/menu.js";
 import { fueraDelGrupo, silenciosaEn } from "./lib/apagado.js";
 import { conPermisoDeEnvio, comoRespuestaAComando } from "./lib/envios.js";
@@ -29,18 +28,6 @@ import { manejaAlgunGrupo } from "./lib/backup-grupo.js";
 
 // The core's (core/whatsapp/transporte.js), with ClaudIA's groups and ClaudIA's people.
 const whatsapp = crearTransporte({ grupos: { metadataDe }, identidad: { identidadesDe }, owners: { esOwnerConfirmado } });
-
-const transporte = {
-  ...whatsapp.transporte,
-  recibir(client, crudo) {
-    // What the message is a piece of (a photo of an album, the HD copy of a photo) is in its messageContextInfo, which
-    // is taken off the message right below, before any hook gets to see it (pushMessage, core/whatsapp/wa-socket.js):
-    // read first, for the anti-flood, which counts an album as one message (lib/antiflood.js).
-    const pieza = piezaDe(crudo.message);
-    if (pieza) crudo._pieza = pieza;
-    whatsapp.transporte.recibir(client, crudo);
-  },
-};
 
 // The user's data, the chat's, and the bot settings, made if they don't exist yet.
 function datosDe({ client, m }) {
@@ -235,7 +222,7 @@ const envolver = ({ m }, hacer) => comoRespuestaAComando(() => (m._apagado || m.
 
 const atender = crearDespachador({
   registro: cargados,
-  transporte,
+  transporte: whatsapp.transporte,
   datosDe,
   quienEs,
   pasos: {

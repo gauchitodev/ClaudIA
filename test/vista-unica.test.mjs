@@ -9,7 +9,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { proto } from "@whiskeysockets/baileys";
 import { serialize, smsg } from "../lib/wa-socket.js";
-import { esVistaUnicaRecibida } from "../lib/vista-unica.js";
+import { esVistaUnicaRecibida, puedeRecuperarCitado } from "../lib/vista-unica.js";
 import { G } from "./helpers.mjs";
 
 serialize();
@@ -201,6 +201,18 @@ test("anti-delete: un ver una vez borrado no se repostea; un mensaje normal, sí
   await A.before(borrado, { client: c, chat: { antiDelete: 1 } });
   assert.equal(c.mensajes.length, 1);
   assert.match(c.mensajes[0].text, /hola/);
+});
+
+test("puedeRecuperarCitado: el ver una vez, su autor por cualquiera de sus ids, los admins y el owner; lo demás, cualquiera", () => {
+  const responde = (citado, mas = {}) => ({ sender: "caro@lid", senderJid: "59899000003@s.whatsapp.net", msg: { contextInfo: { quotedMessage: citado } }, quoted: { sender: "beto@lid" }, ...mas });
+  assert.equal(puedeRecuperarCitado(responde(foto())), true, "una foto común");
+  assert.equal(puedeRecuperarCitado({ msg: {} }), true, "no responde a nada");
+  assert.equal(puedeRecuperarCitado(responde(FORMATOS.V2)), false);
+  assert.equal(puedeRecuperarCitado(responde(FORMATOS.V2), { isAdmin: true }), true);
+  assert.equal(puedeRecuperarCitado(responde(FORMATOS.V2), { isOwner: true }), true);
+  assert.equal(puedeRecuperarCitado(responde(FORMATOS.V2, { quoted: { sender: "caro@lid" } })), true);
+  assert.equal(puedeRecuperarCitado(responde(FORMATOS.V2, { quoted: { sender: "59899000003@s.whatsapp.net" } })), true);
+  assert.equal(puedeRecuperarCitado(responde(FORMATOS.V2, { quoted: {} })), false, "no se sabe de quién es");
 });
 
 test("consistencia: todo plugin que baja o reenvía un archivo citado pasa por puedeRecuperarCitado", () => {

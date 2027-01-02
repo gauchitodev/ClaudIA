@@ -744,9 +744,8 @@ async function conAntiflood(grupo, { plugins = {}, gente = [ANA, BETO], admins =
 }
 
 // An album is its cover and then each photo as a message of its own, pointing at the cover from its messageContextInfo.
-// pushMessage takes that off the message, in place and before handle-message goes on (lib/wa-socket.js), so no hook
-// ever saw it: handle-message reads it first. Without that, twelve photos were twelve messages, and sharing an album
-// was a flood.
+// pushMessage takes that off the message, in place and before any hook sees it: it's read first
+// (core/whatsapp/transporte.js). Without that, twelve photos were twelve messages, and sharing an album was a flood.
 test("anti-flood: un álbum cuenta como un mensaje aunque pushMessage le saque la marca, y la copia HD de una foto no cuenta", async () => {
   const G = "120363000000000091@g.us";
   const { client, manda, avisos } = await conAntiflood(G);

@@ -1,8 +1,21 @@
-// The plugins a bot has loaded, by name, and what the engine asks of them: which answer to a command, and the order
-// their hooks run in. No imports and nothing done on load.
+// The plugins a bot has loaded, by name, and what the engine asks of them: what each keeps, which answer to a command,
+// and the order their hooks run in. No imports and nothing done on load.
 
 // A bot's plugins. An object that holds them, and not the plugins themselves: hot reloading swaps them.
-export const crearRegistro = () => ({ plugins: {} });
+export function crearRegistro() {
+  const estados = new Map();
+  return {
+    plugins: {},
+    // What's kept under a name while the bot runs, made with crear() the first time it's asked for: the same object
+    // every time. What a plugin declares (plugin.estado) is here under the name it's loaded by, and the dispatcher hands
+    // it over with each message (despachador.js). A plugin's file is imported again as a new module when it changes
+    // (cargador.js), and a variable of its own starts over: an open round was lost that way, with its timer running on.
+    estadoDe(nombre, crear) {
+      if (!estados.has(nombre)) estados.set(nombre, crear());
+      return estados.get(nombre);
+    },
+  };
+}
 
 // The plugins that answer to a command.
 export const losQueAtienden = (comando, plugins) => Object.values(plugins || {}).filter((plugin) => plugin?.cmd && plugin.cmd.includes(comando));

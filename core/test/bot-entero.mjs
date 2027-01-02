@@ -112,8 +112,7 @@ registro.plugins.menu = crearMenu({ registro, titulo: "Mi bot" });
 const leidos = [];
 registro.plugins.lee = {
   before: async (m) => {
-    const nota = m.message?.protocolMessage;
-    if (nota?.type === 14) leidos.push([`${nota.key.id} dice ahora`, nota.editedMessage.conversation]);
+    if (m.edicion) leidos.push([`${m.edicion.id} dice ahora`, m.edicion.texto]);
     else if (m.text && !m.fromMe && !m.text.startsWith(".")) leidos.push([m.key.id, m.text]);
   },
 };

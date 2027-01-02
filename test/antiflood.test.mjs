@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
-import { proto } from "@whiskeysockets/baileys";
 import { prepararBase, esperar } from "./helpers.mjs";
 import { conexion } from "../lib/conexion.js";
 import { generoDe, concordar } from "../lib/genero.js";
@@ -192,30 +191,6 @@ test("el mismo mensaje dos veces cuenta una", () => {
     Array.from({ length: 8 }, () => A.contarMensaje(C, "2@lid", {}, T)),
     [...SIETE_NADA, "aviso"],
   );
-});
-
-test("piezaDe: de qué álbum es una foto, también envuelta; no de lo que cita", () => {
-  // As they arrive: decoded from bytes by Baileys' own protos.
-  const deBytes = (contenido) => proto.Message.decode(proto.Message.encode(proto.Message.create(contenido)).finish());
-  const { MEDIA_ALBUM, HD_IMAGE_DUAL_UPLOAD } = proto.MessageAssociation.AssociationType;
-  const asociado = (tipo, id) => ({ messageContextInfo: { messageAssociation: { associationType: tipo, parentMessageKey: { remoteJid: "g@g.us", fromMe: false, id } } } });
-  const foto = { imageMessage: { caption: "la playa" } };
-
-  const deAlbum = deBytes({ ...foto, ...asociado(MEDIA_ALBUM, "TAPA") });
-  assert.deepEqual(A.piezaDe(deAlbum), { de: "TAPA", album: true });
-  assert.deepEqual(A.piezaDe(JSON.parse(JSON.stringify(deAlbum))), { de: "TAPA", album: true }, "y después de pasar por JSON");
-  assert.deepEqual(A.piezaDe(asociado("MEDIA_ALBUM", "TAPA")), { de: "TAPA", album: true }, "con el tipo por su nombre");
-  assert.deepEqual(A.piezaDe(deBytes({ ephemeralMessage: { message: { ...foto, ...asociado(MEDIA_ALBUM, "TAPA") } } })), { de: "TAPA", album: true }, "en un grupo con mensajes temporales");
-  // The HD copy of a photo: a piece of the photo, not of an album.
-  assert.deepEqual(A.piezaDe(deBytes({ associatedChildMessage: { message: { ...foto, ...asociado(HD_IMAGE_DUAL_UPLOAD, "FOTO") } } })), { de: "FOTO", album: false });
-
-  // A message of its own: a photo, an album's cover, a text that quotes a photo of an album.
-  assert.equal(A.piezaDe(deBytes(foto)), null);
-  assert.equal(A.piezaDe(deBytes({ albumMessage: { expectedImageCount: 3 } })), null);
-  const cita = deBytes({ extendedTextMessage: { text: "qué linda", contextInfo: { stanzaId: "UNA", participant: "1@lid", quotedMessage: { ...foto, ...asociado(MEDIA_ALBUM, "TAPA") } } } });
-  assert.equal(cita.extendedTextMessage.contextInfo.quotedMessage.messageContextInfo.messageAssociation.parentMessageKey.id, "TAPA", "la cita trae la marca");
-  assert.equal(A.piezaDe(cita), null, "y no es la del mensaje");
-  for (const nada of [null, undefined, "texto", {}, { conversation: "hola" }]) assert.equal(A.piezaDe(nada), null);
 });
 
 test("después de una expulsión, lo que todavía llega no cuenta", () => {

@@ -1,6 +1,7 @@
 // WhatsApp's messages, as the dispatcher asks for them (crearDespachador, ../despachador.js): what it does with each as
 // it comes in (transporte), and who whoever wrote it is there (quienEs).
 import { soloConocidos } from "../conocidos.js";
+import { piezaDe } from "./contenido.js";
 import { buscarEnGrupo } from "./identidad.js";
 import { atrasoDeLlegada } from "./tandas.js";
 import { desenvolverStickerConSonido, smsg } from "./wa-socket.js";
@@ -17,6 +18,9 @@ export function crearTransporte(opciones) {
   const transporte = {
     recibir(client, crudo) {
       desenvolverStickerConSonido(crudo.message); // a sticker with sound, a sticker like any other from here on
+      // What it's a piece of (m.pieza) is in its messageContextInfo, which is taken off right below.
+      const pieza = piezaDe(crudo.message);
+      if (pieza) crudo._pieza = pieza;
       client.pushMessage(crudo).catch(console.error);
     },
     normalizar: smsg,
